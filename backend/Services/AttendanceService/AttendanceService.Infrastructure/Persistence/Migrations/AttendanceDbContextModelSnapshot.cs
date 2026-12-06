@@ -177,6 +177,133 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                     b.ToTable("AttendanceProcessErrors");
                 });
 
+            modelBuilder.Entity("AttendanceService.Domain.Entities.CustomAttendanceBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CreatedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FromDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<TimeSpan?>("InTime")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("IsReverted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<TimeSpan?>("OutTime")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("OverwriteExisting")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("RevertedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RevertedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("SkipHolidays")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SkipWeeklyOff")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SkippedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ToDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UpdatedCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "CreatedAt");
+
+                    b.ToTable("CustomAttendanceBatches", (string)null);
+                });
+
+            modelBuilder.Entity("AttendanceService.Domain.Entities.CustomAttendanceBatchItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AttendanceDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DailyAttendanceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EmployeeID")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("HrEmployeeId");
+
+                    b.Property<string>("PreviousStateJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ResultStatus")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("WasCreated")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId", "AttendanceDate");
+
+                    b.HasIndex("CompanyId", "EmployeeId", "AttendanceDate");
+
+                    b.ToTable("CustomAttendanceBatchItems", (string)null);
+                });
+
             modelBuilder.Entity("AttendanceService.Domain.Entities.DailyAttendance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -202,6 +329,9 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CustomBatchId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("DayType")
@@ -252,6 +382,9 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                     b.Property<int>("LateMinutes")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ManualStatus")
+                        .HasColumnType("int");
+
                     b.Property<int>("OTMinutes")
                         .HasColumnType("int");
 
@@ -289,6 +422,8 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomBatchId");
 
                     b.HasIndex("InPunchId");
 
@@ -343,6 +478,22 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                         .HasFilter("[DeviceSerial] IS NOT NULL");
 
                     b.ToTable("DeviceLogs");
+                });
+
+            modelBuilder.Entity("AttendanceService.Domain.Entities.CustomAttendanceBatchItem", b =>
+                {
+                    b.HasOne("AttendanceService.Domain.Entities.CustomAttendanceBatch", "Batch")
+                        .WithMany("Items")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+                });
+
+            modelBuilder.Entity("AttendanceService.Domain.Entities.CustomAttendanceBatch", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

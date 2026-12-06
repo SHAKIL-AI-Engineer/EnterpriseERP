@@ -14,6 +14,8 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
     public DbSet<AttendanceProcessBatch> AttendanceProcessBatches => Set<AttendanceProcessBatch>();
     public DbSet<AttendanceProcessError> AttendanceProcessErrors => Set<AttendanceProcessError>();
     public DbSet<AttendanceBillRecord> AttendanceBillRecords => Set<AttendanceBillRecord>();
+    public DbSet<CustomAttendanceBatch> CustomAttendanceBatches => Set<CustomAttendanceBatch>();
+    public DbSet<CustomAttendanceBatchItem> CustomAttendanceBatchItems => Set<CustomAttendanceBatchItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -57,6 +59,31 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
             entity.Property(e => e.EmployeeId).HasColumnName("HrEmployeeId");
             entity.Property(e => e.Amount).HasPrecision(18, 2);
         });
+        modelBuilder.Entity<CustomAttendanceBatch>(entity =>
+        {
+            entity.ToTable("CustomAttendanceBatches");
+            entity.Property(e => e.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.Category).HasConversion<string>().HasMaxLength(32);
+            entity.Property(e => e.Mode).HasConversion<string>().HasMaxLength(16);
+            entity.HasIndex(e => new { e.CompanyId, e.CreatedAt });
+            entity.HasMany(e => e.Items)
+                .WithOne(i => i.Batch)
+                .HasForeignKey(i => i.BatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CustomAttendanceBatchItem>(entity =>
+        {
+            entity.ToTable("CustomAttendanceBatchItems");
+            entity.Property(e => e.EmployeeId).HasColumnName("HrEmployeeId");
+            entity.Property(e => e.EmployeeID).HasMaxLength(32).IsRequired();
+            entity.HasIndex(e => new { e.BatchId, e.AttendanceDate });
+            entity.HasIndex(e => new { e.CompanyId, e.EmployeeId, e.AttendanceDate });
+        });
+
+        modelBuilder.Entity<DailyAttendance>()
+            .HasIndex(e => e.CustomBatchId);
+
         ApplyCompanyFilters(modelBuilder);
     }
 

@@ -40,6 +40,12 @@ public sealed class DailyAttendance : AuditableEntity
     public bool IsWeeklyOff => DayType == DayType.WeeklyOff;
     
     public bool IsManualAdjusted { get; set; }
+    /// <summary>
+    /// Status forced by a manual/custom entry. When set, the processing engine keeps it
+    /// instead of the computed status.
+    /// </summary>
+    public AttendanceStatus? ManualStatus { get; set; }
+    public Guid? CustomBatchId { get; set; }
     public bool IsApproved { get; set; }
     public Guid? ApprovedBy { get; set; }
     public DateTime? ApprovedAt { get; set; }

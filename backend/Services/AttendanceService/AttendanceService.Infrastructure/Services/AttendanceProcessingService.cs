@@ -14,6 +14,21 @@ public class AttendanceProcessingService : IAttendanceProcessingService
         ShiftEvaluationDto eval,
         bool isOtEnabled = true)
     {
+        ProcessCore(record, punches, eval, isOtEnabled);
+        if (record.ManualStatus.HasValue)
+        {
+            record.Status = record.ManualStatus.Value;
+        }
+
+        return record;
+    }
+
+    private DailyAttendance ProcessCore(
+        DailyAttendance record,
+        IReadOnlyList<AttendancePunchInput> punches,
+        ShiftEvaluationDto eval,
+        bool isOtEnabled)
+    {
         ApplyPunchTimes(record, punches, eval);
 
         record.ShiftId = eval.ShiftId == Guid.Empty ? null : eval.ShiftId;

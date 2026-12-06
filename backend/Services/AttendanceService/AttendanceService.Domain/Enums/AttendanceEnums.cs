@@ -65,3 +65,20 @@ public enum ProcessStatus
     Failed,
     Partial
 }
+
+public enum CustomAttendanceCategory
+{
+    OutsideDuty,
+    Training,
+    Tour,
+    FactoryEvent,
+    Other
+}
+
+public enum CustomAttendanceMode
+{
+    /// <summary>Apply fixed in/out times; status is computed by the attendance engine.</summary>
+    Time,
+    /// <summary>Force a status (e.g. Manual Present, Leave) that reprocessing keeps.</summary>
+    Status
+}

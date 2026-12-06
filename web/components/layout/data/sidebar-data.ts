@@ -106,6 +106,7 @@ export const sidebarData = {
                         { title: "Job Card", url: "/management/attendance/job-card" },
                         { title: "Missing Entry", url: "/management/attendance/missing-entry" },
                         { title: "Manual Entry", url: "/management/attendance/manual-entry" },
+                        { title: "Custom Attendance", url: "/management/attendance/custom-attendance" },
                         { title: "Absenteeism Records", url: "/management/attendance/absenteeism-records" },
                         { title: "Daily OT Sheet", url: "/management/attendance/daily-ot-sheet" },
                         { title: "Daily OT Summary", url: "/management/attendance/daily-ot-summary" },
