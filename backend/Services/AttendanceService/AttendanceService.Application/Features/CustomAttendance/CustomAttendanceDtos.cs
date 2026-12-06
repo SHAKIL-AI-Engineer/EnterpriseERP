@@ -36,7 +36,7 @@ public sealed class CustomAttendanceRequest
 }
 
 public sealed record CustomAttendancePreviewRowDto(
-    Guid EmployeeId,
+    Guid EmployeeGuid,
     string EmployeeID,
     string EmployeeName,
     string? DepartmentName,
@@ -99,7 +99,7 @@ public sealed record CustomAttendanceBatchDto(
 
 public sealed record CustomAttendanceBatchItemDto(
     Guid Id,
-    Guid EmployeeId,
+    Guid EmployeeGuid,
     string EmployeeID,
     DateTime AttendanceDate,
     Guid DailyAttendanceId,

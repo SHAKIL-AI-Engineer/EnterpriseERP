@@ -870,14 +870,17 @@ export default function CustomAttendancePage() {
                                                     </TableRow>
                                                 ) : (
                                                     pageRows.map((r) => (
-                                                        <TableRow key={`${r.employeeId}-${r.attendanceDate}`}>
+                                                        <TableRow key={`${r.employeeGuid}-${r.attendanceDate}`}>
                                                             <TableCell>
                                                                 <div className="font-medium">{r.employeeID}</div>
-                                                                <div className="max-w-[180px] truncate text-xs text-muted-foreground">
-                                                                    {r.employeeName}{r.designationName ? ` · ${r.designationName}` : ""}
+                                                                <div className="max-w-[140px] truncate text-xs text-muted-foreground" title={r.employeeName}>
+                                                                    {r.employeeName}
                                                                 </div>
                                                             </TableCell>
-                                                            <TableCell className="whitespace-nowrap">{dateOf(r.attendanceDate, "dd MMM, EEE")}</TableCell>
+                                                            <TableCell className="whitespace-nowrap">
+                                                                <div>{dateOf(r.attendanceDate, "dd MMM")}</div>
+                                                                <div className="text-[11px] text-muted-foreground">{dateOf(r.attendanceDate, "EEE")}</div>
+                                                            </TableCell>
                                                             <TableCell>
                                                                 <span className={cn("text-xs", r.dayType !== "WorkingDay" && "font-medium text-amber-600 dark:text-amber-400")}>
                                                                     {r.dayType === "WorkingDay" ? "Working" : statusLabel(r.dayType)}

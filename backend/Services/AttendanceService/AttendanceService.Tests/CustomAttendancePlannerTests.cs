@@ -5,6 +5,7 @@ using AttendanceService.Application.Features.CustomAttendance;
 using AttendanceService.Domain.Entities;
 using AttendanceService.Domain.Enums;
 using AttendanceService.Infrastructure.Services;
+using System.Text.Json;
 using Xunit;
 
 namespace AttendanceService.Tests;
@@ -157,5 +158,18 @@ public class CustomAttendancePlannerTests
         new AttendanceProcessingService().Process(record, [], Eval());
 
         Assert.Equal(AttendanceStatus.Leave, record.Status);
+    }
+
+    [Fact]
+    public void Response_dtos_serialize_with_web_json_naming()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var row = new CustomAttendancePreviewRowDto(Guid.NewGuid(), "E-1", "N", null, null, null, Day,
+            "WorkingDay", null, "Create", null, null, null, null, null, null, "Computed");
+        var item = new CustomAttendanceBatchItemDto(Guid.NewGuid(), Guid.NewGuid(), "E-1", Day, Guid.NewGuid(),
+            true, null, "Present");
+
+        Assert.Contains("\"employeeGuid\"", JsonSerializer.Serialize(row, options));
+        Assert.Contains("\"employeeID\"", JsonSerializer.Serialize(item, options));
     }
 }

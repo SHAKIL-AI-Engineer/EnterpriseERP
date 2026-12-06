@@ -28,7 +28,7 @@ export interface CustomAttendanceRequest {
 }
 
 export interface CustomAttendancePreviewRow {
-  employeeId: string;
+  employeeGuid: string;
   employeeID: string;
   employeeName: string;
   departmentName?: string | null;
@@ -98,7 +98,7 @@ export interface CustomAttendanceBatch {
 
 export interface CustomAttendanceBatchItem {
   id: string;
-  employeeId: string;
+  employeeGuid: string;
   employeeID: string;
   attendanceDate: string;
   dailyAttendanceId: string;
