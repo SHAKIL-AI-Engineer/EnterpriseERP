@@ -494,7 +494,7 @@ Button {
   textarea.font-bangla,
   textarea.font-sutonny,
   textarea[lang="bn"] {
-    font-size: 1.125rem !important;
+    font-size: 18px !important;
   }
 
   .font-bangla::placeholder,
