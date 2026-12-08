@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { Roboto, Geist_Mono } from "next/font/google";
+import { Roboto, Geist_Mono, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import { resolveThemeClass, THEME_COOKIE } from "@/lib/theme";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -13,6 +13,14 @@ const roboto = Roboto({
   weight: ["300", "400", "500", "700"],
   subsets: ["latin"],
   variable: "--font-roboto",
+});
+
+// Bengali glyphs for Bangla text (Roboto has none); only used for Bengali characters.
+const notoBengali = Noto_Sans_Bengali({
+  weight: ["400", "500", "700"],
+  subsets: ["bengali"],
+  variable: "--font-bangla",
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -48,7 +56,7 @@ export default async function RootLayout({
       style={{ colorScheme: themeClass }}
     >
       <body
-        className={`${roboto.variable} ${geistMono.variable} antialiased`}
+        className={`${roboto.variable} ${notoBengali.variable} ${geistMono.variable} antialiased`}
       >
         <ThemeProvider
           attribute="class"
