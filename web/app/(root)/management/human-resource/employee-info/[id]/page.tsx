@@ -164,7 +164,7 @@ export default function EmployeeDetailsPage() {
                         <Card className="border-none shadow-sm shadow-black/5">
                             <CardHeader><CardTitle className="text-lg font-bold flex items-center gap-2 text-primary"><IconUser className="h-5 w-5" />Basic Information</CardTitle></CardHeader>
                             <CardContent className="space-y-4">
-                                <DetailItem label="Full Name (Bangla)" value={employee.fullNameBn} />
+                                <DetailItem label="Full Name (Bangla)" value={employee.fullNameBn} bangla />
                                 <DetailItem label="NID Number" value={employee.nid} />
                                 <DetailItem label="Date of Birth" value={employee.dateOfBirth ? format(new Date(employee.dateOfBirth), "dd MMM yyyy") : "N/A"} />
                                 <DetailItem label="Gender" value={employee.gender} />
@@ -322,11 +322,11 @@ function InfoStat({ label, value, icon: Icon }: InfoStatProps) {
     )
 }
 
-function DetailItem({ label, value }: { label: string, value: string | number | null | undefined }) {
+function DetailItem({ label, value, bangla = false }: { label: string, value: string | number | null | undefined, bangla?: boolean }) {
     return (
         <div className="space-y-1">
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
-            <p className="text-sm font-medium text-gray-800">
+            <p className={bangla ? "font-bangla text-base text-gray-800" : "text-sm font-medium text-gray-800"}>
                 {value !== undefined && value !== null && String(value).trim() !== "" ? value : "—"}
             </p>
         </div>

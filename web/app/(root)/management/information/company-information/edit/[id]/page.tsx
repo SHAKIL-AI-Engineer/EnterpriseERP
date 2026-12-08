@@ -133,7 +133,7 @@ export default function EditCompanyPage() {
                             <Textarea
                                 id="addressBn"
                                 name="addressBn"
-                                placeholder="e.g. ১২৩ বিজনেস রোড, ঢাকা"
+                                placeholder="‡hgb: 123 weR‡bm ‡ivW, XvKv"
                                 defaultValue={company.addressBn}
                                 className="font-sutonny text-lg"
                                 required

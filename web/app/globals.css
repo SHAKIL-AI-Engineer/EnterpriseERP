@@ -456,16 +456,55 @@ Button {
 
 @font-face {
   font-family: 'SutonnyMJ';
-  src: local('SutonnyMJ'), local('SutonnyMJ Regular'), local('SutonnyOMJ'), url('/fonts/SutonnyMJ.ttf') format('truetype');
+  src: url('/fonts/SutonnyMJ.ttf') format('truetype'), local('SutonnyMJ'), local('SutonnyMJ Regular'), local('SutonnyOMJ');
   font-weight: normal;
   font-style: normal;
+  font-display: swap;
+  /* The font's hhea descent is stored as +200 instead of -200, which makes Chrome/Edge on
+     some systems build a line box that is too short and clip the glyphs (most visible in
+     inputs). Use the font's own Windows (usWin) metrics instead: 863 up, 315 down per 1000. */
+  ascent-override: 86.3%;
+  descent-override: 31.5%;
+  line-gap-override: 0%;
+}
+
+/*
+ * Bangla text in this application is Bijoy (SutonnyMJ) encoded, e.g. "‡gvt iv‡kj ivbv".
+ * Every Bangla field, label and input uses this font stack: SutonnyMJ draws the Bijoy
+ * text; the Bengali Unicode font behind it only covers values that are already Unicode
+ * (SutonnyMJ has no Unicode Bengali glyphs), so those never show as empty boxes.
+ * Use the `font-bangla` class (alias `font-sutonny`) or lang="bn" on an element.
+ */
+@layer base {
+  .font-bangla,
+  .font-sutonny,
+  [lang="bn"] {
+    font-family: 'SutonnyMJ', var(--font-bangla), sans-serif !important;
+    /* SutonnyMJ draws smaller than Latin text at the same size, so Bangla is set larger. */
+    font-size: 1.2em !important;
+    font-weight: normal;
+    font-style: normal;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  input.font-bangla,
+  input.font-sutonny,
+  input[lang="bn"],
+  textarea.font-bangla,
+  textarea.font-sutonny,
+  textarea[lang="bn"] {
+    font-size: 1.125rem !important;
+  }
+
+  .font-bangla::placeholder,
+  .font-sutonny::placeholder,
+  [lang="bn"]::placeholder {
+    font-family: 'SutonnyMJ', var(--font-bangla), sans-serif;
+  }
 }
 
 @layer utilities {
-  .font-sutonny {
-    font-family: 'SutonnyMJ', sans-serif !important;
-  }
-
   .dark .erp-gradient-page {
     background: var(--background-gradient);
     background-attachment: fixed;

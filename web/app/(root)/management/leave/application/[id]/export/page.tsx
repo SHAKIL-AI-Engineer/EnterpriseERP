@@ -94,6 +94,9 @@ export default function LeaveApplicationExportPage() {
                     @font-face {
                         font-family: 'SutonnyMJ';
                         src: url('/fonts/SutonnyMJ.ttf') format('truetype');
+                        ascent-override: 86.3%;
+                        descent-override: 31.5%;
+                        line-gap-override: 0%;
                     }
                     @media print {
                         @page {

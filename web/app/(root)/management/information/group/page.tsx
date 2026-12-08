@@ -219,7 +219,7 @@ export default function GroupPage() {
                                     id="nameBn"
                                     value={currentGroup.nameBn || ""}
                                     onChange={e => setCurrentGroup(prev => ({ ...prev, nameBn: e.target.value }))}
-                                    placeholder="e.g. উৎপাদন গ্রুপ এ"
+                                    placeholder="‡hgb: Drcv`b MÖæc G"
                                     className="font-sutonny text-lg"
                                 />
                             </div>

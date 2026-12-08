@@ -219,7 +219,7 @@ export default function FloorPage() {
                                     id="nameBn"
                                     value={currentFloor.nameBn || ""}
                                     onChange={e => setCurrentFloor(prev => ({ ...prev, nameBn: e.target.value }))}
-                                    placeholder="e.g. ১ তলা"
+                                    placeholder="‡hgb: 1 Zjv"
                                     className="font-sutonny text-lg"
                                 />
                             </div>

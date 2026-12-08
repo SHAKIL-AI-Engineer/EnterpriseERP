@@ -175,14 +175,14 @@ export default function CompanyInformationPage() {
                     </SheetHeader>
                     {viewCompany && (
                         <dl className="mt-6 grid gap-3 text-sm">
-                            <div><dt className="text-muted-foreground">Name (BN)</dt><dd>{viewCompany.companyNameBn || "—"}</dd></div>
+                            <div><dt className="text-muted-foreground">Name (BN)</dt><dd className={viewCompany.companyNameBn ? "font-bangla" : undefined}>{viewCompany.companyNameBn || "—"}</dd></div>
                             <div><dt className="text-muted-foreground">Industry</dt><dd>{viewCompany.industry || "—"}</dd></div>
                             <div><dt className="text-muted-foreground">Status</dt><dd>{viewCompany.status}</dd></div>
                             <div><dt className="text-muted-foreground">Phone</dt><dd>{viewCompany.phoneNumber || "—"}</dd></div>
                             <div><dt className="text-muted-foreground">Email</dt><dd>{viewCompany.email || "—"}</dd></div>
                             <div><dt className="text-muted-foreground">Founded</dt><dd>{viewCompany.founded || "—"}</dd></div>
                             <div><dt className="text-muted-foreground">Address (EN)</dt><dd>{viewCompany.addressEn || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Address (BN)</dt><dd>{viewCompany.addressBn || "—"}</dd></div>
+                            <div><dt className="text-muted-foreground">Address (BN)</dt><dd className={viewCompany.addressBn ? "font-bangla" : undefined}>{viewCompany.addressBn || "—"}</dd></div>
                         </dl>
                     )}
                     {viewCompany && (

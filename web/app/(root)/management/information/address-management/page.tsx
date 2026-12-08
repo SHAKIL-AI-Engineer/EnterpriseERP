@@ -59,11 +59,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+function BilingualHeader({ en, bn }: { en: string; bn: string }) {
+  return (
+    <span>
+      {en} / <span lang="bn">{bn}</span>
+    </span>
+  );
+}
+
 function BilingualName({ bn, en }: { bn?: string; en: string }) {
   const banglaName = bn?.trim();
   return (
     <div className="min-w-32">
-      <div lang="bn" className="font-medium">{banglaName || "বাংলা নাম নেই"}</div>
+      <div lang="bn">{banglaName || "evsjv bvg ‡bB"}</div>
       {en.trim() && en.trim() !== banglaName && (
         <div className="text-xs text-muted-foreground">{en}</div>
       )}
@@ -388,7 +396,7 @@ export default function AddressManagementPage() {
       ),
     },
     { accessorKey: "nameEn", header: "Country Name (EN)" },
-    { accessorKey: "nameBn", header: "Country Name (BN)" },
+    { accessorKey: "nameBn", header: "Country Name (BN)", cell: ({ row }) => <span lang="bn">{row.original.nameBn}</span> },
     { accessorKey: "code", header: "Code" },
   ];
 
@@ -401,7 +409,7 @@ export default function AddressManagementPage() {
       ),
     },
     { accessorKey: "nameEn", header: "Division Name (EN)" },
-    { accessorKey: "nameBn", header: "Division Name (BN)" },
+    { accessorKey: "nameBn", header: "Division Name (BN)", cell: ({ row }) => <span lang="bn">{row.original.nameBn}</span> },
     { accessorKey: "countryName", header: "Country" },
   ];
 
@@ -414,7 +422,7 @@ export default function AddressManagementPage() {
       ),
     },
     { accessorKey: "nameEn", header: "District Name (EN)" },
-    { accessorKey: "nameBn", header: "District Name (BN)" },
+    { accessorKey: "nameBn", header: "District Name (BN)", cell: ({ row }) => <span lang="bn">{row.original.nameBn}</span> },
     { accessorKey: "divisionName", header: "Division" },
   ];
 
@@ -427,7 +435,7 @@ export default function AddressManagementPage() {
       ),
     },
     { accessorKey: "nameEn", header: "Thana Name (EN)" },
-    { accessorKey: "nameBn", header: "Thana Name (BN)" },
+    { accessorKey: "nameBn", header: "Thana Name (BN)", cell: ({ row }) => <span lang="bn">{row.original.nameBn}</span> },
     { accessorKey: "districtName", header: "District" },
   ];
 
@@ -452,30 +460,30 @@ export default function AddressManagementPage() {
   const directoryColumns: ColumnDef<BangladeshAddressDirectoryRow>[] = [
     {
       id: "country",
-      header: "Country / দেশ",
+      header: () => <BilingualHeader en="Country" bn="‡`k" />,
       cell: ({ row }) => <BilingualName bn={row.original.countryNameBn} en={row.original.countryNameEn} />,
     },
     {
       id: "division",
-      header: "Division / বিভাগ",
+      header: () => <BilingualHeader en="Division" bn="wefvM" />,
       cell: ({ row }) => <BilingualName bn={row.original.divisionNameBn} en={row.original.divisionNameEn} />,
     },
     {
       id: "district",
-      header: "District / জেলা",
+      header: () => <BilingualHeader en="District" bn="‡Rjv" />,
       cell: ({ row }) => <BilingualName bn={row.original.districtNameBn} en={row.original.districtNameEn} />,
     },
     {
       id: "upazila",
-      header: "Upazila / উপজেলা",
+      header: () => <BilingualHeader en="Upazila" bn="Dc‡Rjv" />,
       cell: ({ row }) => <BilingualName bn={row.original.upazilaNameBn} en={row.original.upazilaNameEn} />,
     },
     {
       id: "postOffice",
-      header: "Post Office / ডাকঘর",
+      header: () => <BilingualHeader en="Post Office" bn="WvKNi" />,
       cell: ({ row }) => <BilingualName bn={row.original.postOfficeNameBn} en={row.original.postOfficeNameEn} />,
     },
-    { accessorKey: "postalCode", header: "Post Code / পোস্ট কোড" },
+    { accessorKey: "postalCode", header: () => <BilingualHeader en="Post Code" bn="‡cv÷ ‡KvW" /> },
   ];
 
   return (
@@ -548,7 +556,7 @@ export default function AddressManagementPage() {
                     <option value="all">All Countries</option>
                     {countries.map((c) => (
                       <option key={c.id} value={c.id.toString()}>
-                        {c.nameBn ? `${c.nameBn} (${c.nameEn})` : c.nameEn}
+                        {c.nameEn}
                       </option>
                     ))}
                   </NativeSelect>
@@ -567,7 +575,7 @@ export default function AddressManagementPage() {
                     <option value="all">All Divisions</option>
                     {divisions.map((d) => (
                       <option key={d.id} value={d.id.toString()}>
-                        {d.nameBn ? `${d.nameBn} (${d.nameEn})` : d.nameEn}
+                        {d.nameEn}
                       </option>
                     ))}
                   </NativeSelect>
@@ -586,7 +594,7 @@ export default function AddressManagementPage() {
                     <option value="all">All Districts</option>
                     {districts.map((d) => (
                       <option key={d.id} value={d.id.toString()}>
-                        {d.nameBn ? `${d.nameBn} (${d.nameEn})` : d.nameEn}
+                        {d.nameEn}
                       </option>
                     ))}
                   </NativeSelect>
@@ -600,7 +608,7 @@ export default function AddressManagementPage() {
                   <Input
                     value={directorySearch}
                     onChange={(e) => setDirectorySearch(e.target.value)}
-                    placeholder="Post code, ডাকঘর, উপজেলা, জেলা, বিভাগ..."
+                    placeholder="Post code, post office, upazila, district, division..."
                     className="w-[min(560px,80vw)]"
                   />
                 </div>
@@ -758,6 +766,7 @@ export default function AddressManagementPage() {
                   id="country-name-bn"
                   name="nameBn"
                   defaultValue={editingItem?.nameBn}
+                  className="font-bangla"
                 />
               </div>
               <div className="grid gap-2">
@@ -826,7 +835,7 @@ export default function AddressManagementPage() {
               </div>
               <div className="grid gap-2">
                 <Label>Name (Bangla)</Label>
-                <Input name="nameBn" defaultValue={editingItem?.nameBn} />
+                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-bangla" />
               </div>
             </div>
             <DialogFooter>
@@ -883,7 +892,7 @@ export default function AddressManagementPage() {
               </div>
               <div className="grid gap-2">
                 <Label>Name (Bangla)</Label>
-                <Input name="nameBn" defaultValue={editingItem?.nameBn} />
+                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-bangla" />
               </div>
             </div>
             <DialogFooter>
@@ -938,7 +947,7 @@ export default function AddressManagementPage() {
               </div>
               <div className="grid gap-2">
                 <Label>Name (Bangla)</Label>
-                <Input name="nameBn" defaultValue={editingItem?.nameBn} />
+                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-bangla" />
               </div>
             </div>
             <DialogFooter>
@@ -998,7 +1007,7 @@ export default function AddressManagementPage() {
               </div>
               <div className="grid gap-2">
                 <Label>Name (Bangla)</Label>
-                <Input name="nameBn" defaultValue={editingItem?.nameBn} />
+                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-bangla" />
               </div>
               <div className="grid gap-2">
                 <Label>Post Code</Label>

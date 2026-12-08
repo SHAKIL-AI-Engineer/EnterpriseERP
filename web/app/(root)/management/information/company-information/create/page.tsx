@@ -63,7 +63,7 @@ export default function CreateCompanyPage() {
 
                         <div className="grid gap-2">
                             <Label htmlFor="companyNameBn">Company Name (Bangla)</Label>
-                            <Input id="companyNameBn" name="companyNameBn" placeholder="e.g. একমি হাব ইনক" className="font-sutonny text-lg" required />
+                            <Input id="companyNameBn" name="companyNameBn" placeholder="‡hgb: GKwg nve BbK" className="font-sutonny text-lg" required />
                         </div>
 
                         <div className="grid gap-2">
@@ -73,7 +73,7 @@ export default function CreateCompanyPage() {
 
                         <div className="grid gap-2">
                             <Label htmlFor="addressBn">Company Address (Bangla)</Label>
-                            <Textarea id="addressBn" name="addressBn" placeholder="e.g. ১২৩ বিজনেস রোড, ঢাকা" className="font-sutonny text-lg" required />
+                            <Textarea id="addressBn" name="addressBn" placeholder="‡hgb: 123 weR‡bm ‡ivW, XvKv" className="font-sutonny text-lg" required />
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
