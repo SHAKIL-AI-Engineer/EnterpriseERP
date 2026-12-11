@@ -37,6 +37,9 @@ public sealed class UserProfileResponse
 
 	public IReadOnlyList<string> Roles { get; init; } = Array.Empty<string>();
 
+	/// <summary>Full, ReadOnly or NoData — resolved from the user's roles.</summary>
+	public string AccessMode { get; init; } = "Full";
+
 	public IReadOnlyList<string> Permissions { get; init; } = Array.Empty<string>();
 
 	public IReadOnlyList<UserCompanyAccessDto> CompanyAccess { get; init; } = Array.Empty<UserCompanyAccessDto>();

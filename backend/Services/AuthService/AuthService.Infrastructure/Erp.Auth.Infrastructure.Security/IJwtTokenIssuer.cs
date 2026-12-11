@@ -10,5 +10,6 @@ public interface IJwtTokenIssuer
 		AppUser user,
 		IReadOnlyList<string> roles,
 		IReadOnlyList<string> permissions,
-		TenantTokenContext tenant);
+		TenantTokenContext tenant,
+		string accessMode = "Full");
 }

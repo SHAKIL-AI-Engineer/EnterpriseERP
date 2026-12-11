@@ -10,6 +10,7 @@ import { useRouter, usePathname } from "next/navigation"
 import { FullScreenLoading } from "@/components/loading-state"
 import { beginLogout, performLogout } from "@/lib/logout"
 import { getRedirectUrlForUser, resolveReturnUrl } from "@/lib/role-redirect"
+import { normalizeAccessMode, type AccessMode } from "@/lib/access-mode"
 
 interface LoginCredentials {
     username: string;
@@ -28,6 +29,9 @@ interface AuthContextType {
     hasRole: (role: string) => boolean
     hasPermission: (permission: string) => boolean
     hasAnyRole: (roles: string[]) => boolean
+    /** Role-resolved data access mode. ReadOnly/NoData must never change data. */
+    accessMode: AccessMode
+    isReadOnly: boolean
 }
 
 const AuthContext = React.createContext<AuthContextType | undefined>(undefined)
@@ -101,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 email: "",
                 roles,
                 permissions: response.permissions ?? [],
+                accessMode: normalizeAccessMode(response.accessMode ?? payload?.access_mode),
             } as User)
         } else {
             setUser(null)
@@ -168,6 +173,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return isAccessTokenValid(token)
     }, [user])
 
+    const accessMode = React.useMemo<AccessMode>(
+        () => normalizeAccessMode(user?.accessMode),
+        [user],
+    )
+    const isReadOnly = accessMode !== "Full"
+
     if (initializing) {
         return <FullScreenLoading message="Initializing your workspace..." />
     }
@@ -177,7 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, isAuthenticated, login, completeTwoFactorLogin, logout, hasRole, hasPermission, hasAnyRole }}>
+        <AuthContext.Provider value={{ user, loading, isAuthenticated, login, completeTwoFactorLogin, logout, hasRole, hasPermission, hasAnyRole, accessMode, isReadOnly }}>
             {children}
         </AuthContext.Provider>
     )

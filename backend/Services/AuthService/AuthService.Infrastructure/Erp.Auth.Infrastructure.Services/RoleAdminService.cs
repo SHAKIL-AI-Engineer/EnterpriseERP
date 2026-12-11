@@ -23,7 +23,7 @@ public sealed class RoleAdminService(AuthDbContext db, RoleManager<AppRole> role
 		var roles = await (from r in db.Roles.AsNoTracking()
 			where !r.IsDeleted && r.Name != null
 			orderby r.Name
-			select new { r.Id, Name = r.Name! }).ToListAsync(cancellationToken);
+			select new { r.Id, Name = r.Name!, r.AccessMode }).ToListAsync(cancellationToken);
 		List<Guid> roleIds = roles.Select(r => r.Id).ToList();
 		Dictionary<Guid, int> userCounts = await db.UserRoles.AsNoTracking()
 			.Where(ur => roleIds.Contains(ur.RoleId) && db.Users.Any(u => u.Id == ur.UserId && !u.IsDeleted))
@@ -42,6 +42,7 @@ public sealed class RoleAdminService(AuthDbContext db, RoleManager<AppRole> role
 			Id = r.Id,
 			Name = r.Name,
 			UserCount = userCounts.TryGetValue(r.Id, out int count) ? count : 0,
+			AccessMode = NormalizeAccessMode(r.AccessMode),
 			Permissions = permissionsByRole.TryGetValue(r.Id, out List<string>? permissions) ? permissions : Array.Empty<string>()
 		}).ToList();
 		return (list, Array.Empty<string>());
@@ -64,6 +65,7 @@ public sealed class RoleAdminService(AuthDbContext db, RoleManager<AppRole> role
 			Id = Guid.NewGuid(),
 			Name = name,
 			NormalizedName = name.ToUpperInvariant(),
+			AccessMode = NormalizeAccessMode(request.AccessMode),
 			CreatedAt = BusinessTime.NowOffset
 		};
 		IdentityResult result = await roleManager.CreateAsync(role);
@@ -76,6 +78,7 @@ public sealed class RoleAdminService(AuthDbContext db, RoleManager<AppRole> role
 			Id = role.Id,
 			Name = name,
 			UserCount = 0,
+			AccessMode = role.AccessMode,
 			Permissions = Array.Empty<string>()
 		}, Array.Empty<string>());
 	}
@@ -110,5 +113,37 @@ public sealed class RoleAdminService(AuthDbContext db, RoleManager<AppRole> role
 		}
 		await db.SaveChangesAsync(cancellationToken);
 		return (Ok: true, Errors: Array.Empty<string>());
+	}
+
+	public async Task<(bool Ok, IReadOnlyList<string> Errors)> SetAccessModeAsync(Guid roleId, RoleAccessModeRequest request, CancellationToken cancellationToken = default)
+	{
+		if (http.HttpContext?.User.IsInRole("SuperAdmin") != true && http.HttpContext?.User.IsInRole("Admin") != true)
+		{
+			throw new UnauthorizedAccessException("Only an administrator may change a role's access mode.");
+		}
+		AppRole? role = await roleManager.FindByIdAsync(roleId.ToString());
+		if (role == null || role.IsDeleted)
+		{
+			return (Ok: false, Errors: new string[1] { "Role not found." });
+		}
+		if (string.Equals(role.Name, "SuperAdmin", StringComparison.OrdinalIgnoreCase))
+		{
+			return (Ok: false, Errors: new string[1] { "The SuperAdmin role must keep full access." });
+		}
+		role.AccessMode = NormalizeAccessMode(request.AccessMode);
+		role.UpdatedAt = BusinessTime.NowOffset;
+		IdentityResult update = await roleManager.UpdateAsync(role);
+		if (!update.Succeeded)
+		{
+			return (Ok: false, Errors: update.Errors.Select((IdentityError e) => e.Description).ToList());
+		}
+		return (Ok: true, Errors: Array.Empty<string>());
+	}
+
+	public static string NormalizeAccessMode(string? value)
+	{
+		if (string.Equals(value, "ReadOnly", StringComparison.OrdinalIgnoreCase)) return "ReadOnly";
+		if (string.Equals(value, "NoData", StringComparison.OrdinalIgnoreCase)) return "NoData";
+		return "Full";
 	}
 }

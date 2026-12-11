@@ -79,4 +79,16 @@ public sealed class RolesController(IRoleAdminService roleAdmin, IValidator<Role
 		}
 		return Ok(ApiResponse<object>.Ok(new { updated = true }, TraceId));
 	}
+
+	[HttpPut("{roleId:guid}/access-mode")]
+	[Authorize(Policy = "Permission:auth.roles.write")]
+	public async Task<IActionResult> SetAccessMode(Guid roleId, [FromBody] RoleAccessModeRequest request, CancellationToken cancellationToken)
+	{
+		(bool ok, IReadOnlyList<string> errors) = await roleAdmin.SetAccessModeAsync(roleId, request, cancellationToken);
+		if (!ok)
+		{
+			return BadRequest(ApiResponse<object>.Fail(TraceId, errors.Select((string e) => new ApiError("ROLES", e)).ToList()));
+		}
+		return Ok(ApiResponse<object>.Ok(new { updated = true }, TraceId));
+	}
 }

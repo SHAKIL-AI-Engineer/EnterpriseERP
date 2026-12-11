@@ -31,6 +31,17 @@ export function extractPermissionsFromPayload(payload: Record<string, unknown>):
   return [...new Set(claimValues(payload, "permission"))];
 }
 
+/** Whether this token is allowed to change ERP data (Full) or is read-only/no-data. */
+export function extractAccessModeFromPayload(
+  payload: Record<string, unknown>,
+): "Full" | "ReadOnly" | "NoData" {
+  const raw = payload["access_mode"];
+  if (typeof raw !== "string") return "Full";
+  if (raw.toLowerCase() === "readonly") return "ReadOnly";
+  if (raw.toLowerCase() === "nodata") return "NoData";
+  return "Full";
+}
+
 /** True when `exp` is missing or in the past (optional skew for clock drift). */
 export function isJwtExpired(
   payload: Record<string, unknown>,

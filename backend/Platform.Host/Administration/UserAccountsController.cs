@@ -45,11 +45,23 @@ public sealed class UserAccountsController(AuthDbContext db, UserManager<AppUser
                 CreatedAt = DateTimeOffset.UtcNow, CreatedBy = Actor, LockoutEnabled = true };
             var created = await users.CreateAsync(user, request.Password);
             if (!created.Succeeded) return BadRequest(new { message = string.Join(" ", created.Errors.Select(e => e.Description)) });
-            db.UserAccountApprovals.Add(new UserAccountApproval { UserId = user.Id, RequestedBy = Actor,
-                RolesJson = JsonSerializer.Serialize(request.RoleNames), CompaniesJson = JsonSerializer.Serialize(request.CompanyIds) });
+            var approval = new UserAccountApproval { UserId = user.Id, RequestedBy = Actor,
+                RolesJson = JsonSerializer.Serialize(request.RoleNames), CompaniesJson = JsonSerializer.Serialize(request.CompanyIds) };
+            db.UserAccountApprovals.Add(approval);
+            // SuperAdmin is trusted to grant access directly: the account is activated at once and the
+            // request is recorded as approved by the SuperAdmin, so the audit trail still shows who granted it.
+            var autoApprove = tenant.IsSuperAdmin;
+            if (autoApprove)
+            {
+                var granted = await GrantRequestedAccessAsync(user, request.RoleNames, request.CompanyIds, ct);
+                if (granted is not null) return granted;
+                approval.Status = "Approved"; approval.ReviewedBy = Actor; approval.ReviewedAt = DateTimeOffset.UtcNow;
+                approval.Reason = "Approved automatically: created by SuperAdmin.";
+            }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return Ok(new { userId = user.Id, message = "Account created and awaiting independent approval." });
+            return Ok(new { userId = user.Id, autoApproved = autoApprove,
+                message = autoApprove ? "Account created and activated." : "Account created and awaiting independent approval." });
         });
     }
 
@@ -75,7 +87,8 @@ public sealed class UserAccountsController(AuthDbContext db, UserManager<AppUser
             var approval = await db.UserAccountApprovals.SingleOrDefaultAsync(a => a.Id == id, ct);
             if (approval is null) return NotFound();
             if (approval.Status != "Pending") return Conflict(new { message = "This request has already been reviewed." });
-            if (approval.RequestedBy == Actor)
+            // SuperAdmin may review its own requests; other administrators still need a second reviewer.
+            if (approval.RequestedBy == Actor && !tenant.IsSuperAdmin)
             {
                 var existingReviewer = await (from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id
                     join u in db.Users on ur.UserId equals u.Id
@@ -96,13 +109,8 @@ public sealed class UserAccountsController(AuthDbContext db, UserManager<AppUser
                 if (!tenant.IsSuperAdmin && !tenant.HasAccessToCompany(company)) return Forbid();
             if (decision.Approve)
             {
-                foreach (var company in companyIds) if (!await companies.ExistsAsync(company, ct)) return BadRequest(new { message = "A requested company is no longer available." });
-                var result = await users.AddToRolesAsync(user, roles);
-                if (!result.Succeeded) return BadRequest(new { message = "Unable to apply the requested roles." });
-                for (var i = 0; i < companyIds.Length; i++) db.UserCompanyAccesses.Add(new UserCompanyAccess {
-                    Id = Guid.NewGuid(), UserId = user.Id, CompanyGuid = companyIds[i], IsDefaultCompany = i == 0,
-                    IsActive = true, CreatedAt = DateTimeOffset.UtcNow, CreatedBy = Actor });
-                user.IsActive = true; user.Status = UserStatus.Active;
+                var granted = await GrantRequestedAccessAsync(user, roles, companyIds, ct);
+                if (granted is not null) return granted;
             }
             else { user.IsActive = false; user.Status = UserStatus.Inactive; }
             approval.Status = decision.Approve ? "Approved" : "Rejected";
@@ -114,6 +122,19 @@ public sealed class UserAccountsController(AuthDbContext db, UserManager<AppUser
         });
     }
 
+    /// <summary>Applies an approved request: roles, company access and activation. Returns an error result, or null on success.</summary>
+    private async Task<IActionResult?> GrantRequestedAccessAsync(AppUser user, string[] roles, Guid[] companyIds, CancellationToken ct)
+    {
+        foreach (var company in companyIds) if (!await companies.ExistsAsync(company, ct)) return BadRequest(new { message = "A requested company is no longer available." });
+        var result = await users.AddToRolesAsync(user, roles);
+        if (!result.Succeeded) return BadRequest(new { message = "Unable to apply the requested roles." });
+        for (var i = 0; i < companyIds.Length; i++) db.UserCompanyAccesses.Add(new UserCompanyAccess {
+            Id = Guid.NewGuid(), UserId = user.Id, CompanyGuid = companyIds[i], IsDefaultCompany = i == 0,
+            IsActive = true, CreatedAt = DateTimeOffset.UtcNow, CreatedBy = Actor });
+        user.IsActive = true; user.Status = UserStatus.Active;
+        return null;
+    }
+
     [HttpPatch("api/v1/users/{id:guid}")]
     [Authorize(Policy = "Permission:auth.users.write")]
     public async Task<IActionResult> Update(Guid id, EditAccount request, CancellationToken ct)
@@ -121,8 +142,10 @@ public sealed class UserAccountsController(AuthDbContext db, UserManager<AppUser
         await UserAdministrationRules.CheckTargetAsync(db, User, id, !request.IsActive, ct);
         var user = await users.FindByIdAsync(id.ToString());
         if (user is null || user.IsDeleted) return NotFound();
-        if (user.Status == UserStatus.Pending) return BadRequest(new { message = "Review the pending account before editing access." });
-        if (request.IsActive && await db.UserAccountApprovals.AnyAsync(a => a.UserId == id && a.Status != "Approved", ct))
+        if (user.Status == UserStatus.Pending && !tenant.IsSuperAdmin) return BadRequest(new { message = "Review the pending account before editing access." });
+        if (tenant.IsSuperAdmin && request.IsActive)
+            await UserAdministrationRules.ApproveOpenRequestsAsync(db, User, id, ct);
+        else if (request.IsActive && await db.UserAccountApprovals.AnyAsync(a => a.UserId == id && a.Status != "Approved", ct))
             return BadRequest(new { message = "This account does not have an approved access request." });
         if (string.IsNullOrWhiteSpace(request.FullName) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(request.Email))
             return BadRequest(new { message = "Full name and a valid email are required." });

@@ -7,6 +7,7 @@ import {
 import { refreshAccessToken } from "@/lib/auth-session";
 import { clearAllClientSession } from "@/lib/logout";
 import { authService, type User } from "@/lib/services/auth";
+import { normalizeAccessMode } from "@/lib/access-mode";
 
 function persistProfileUser(profile: User): void {
   syncActiveCompanyStorage({
@@ -24,6 +25,7 @@ function persistProfileUser(profile: User): void {
       email: profile.email,
       roles: profile.roles,
       permissions: profile.permissions ?? [],
+      accessMode: normalizeAccessMode(profile.accessMode),
       profilePictureUrl: profile.profilePictureUrl ?? null,
     }),
   );
@@ -39,6 +41,7 @@ function hydrateUserFromStorage(): User | null {
     fullName: stored.fullName ?? stored.username ?? "",
     roles: stored.roles,
     permissions: stored.permissions ?? [],
+    accessMode: normalizeAccessMode(stored.accessMode),
     isActive: true,
     profilePictureUrl: stored.profilePictureUrl ?? undefined,
   };

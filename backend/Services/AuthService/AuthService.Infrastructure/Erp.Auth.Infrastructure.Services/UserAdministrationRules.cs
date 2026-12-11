@@ -8,6 +8,21 @@ namespace AuthService.Infrastructure.Services;
 
 public static class UserAdministrationRules
 {
+    /// <summary>SuperAdmin manages accounts directly: no second-administrator review is required.</summary>
+    public static bool IsSuperAdmin(ClaimsPrincipal actor) => actor.IsInRole("SuperAdmin")
+        || string.Equals(actor.FindFirstValue("is_super_admin"), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Marks a user's open account requests as approved by the acting SuperAdmin, so the audit trail shows who granted access.</summary>
+    public static async Task ApproveOpenRequestsAsync(AuthDbContext db, ClaimsPrincipal actor, Guid userId, CancellationToken ct)
+    {
+        Guid? reviewer = Guid.TryParse(actor.FindFirstValue("sub"), out var id) ? id : null;
+        foreach (var request in await db.UserAccountApprovals.Where(a => a.UserId == userId && a.Status == "Pending").ToListAsync(ct))
+        {
+            request.Status = "Approved"; request.ReviewedBy = reviewer; request.ReviewedAt = DateTimeOffset.UtcNow;
+            request.Reason = "Approved by SuperAdmin through direct account edit.";
+        }
+    }
+
     public static async Task CheckTargetAsync(AuthDbContext db, ClaimsPrincipal actor, Guid userId, bool removingAccess, CancellationToken ct)
     {
         var isSuper = actor.IsInRole("SuperAdmin");

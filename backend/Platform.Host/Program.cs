@@ -112,10 +112,6 @@ builder.Services.AddPayrollInfrastructure(builder.Configuration);
 builder.Services.AddScoped<PayrollService.Application.IEmployeeServiceClient, EnterpriseERP.Platform.Host.Integration.PayrollInProcessEmployeeClient>();
 builder.Services.AddScoped<PayrollService.Application.HrOps.IAttendanceEarlyMinutesClient, EnterpriseERP.Platform.Host.Integration.PayrollInProcessEarlyMinutesClient>();
 
-// Buyer / Auditor mode: compliance rules engine, auditor scopes and immutable audit log over the ERP's own records.
-ComplianceService.Api.ComplianceApiServiceCollectionExtensions.AddComplianceModule(builder.Services, builder.Configuration);
-builder.Services.AddScoped<ComplianceService.Application.IComplianceDataSource, EnterpriseERP.Platform.Host.Compliance.ComplianceDataSource>();
-builder.Services.AddScoped<ComplianceService.Api.IAuditorDirectory, EnterpriseERP.Platform.Host.Compliance.AuditorDirectory>();
 
 // Bootstrapping newly integrated ERP microservices
 builder.Services.AddFinishingApplication();
@@ -157,7 +153,6 @@ builder.Services.AddControllers(options => options.Filters.Add<HrAccessFilter>()
     .AddApplicationPart(typeof(FinalInspectionsController).Assembly)
     .AddApplicationPart(typeof(SecurityService.API.Controllers.GatesController).Assembly)
     .AddApplicationPart(typeof(VouchersController).Assembly)
-    .AddApplicationPart(typeof(ComplianceService.Api.ComplianceController).Assembly)
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
@@ -256,10 +251,16 @@ builder.Services.AddAuthorization(options =>
     const string AccountOfficer = "Account Officer";
     const string Production = "Production";
     const string ProductionManager = "ProductionManager";
+    // Read-only roles: allowed on read policies, blocked from every write by ReadOnlyModeMiddleware.
+    const string Audit = "Audit";
+    const string Compliance = "Compliance";
+    const string NonCompliance = "Non-Compliance";
+    const string Buyer = "Buyer";
+    const string BuyerAuditor = "Buyer Auditor";
 
     options.AddPolicy(PayrollPermissions.PayrollPolicyManage, p => p.RequireRole(PayrollRoles.SuperAdmin));
-    options.AddPolicy(PayrollPermissions.SalaryStructureManage, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management));
-    options.AddPolicy(PayrollPermissions.EmployeeSalaryManage, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management));
+    options.AddPolicy(PayrollPermissions.SalaryStructureManage, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
+    options.AddPolicy(PayrollPermissions.EmployeeSalaryManage, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
     options.AddPolicy(PayrollPermissions.SalaryIncrementRequest, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management));
     options.AddPolicy(PayrollPermissions.SalaryIncrementApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
     options.AddPolicy(PayrollPermissions.SalaryAdvanceRequest, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, PayrollRoles.PayrollOfficer, HrOfficer));
@@ -269,8 +270,8 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(PayrollPermissions.PayrollApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, Hr, Management));
     options.AddPolicy(PayrollPermissions.PayrollLock, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
     options.AddPolicy(PayrollPermissions.PayrollUnlock, p => p.RequireRole(PayrollRoles.SuperAdmin));
-    options.AddPolicy(PayrollPermissions.PayslipView, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, HrOfficer, PayrollRoles.Employee));
-    options.AddPolicy(PayrollPermissions.SalarySheetView, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, Hr, Management, HrOfficer, PayrollRoles.AccountsOfficer, Accounts, Accountant, PayrollRoles.Auditor));
+    options.AddPolicy(PayrollPermissions.PayslipView, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, HrOfficer, PayrollRoles.Employee, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
+    options.AddPolicy(PayrollPermissions.SalarySheetView, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, Hr, Management, HrOfficer, PayrollRoles.AccountsOfficer, Accounts, Accountant, PayrollRoles.Auditor, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
     options.AddPolicy(PayrollPermissions.BankSheetExport, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.AccountsOfficer, Accounts, Accountant));
     options.AddPolicy(PayrollPermissions.FinalSettlementProcess, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management));
     options.AddPolicy(PayrollPermissions.FinalSettlementApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
@@ -471,7 +472,10 @@ app.UseSwaggerUI(o =>
 
 app.UseAuthentication();
 app.UseEnterpriseTenantSecurity();
-app.UseMiddleware<EnterpriseERP.Platform.Host.Compliance.BuyerAuditorGuardMiddleware>();
+
+// Blocks every write for roles whose AccessMode is ReadOnly/NoData (auditor, compliance, buyer).
+app.UseMiddleware<EnterpriseERP.Platform.Host.Security.ReadOnlyModeMiddleware>();
+
 app.UseAuthorization();
 app.UseMiddleware<ImportExportProxyAvailabilityMiddleware>();
 app.UseMiddleware<PunchDataProxyAvailabilityMiddleware>();
@@ -604,10 +608,6 @@ else
     await MigrateOrCreateAsync(qualityDb);
     await securityDb.Database.MigrateAsync();
     await accountsDb.Database.MigrateAsync();
-
-    var complianceDb = scope.ServiceProvider.GetRequiredService<ComplianceService.Infrastructure.Persistence.ComplianceDbContext>();
-    await complianceDb.Database.MigrateAsync();
-    await ComplianceService.Infrastructure.Persistence.ComplianceSeeder.SeedAsync(complianceDb);
 }
 
 await using (var accountScope = app.Services.CreateAsyncScope())

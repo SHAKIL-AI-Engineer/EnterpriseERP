@@ -79,6 +79,7 @@ public sealed class AuthDbContext : IdentityDbContext<AppUser, AppRole, Guid>
 		});
 		builder.Entity(delegate(EntityTypeBuilder<AppRole> b)
 		{
+			b.Property((AppRole x) => x.AccessMode).HasMaxLength(20).HasDefaultValue("Full");
 			b.HasIndex((AppRole x) => x.IsDeleted);
 		});
 		builder.Entity(delegate(EntityTypeBuilder<Permission> b)

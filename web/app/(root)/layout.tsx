@@ -1,6 +1,7 @@
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SiteHeader } from "@/components/layout/site-header"
+import { ReadOnlyUiGuard } from "@/components/layout/read-only-ui-guard"
 import { SearchProvider } from "@/components/search-context"
 import { CommandMenu } from "@/components/command-menu"
 import { RouteAccessGuard } from "@/components/auth/route-access-guard"
@@ -26,6 +27,7 @@ export default function DashboardLayout({
           <AppSidebar variant="inset" />
           <SidebarInset className="min-w-0">
             <SiteHeader />
+            <ReadOnlyUiGuard />
             <div className="flex flex-1 flex-col">
               <div className="@container/main flex flex-1 flex-col gap-2">
                 {children}

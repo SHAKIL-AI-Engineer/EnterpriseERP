@@ -9,6 +9,7 @@ import {
   refreshAccessToken,
 } from '@/lib/auth-session';
 import { isLogoutInProgress } from '@/lib/logout';
+import { getStoredAccessMode } from '@/lib/access-mode';
 
 const api = axios.create({
     baseURL: getPublicApiBaseUrl(),
@@ -22,6 +23,24 @@ api.interceptors.request.use(
   (config) => {
     if (isLogoutInProgress()) {
       return Promise.reject(new axios.CanceledError('logout'));
+    }
+    // Hard client-side guard: auditor/compliance/buyer roles never send mutations.
+    // The API blocks the same requests server-side, this only avoids noisy 403s.
+    const method = (config.method ?? 'get').toLowerCase();
+    const isMutation = ['post', 'put', 'patch', 'delete'].includes(method);
+    const requestUrl = String(config.url ?? '');
+    const isAuthRequest = requestUrl.includes('auth/');
+    if (isMutation && !isAuthRequest && getStoredAccessMode() !== 'Full') {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('erp:read-only-blocked'));
+      }
+      return Promise.reject(
+        new axios.AxiosError(
+          'Read-only access: this account cannot change ERP data.',
+          'ERR_READ_ONLY',
+          config,
+        ),
+      );
     }
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type'];

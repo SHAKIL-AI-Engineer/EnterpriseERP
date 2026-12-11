@@ -19,7 +19,8 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : IJwtTokenIssu
 		AppUser user,
 		IReadOnlyList<string> roles,
 		IReadOnlyList<string> permissions,
-		TenantTokenContext tenant)
+		TenantTokenContext tenant,
+		string accessMode = "Full")
 	{
 		if (string.IsNullOrWhiteSpace(_options.SigningKey) || _options.SigningKey.Length < 32)
 		{
@@ -37,6 +38,7 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : IJwtTokenIssu
 			new("jti", Guid.NewGuid().ToString()),
             new("session_stamp", user.SecurityStamp ?? string.Empty),
 			new("full_name", user.FullName),
+			new("access_mode", string.IsNullOrWhiteSpace(accessMode) ? "Full" : accessMode),
 			new(SecurityClaimTypes.TenantScope, tenant.TenantScope),
 			new(SecurityClaimTypes.IsSuperAdmin, tenant.IsSuperAdmin ? "true" : "false"),
 		};

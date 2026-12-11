@@ -11,5 +11,7 @@ public sealed class RoleDto
 
 	public int UserCount { get; init; }
 
+	public string AccessMode { get; init; } = "Full";
+
 	public IReadOnlyList<string> Permissions { get; init; } = Array.Empty<string>();
 }

@@ -9,16 +9,20 @@ using Erp.BuildingBlocks.SharedKernel;
 
 namespace AuthService.Infrastructure.Persistence;
 
-/// <summary>Role names shared by the seeder and Platform.Host's auditor guard.</summary>
-public static class ComplianceRoles
-{
-	public const string BuyerAuditor = "Buyer Auditor";
-	public const string ComplianceOfficer = "Compliance Officer";
-	public const string ComplianceAdmin = "Compliance Admin";
-}
-
 public static class AuthDataSeeder
 {
+	/// <summary>Roles that can open the Management module but must never change data.</summary>
+	private static readonly string[] ReadOnlyRoleSeeds = ["Audit", "Compliance", "Non-Compliance", "Buyer", "Buyer Auditor"];
+
+	private static readonly string[] ReadOnlyRolePermissions =
+	[
+		"hr.employees.read", "hr.dashboard.read",
+		"attendance.read", "attendance.reports.read",
+		"leave.read", "LEAVE_BALANCE_VIEW",
+		"payroll.read", "payroll.monthly.read",
+		"dataprocess.read", "company.read",
+	];
+
 	private static readonly (string Code, string Description)[] PermissionSeeds =
 	[
 		("auth.users.read", "View users"),
@@ -86,15 +90,6 @@ public static class AuthDataSeeder
 		("security.read", "View security module"),
 		("security.gate.manage", "Manage gate operations"),
 		("security.report.view", "View security reports"),
-		("compliance.auditor.read", "View buyer-audit reports within an assigned auditor scope"),
-		("compliance.auditor.export", "Export buyer-audit reports (PDF/Excel)"),
-		("compliance.corrections.read", "View attendance and payroll correction history"),
-		("compliance.preaudit.read", "View the internal pre-audit compliance dashboard"),
-		("compliance.rules.read", "View compliance rule sets"),
-		("compliance.rules.manage", "Draft, edit and verify compliance rules"),
-		("compliance.rules.publish", "Publish compliance rule set versions"),
-		("compliance.auditors.manage", "Grant and revoke buyer auditor scopes"),
-		("compliance.auditlog.read", "View the immutable compliance audit log"),
 	];
 
 	private static readonly (string Module, string Route, string Permission, bool Menu)[] RoutePermissionSeeds =
@@ -121,11 +116,6 @@ public static class AuthDataSeeder
 		("Merchandising", "/merchandising", "merchandising.read", true),
 		("Cutting", "/cutting", "cutting.read", true),
 		("Security", "/security", "security.read", true),
-		("Compliance", "/compliance/auditor", "compliance.auditor.read", true),
-		("Compliance", "/compliance/pre-audit", "compliance.preaudit.read", true),
-		("Compliance", "/compliance/rules", "compliance.rules.read", true),
-		("Compliance", "/compliance/auditors", "compliance.auditors.manage", true),
-		("Compliance", "/compliance/audit-log", "compliance.auditlog.read", true),
 	];
 
 	public static async Task SeedAsync(
@@ -180,7 +170,7 @@ public static class AuthDataSeeder
 			"Accounts", "Accountant", "Account Officer", "Production", "ProductionManager",
 			"Store", "StoreKeeper", "Cutting", "Merchandising", "Merchandiser",
 			"SecurityManager", "SecurityOfficer", "GateOfficer",
-			ComplianceRoles.BuyerAuditor, ComplianceRoles.ComplianceOfficer, ComplianceRoles.ComplianceAdmin,
+			.. ReadOnlyRoleSeeds,
 		];
 
 		foreach (var roleName in roleSeeds)
@@ -195,6 +185,7 @@ public static class AuthDataSeeder
 				Id = Guid.NewGuid(),
 				Name = roleName,
 				NormalizedName = roleName.ToUpperInvariant(),
+				AccessMode = ReadOnlyRoleSeeds.Contains(roleName) ? "ReadOnly" : "Full",
 				CreatedAt = BusinessTime.NowOffset,
 			};
 			var result = await roles.CreateAsync(role);
@@ -266,6 +257,13 @@ public static class AuthDataSeeder
 			["company.read", "hr.employees.read", "attendance.read", "leave.read"],
 			cancellationToken);
 
+		foreach (var readOnlyRole in ReadOnlyRoleSeeds)
+		{
+			await AssignPermissionsToRoleAsync(db, roles, readOnlyRole, ReadOnlyRolePermissions, cancellationToken);
+		}
+		// The legacy Buyer Auditor account must be able to open the Management module read-only.
+		await EnsurePermissionsForRoleAsync(db, roles, "Buyer Auditor", ReadOnlyRolePermissions, cancellationToken);
+
 		var merchandisingPermissions = new[]
 		{
 			"merchandising.read",
@@ -321,7 +319,6 @@ public static class AuthDataSeeder
 		await EnsurePermissionsForRoleAsync(db, roles, "Store", storePermissions, cancellationToken);
 		await EnsurePermissionsForRoleAsync(db, roles, "StoreKeeper", storePermissions, cancellationToken);
 
-		await SeedComplianceRolesAsync(db, roles, cancellationToken);
 
 		var cuttingPermissions = new[] { "cutting.read", "company.read" };
 		await AssignPermissionsToRoleAsync(db, roles, "Cutting", cuttingPermissions, cancellationToken);
@@ -444,27 +441,6 @@ public static class AuthDataSeeder
 
 		var permissionIds = await db.Permissions.AsNoTracking().Select(p => p.Id).ToListAsync(cancellationToken);
 		await ReplaceRolePermissionsAsync(db, role.Id, permissionIds, cancellationToken);
-	}
-
-	/// <summary>
-	/// Buyer / Auditor mode roles. Buyer Auditor is read-only by permission and, independently, by
-	/// BuyerAuditorGuardMiddleware in Platform.Host. EnsurePermissions only adds, so roles an administrator
-	/// has customised keep their extra grants; it never adds write permissions to Buyer Auditor.
-	/// </summary>
-	private static async Task SeedComplianceRolesAsync(AuthDbContext db, RoleManager<AppRole> roles, CancellationToken ct)
-	{
-		string[] auditor = ["compliance.auditor.read", "compliance.auditor.export", "compliance.corrections.read", "company.read"];
-		string[] officer = [.. auditor, "compliance.preaudit.read", "compliance.rules.read", "compliance.rules.manage"];
-		string[] admin = [.. officer, "compliance.rules.publish", "compliance.auditors.manage", "compliance.auditlog.read"];
-		await AssignPermissionsToRoleAsync(db, roles, ComplianceRoles.BuyerAuditor, auditor, ct);
-		await EnsurePermissionsForRoleAsync(db, roles, ComplianceRoles.BuyerAuditor, auditor, ct);
-		await AssignPermissionsToRoleAsync(db, roles, ComplianceRoles.ComplianceOfficer, officer, ct);
-		await EnsurePermissionsForRoleAsync(db, roles, ComplianceRoles.ComplianceOfficer, officer, ct);
-		await AssignPermissionsToRoleAsync(db, roles, ComplianceRoles.ComplianceAdmin, admin, ct);
-		await EnsurePermissionsForRoleAsync(db, roles, ComplianceRoles.ComplianceAdmin, admin, ct);
-		await EnsurePermissionsForRoleAsync(db, roles, "Admin", admin, ct);
-		await EnsurePermissionsForRoleAsync(db, roles, "HR",
-			["compliance.preaudit.read", "compliance.rules.read", "compliance.corrections.read"], ct);
 	}
 
 	private static async Task AssignPermissionsToRoleAsync(

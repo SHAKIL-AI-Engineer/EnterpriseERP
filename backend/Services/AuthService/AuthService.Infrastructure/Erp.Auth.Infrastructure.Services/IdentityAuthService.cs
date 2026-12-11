@@ -411,6 +411,7 @@ public sealed class IdentityAuthService(
 			LastLoginAt = user.LastLoginAt,
 			TwoFactorEnabled = tf,
 			Roles = roles,
+			AccessMode = await ResolveAccessModeAsync(roles, cancellationToken),
 			Permissions = permissions,
 			CompanyAccess = companyDtos,
 			TenantScope = tenant.TenantScope,
@@ -571,6 +572,30 @@ public sealed class IdentityAuthService(
 			select x).ToListAsync(cancellationToken);
 	}
 
+	private async Task<string> ResolveAccessModeAsync(IReadOnlyList<string> roleNames, CancellationToken cancellationToken)
+	{
+		if (roleNames.Contains("SuperAdmin"))
+		{
+			return "Full";
+		}
+		if (roleNames.Count == 0)
+		{
+			return "Full";
+		}
+		List<string> modes = await (from r in db.Roles.AsNoTracking()
+			where r.Name != null && roleNames.Contains(r.Name) && !r.IsDeleted
+			select r.AccessMode).ToListAsync(cancellationToken);
+		if (modes.Any(m => string.Equals(m, "NoData", StringComparison.OrdinalIgnoreCase)))
+		{
+			return "NoData";
+		}
+		if (modes.Any(m => string.Equals(m, "ReadOnly", StringComparison.OrdinalIgnoreCase)))
+		{
+			return "ReadOnly";
+		}
+		return "Full";
+	}
+
 	private async Task<(LoginResponse? Response, Guid? NewRefreshTokenId, IReadOnlyList<string> Errors)> IssueTokensAsync(
 		AppUser user,
 		IReadOnlyList<string> roles,
@@ -581,7 +606,8 @@ public sealed class IdentityAuthService(
 		Guid? familyId = null)
 	{
 		var tenant = BuildTenantTokenContext(roles, companyRecords);
-		(string, DateTime) tuple = jwtTokenIssuer.CreateAccessToken(user, roles, permissions, tenant);
+		string accessMode = await ResolveAccessModeAsync(roles, cancellationToken);
+		(string, DateTime) tuple = jwtTokenIssuer.CreateAccessToken(user, roles, permissions, tenant, accessMode);
 		string accessToken = tuple.Item1;
 		DateTime expiresAtUtc = tuple.Item2;
 		string rawRefresh = JwtTokenIssuer.CreateRawRefreshToken();
@@ -612,6 +638,7 @@ public sealed class IdentityAuthService(
 			FullName = user.FullName,
 			Email = (user.Email ?? string.Empty),
 			Roles = roles,
+			AccessMode = accessMode,
 			Permissions = permissions,
 			RequiresTwoFactor = false,
 			PendingTwoFactorToken = null

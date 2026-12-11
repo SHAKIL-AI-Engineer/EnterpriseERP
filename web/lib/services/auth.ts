@@ -8,7 +8,7 @@ import {
 import { clearSessionCookie, syncSessionCookieFromLocalStorage } from "@/lib/auth-cookie-sync";
 import { clearLogoutFlag } from "@/lib/logout";
 import type { Company } from "@/lib/services/company";
-
+import { normalizeAccessMode, type AccessMode } from "@/lib/access-mode";
 /** Auth API + HR gateway use camelCase envelopes. */
 interface LoginEnvelope {
   accessToken: string;
@@ -20,6 +20,7 @@ interface LoginEnvelope {
   email: string;
   roles: string[];
   permissions: string[];
+  accessMode?: string;
   requiresTwoFactor: boolean;
   pendingTwoFactorToken?: string | null;
 }
@@ -40,6 +41,7 @@ interface UserProfileEnvelope {
   lastLoginAt?: string | null;
   twoFactorEnabled: boolean;
   roles: string[];
+  accessMode?: string;
   permissions: string[];
   companyAccess: Array<{ id: string; companyId: string; isDefaultCompany: boolean }>;
   tenantScope?: string;
@@ -68,6 +70,7 @@ export interface LoginResponse {
   fullName: string;
   roles: string[];
   permissions?: string[];
+  accessMode?: AccessMode;
   requiresTwoFactor?: boolean;
   pendingTwoFactorToken?: string | null;
 }
@@ -90,6 +93,8 @@ export interface User {
   roles: string[];
   /** Populated from `auth/me` when available */
   permissions?: string[];
+  /** Full = normal, ReadOnly = view only, NoData = no transactional data. */
+  accessMode?: AccessMode;
   assignedCompanyIds?: string[];
   defaultCompanyId?: string | null;
   tenantScope?: string;
@@ -99,6 +104,7 @@ export interface RoleDetails {
   id: string;
   name: string;
   userCount: number;
+  accessMode?: string;
   permissions?: string[];
 }
 
@@ -182,6 +188,7 @@ function storeSessionFromLogin(data: LoginEnvelope) {
       id: data.userId,
       roles: data.roles,
       permissions: data.permissions ?? [],
+      accessMode: normalizeAccessMode(data.accessMode),
     }),
   );
   syncActiveCompanyStorage({
@@ -211,6 +218,7 @@ function persistUserSession(profile: User) {
       fullName: profile.fullName,
       email: profile.email,
       profilePictureUrl: profile.profilePictureUrl ?? null,
+      accessMode: normalizeAccessMode(profile.accessMode),
     }),
   );
   window.dispatchEvent(new Event("profile-updated"));
@@ -241,6 +249,7 @@ function mapProfileToUser(p: UserProfileEnvelope): User {
     twoFactorEnabled: p.twoFactorEnabled,
     roles: [...p.roles],
     permissions: [...p.permissions],
+    accessMode: normalizeAccessMode(p.accessMode),
     assignedCompanyIds,
     defaultCompanyId,
     tenantScope: p.tenantScope,
@@ -306,6 +315,7 @@ export const authService = {
         fullName: data.fullName,
         roles: [...data.roles],
         permissions: [...(data.permissions ?? [])],
+        accessMode: normalizeAccessMode(data.accessMode),
         requiresTwoFactor: false,
         pendingTwoFactorToken: null,
       };
@@ -349,6 +359,7 @@ export const authService = {
         fullName: data.fullName,
         roles: [...data.roles],
         permissions: [...(data.permissions ?? [])],
+        accessMode: normalizeAccessMode(data.accessMode),
         requiresTwoFactor: false,
         pendingTwoFactorToken: null,
       };
@@ -394,8 +405,8 @@ export const authService = {
         roleNames: userData.role ? [userData.role] : [],
         companyIds: (userData.companyIds ?? []).map(id => resolveCompanyGuid(id, userData.companies)).filter(Boolean),
       });
-      const created = unwrapApiData<{ userId: string }>(reg.data);
-      return { success: true, message: "Account awaiting approval by another administrator.", userId: created.userId };
+      const created = unwrapApiData<{ userId: string; autoApproved?: boolean }>(reg.data);
+      return { success: true, message: created.autoApproved ? "Account created and activated." : "Account awaiting approval by another administrator.", userId: created.userId };
     } catch (e: unknown) {
       const ax = e as { response?: { data?: unknown }; message?: string };
       return {
@@ -410,18 +421,19 @@ export const authService = {
 
   async getRoles(): Promise<RoleDetails[]> {
     const res = await api.get("roles");
-    const items = unwrapApiData<Array<{ id: string; name: string; userCount?: number; permissions?: string[] }>>(res.data);
+    const items = unwrapApiData<Array<{ id: string; name: string; userCount?: number; accessMode?: string; permissions?: string[] }>>(res.data);
     return items.map((r) => ({
       id: r.id,
       name: r.name,
       userCount: r.userCount ?? 0,
+      accessMode: r.accessMode ?? "Full",
       permissions: [...(r.permissions ?? [])],
     }));
   },
 
-  async createRole(roleName: string): Promise<{ success: boolean; message: string }> {
+  async createRole(roleName: string, accessMode = "Full"): Promise<{ success: boolean; message: string }> {
     try {
-      await api.post("roles", { name: roleName });
+      await api.post("roles", { name: roleName, accessMode });
       return { success: true, message: "Role created." };
     } catch (e: unknown) {
       const ax = e as { response?: { data?: unknown }; message?: string };
@@ -503,6 +515,25 @@ export const authService = {
           firstApiErrorMessage(ax.response?.data) ||
           ax.message ||
           "Permission update failed.",
+      };
+    }
+  },
+
+  async updateRoleAccessMode(
+    roleId: string,
+    accessMode: string,
+  ): Promise<{ success: boolean; message: string }> {
+    try {
+      await api.put(`roles/${roleId}/access-mode`, { accessMode });
+      return { success: true, message: "Access mode updated." };
+    } catch (e: unknown) {
+      const ax = e as { response?: { data?: unknown }; message?: string };
+      return {
+        success: false,
+        message:
+          firstApiErrorMessage(ax.response?.data) ||
+          ax.message ||
+          "Access mode update failed.",
       };
     }
   },

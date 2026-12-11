@@ -31,12 +31,10 @@ import {
     IconBoxSeam,
     IconPackageExport,
     IconHierarchy,
-    IconScale,
     IconPlus,
     IconList,
     IconForms,
     IconDatabase,
-    IconAlertTriangle,
     IconReportSearch,
     IconNotebook,
     IconFileAnalytics,
@@ -47,6 +45,11 @@ import {
     IconFileInvoice,
     IconFileText,
 } from "@tabler/icons-react"
+
+/** Real (write-capable) roles and read-only auditor roles that can open the Management module. */
+export const MANAGEMENT_FULL_ROLES = ["SuperAdmin", "Admin", "HR", "Management", "HR Officer"]
+export const MANAGEMENT_READONLY_ROLES = ["Audit", "Compliance", "Non-Compliance", "Buyer", "Buyer Auditor"]
+export const MANAGEMENT_ROLES = [...MANAGEMENT_FULL_ROLES, ...MANAGEMENT_READONLY_ROLES]
 
 export const sidebarData = {
     user: {
@@ -60,7 +63,7 @@ export const sidebarData = {
             logo: IconUsersGroup,
             plan: "Module",
             accessPath: "/management",
-            roles: ["SuperAdmin", "Admin", "HR", "Management", "IT Officer", "HR Officer"],
+            roles: [...MANAGEMENT_ROLES, "IT Officer"],
             navMain: [
                 { title: "Dashboard", url: "/", icon: IconDashboard },
                 { title: "Lifecycle", url: "/management/lifecycle", icon: IconListDetails },
@@ -85,7 +88,7 @@ export const sidebarData = {
                     title: "Human Resource",
                     url: "#",
                     icon: IconUsers,
-                    roles: ["SuperAdmin", "Admin", "HR", "Management", "HR Officer"],
+                    roles: MANAGEMENT_ROLES,
                     items: [
                         { title: "Employee info", url: "/management/human-resource/employee-info" },
                         { title: "Manpower List", url: "/management/human-resource/manpower-list" },
@@ -100,7 +103,7 @@ export const sidebarData = {
                     title: "HR Letters & Reports",
                     url: "#",
                     icon: IconFileText,
-                    roles: ["SuperAdmin", "Admin", "HR", "Management", "HR Officer"],
+                    roles: MANAGEMENT_ROLES,
                     items: [
                         { title: "Appointment Letter", url: "/management/hr-letters/appointment-letter" },
                         { title: "Joining Letter", url: "/management/hr-letters/joining-letter" },
@@ -115,7 +118,7 @@ export const sidebarData = {
                     title: "Attendance",
                     url: "/management/attendance/daily-report",
                     icon: IconFingerprint,
-                    roles: ["SuperAdmin", "Admin", "HR", "Management", "HR Officer"],
+                    roles: MANAGEMENT_ROLES,
                     items: [
                         { title: "Daily Attendance Report", url: "/management/attendance/daily-report" },
                         { title: "Daily Input", url: "/management/attendance/daily-input" },
@@ -141,7 +144,7 @@ export const sidebarData = {
                     title: "Payroll",
                     url: "/management/payroll",
                     icon: IconCash,
-                    roles: ["SuperAdmin", "Admin", "HR", "Management"], // HR Officer excluded from Payroll
+                    roles: ["SuperAdmin", "Admin", "HR", "Management", ...MANAGEMENT_READONLY_ROLES], // HR Officer excluded from Payroll
                     items: [
                         { title: "Salary Process", url: "/management/payroll/salary-process" },
                         { title: "Salary Process with Early Deduction", url: "/management/payroll/salary-process-early-deduction" },
@@ -169,7 +172,7 @@ export const sidebarData = {
                     title: "Leave",
                     url: "/management/leave",
                     icon: IconCalendarEvent,
-                    roles: ["SuperAdmin", "Admin", "HR", "Management", "HR Officer"],
+                    roles: MANAGEMENT_ROLES,
                     items: [
                         { title: "Leave Application", url: "/management/leave" },
                         { title: "Leave Details", url: "/management/leave/details" },
@@ -250,37 +253,6 @@ export const sidebarData = {
                         { title: "System Bugs", url: "/administrator/bugs" },
                         { title: "Payroll Policies", url: "/administrator/payroll-policies", roles: ["SuperAdmin"] },
                         { title: "Database Management", url: "/administrator/database" },
-                    ],
-                },
-            ],
-        },
-        {
-            name: "Compliance",
-            logo: IconScale,
-            plan: "Module",
-            accessPath: "/compliance",
-            roles: ["SuperAdmin", "Admin", "HR", "Compliance Officer", "Compliance Admin", "Buyer Auditor"],
-            navMain: [
-                { title: "Compliance home", url: "/compliance", icon: IconDashboard },
-            ],
-            navGroup: [
-                {
-                    title: "Audit preparation",
-                    url: "#",
-                    icon: IconReportSearch,
-                    items: [
-                        { title: "Auditor view", url: "/compliance/auditor" },
-                        { title: "Pre-audit dashboard", url: "/compliance/pre-audit" },
-                    ],
-                },
-                {
-                    title: "Standards & control",
-                    url: "#",
-                    icon: IconAlertTriangle,
-                    items: [
-                        { title: "Rule sets", url: "/compliance/rules" },
-                        { title: "Auditor access", url: "/compliance/auditors" },
-                        { title: "Immutable audit log", url: "/compliance/audit-log" },
                     ],
                 },
             ],

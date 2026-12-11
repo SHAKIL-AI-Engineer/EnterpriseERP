@@ -45,9 +45,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
 
 type EnhancedRole = RoleDetails & {
     permissions: string[]
+    accessMode: string
     status: "Active" | "Draft" | "Archived"
     lastUpdated: string
 }
@@ -63,6 +71,7 @@ export default function PermissionsPage() {
     // Create Role State
     const [isCreateDialogOpen, setIsCreateDialogOpen] = React.useState(false)
     const [newRoleName, setNewRoleName] = React.useState("")
+    const [newRoleAccessMode, setNewRoleAccessMode] = React.useState("Full")
     const [isCreating, setIsCreating] = React.useState(false)
 
     // Edit Permissions State
@@ -86,6 +95,7 @@ export default function PermissionsPage() {
             const enhancedData: EnhancedRole[] = rolesData.map(role => ({
                 ...role,
                 permissions: role.permissions ?? [],
+                accessMode: role.accessMode ?? "Full",
                 status: "Active",
                 lastUpdated: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
             }))
@@ -110,13 +120,14 @@ export default function PermissionsPage() {
         if (!newRoleName) return
         setIsCreating(true)
         try {
-            const result = await authService.createRole(newRoleName)
+            const result = await authService.createRole(newRoleName, newRoleAccessMode)
             if (result.success) {
                 toast.success("Identity Role Created", {
                     description: `New authority level "${newRoleName}" added to system.`
                 })
                 setIsCreateDialogOpen(false)
                 setNewRoleName("")
+                setNewRoleAccessMode("Full")
                 fetchData(true)
             } else {
                 toast.error("Creation Failed", { description: result.message })
@@ -167,8 +178,25 @@ export default function PermissionsPage() {
         }
     }
 
-    const togglePermission = (perm: string) => {
-        setSelectedPermissions(prev =>
+    const handleAccessModeChange = async (role: EnhancedRole, mode: string) => {
+        try {
+            const result = await authService.updateRoleAccessMode(role.id, mode)
+            if (result.success) {
+                setRoles(prev => prev.map(r => r.id === role.id ? { ...r, accessMode: mode } : r))
+                toast.success("Data access updated", {
+                    description: `${role.name} is now ${mode === "Full" ? "full access" : mode === "ReadOnly" ? "read-only" : "no data access"}.`
+                })
+            } else {
+                toast.error("Update failed", { description: result.message })
+            }
+        } catch (error: any) {
+            toast.error("Update failed", {
+                description: error.response?.data?.message || "Could not change access mode."
+            })
+        }
+    }
+
+    const togglePermission = (perm: string) => {        setSelectedPermissions(prev =>
             prev.includes(perm)
                 ? prev.filter(p => p !== perm)
                 : [...prev, perm]
@@ -200,6 +228,30 @@ export default function PermissionsPage() {
                     <span className="text-xs">{row.getValue("userCount")}</span>
                 </div>
             )
+        },
+        {
+            accessorKey: "accessMode",
+            header: () => <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Data Access</span>,
+            cell: ({ row }) => {
+                const role = row.original
+                const locked = role.name === "SuperAdmin"
+                return (
+                    <Select
+                        value={role.accessMode}
+                        onValueChange={(value) => handleAccessModeChange(role, value)}
+                        disabled={locked}
+                    >
+                        <SelectTrigger className="h-8 w-[150px] text-xs">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="Full">Full access</SelectItem>
+                            <SelectItem value="ReadOnly">Read-only</SelectItem>
+                            <SelectItem value="NoData">No data</SelectItem>
+                        </SelectContent>
+                    </Select>
+                )
+            }
         },
         {
             accessorKey: "status",
@@ -312,6 +364,19 @@ export default function PermissionsPage() {
                                 value={newRoleName}
                                 onChange={(e) => setNewRoleName(e.target.value)}
                             />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Access Mode</Label>
+                            <Select value={newRoleAccessMode} onValueChange={setNewRoleAccessMode}>
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Full">Full access — can change data</SelectItem>
+                                    <SelectItem value="ReadOnly">Read-only — view data, no changes</SelectItem>
+                                    <SelectItem value="NoData">No data — sign-in only</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
                     <DialogFooter>

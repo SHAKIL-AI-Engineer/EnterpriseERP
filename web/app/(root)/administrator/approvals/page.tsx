@@ -25,7 +25,9 @@ export default function AccountApprovalsPage() {
   const [reason, setReason] = useState<Record<string, string>>({});
   const [password, setPassword] = useState("");
   const [filter, setFilter] = useState("Pending");
-  const actor = authService.getCurrentUser()?.id;
+  const currentUser = authService.getCurrentUser();
+  const actor = currentUser?.id;
+  const isSuperAdmin = currentUser?.roles?.includes("SuperAdmin") ?? false;
   const reload = useCallback(async () => {
     setLoading(true); setError("");
     try { setRows(unwrapApiData<Request[]>((await api.get("administrator/account-approvals")).data)); setCompanies(await companyService.getAll().catch(() => [])); }
@@ -43,7 +45,7 @@ export default function AccountApprovalsPage() {
   }
   return <div className="space-y-6 p-4 lg:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">User account approvals</h1>
-      <p className="text-sm text-muted-foreground">Review new accounts and requested access. A different administrator must approve each request.</p></div>
+      <p className="text-sm text-muted-foreground">Review new accounts and requested access. A different administrator must approve each request. SuperAdmin may approve directly.</p></div>
       <Button variant="outline" disabled={loading} onClick={() => void reload()}>Refresh</Button></div>
     <div className="flex gap-2">{["Pending", "Approved", "Rejected", "All"].map(s => <Button key={s} variant={filter === s ? "default" : "outline"} onClick={() => setFilter(s)}>{s}</Button>)}
       <Button variant="link" asChild><Link href="/merchandising/approvals">Merchandising approvals</Link></Button></div>
@@ -57,7 +59,7 @@ export default function AccountApprovalsPage() {
           <td className="p-2">{new Date(row.requestedAt).toLocaleString()}<div className="text-muted-foreground">Requested by {row.requestedByName || row.requestedBy}</div></td><td className="p-2 space-y-2">
             <div>{row.status}{row.reviewedAt && ` · ${new Date(row.reviewedAt).toLocaleString()}`}</div>
             {row.status === "Pending" ? <><Input aria-label={`Decision reason for ${row.userName}`} maxLength={2000} placeholder="Reason (required to reject)" value={reason[row.id] || ""} onChange={e => setReason(p => ({ ...p, [row.id]: e.target.value }))}/>
-              {actor === row.requestedBy ? <p className="text-muted-foreground">Awaiting another administrator’s review.</p> : <div className="flex gap-2"><Button disabled={busy !== null} onClick={() => void decide(row, true)}>Approve</Button><Button variant="destructive" disabled={busy !== null} onClick={() => void decide(row, false)}>Reject</Button></div>}</> : <p>{row.reviewedByName && `Reviewed by ${row.reviewedByName}. `}{row.reason}</p>}
+              {actor === row.requestedBy && !isSuperAdmin ? <p className="text-muted-foreground">Awaiting another administrator’s review.</p> : <div className="flex gap-2"><Button disabled={busy !== null} onClick={() => void decide(row, true)}>Approve</Button><Button variant="destructive" disabled={busy !== null} onClick={() => void decide(row, false)}>Reject</Button></div>}</> : <p>{row.reviewedByName && `Reviewed by ${row.reviewedByName}. `}{row.reason}</p>}
           </td></tr>)}</tbody></table>{rows.filter(r => filter === "All" || r.status === filter).length === 0 && <p className="py-8 text-center text-muted-foreground">No {filter.toLowerCase()} account requests.</p>}</div>}
     </CardContent></Card>
   </div>;

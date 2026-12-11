@@ -87,10 +87,13 @@ public sealed class UserAdminService(AuthDbContext db, UserManager<AppUser> user
 			return (Ok: false, Errors: new string[1] { "User not found." });
 		}
 		await UserAdministrationRules.CheckTargetAsync(db, http.HttpContext!.User, userId, !request.IsActive || request.Status != UserStatus.Active, cancellationToken);
-        if (user.Status == UserStatus.Pending) throw new InvalidOperationException("Approve the pending account through the approval queue first.");
+        var superAdmin = UserAdministrationRules.IsSuperAdmin(http.HttpContext!.User);
+        if (user.Status == UserStatus.Pending && !superAdmin) throw new InvalidOperationException("Approve the pending account through the approval queue first.");
         if (request.IsActive != (request.Status == UserStatus.Active))
             return (false, new[] { "Active status must match the account activation setting." });
-        if (request.IsActive && await db.UserAccountApprovals.AnyAsync(a => a.UserId == userId && a.Status != "Approved", cancellationToken))
+        if (superAdmin && request.IsActive)
+            await UserAdministrationRules.ApproveOpenRequestsAsync(db, http.HttpContext!.User, userId, cancellationToken);
+        else if (request.IsActive && await db.UserAccountApprovals.AnyAsync(a => a.UserId == userId && a.Status != "Approved", cancellationToken))
             throw new InvalidOperationException("This account does not have an approved access request.");
         user.Status = request.Status;
 		user.IsActive = request.IsActive;
@@ -112,7 +115,8 @@ public sealed class UserAdminService(AuthDbContext db, UserManager<AppUser> user
 		}
 		await UserAdministrationRules.CheckTargetAsync(db, http.HttpContext!.User, userId, true, cancellationToken);
         await UserAdministrationRules.CheckRolesAsync(db, http.HttpContext!.User, request.RoleNames, cancellationToken);
-        if (user.Status == UserStatus.Pending) throw new InvalidOperationException("Role changes for pending accounts must be reviewed through their original request.");
+        if (user.Status == UserStatus.Pending && !UserAdministrationRules.IsSuperAdmin(http.HttpContext!.User))
+            throw new InvalidOperationException("Role changes for pending accounts must be reviewed through their original request.");
         List<string> desired = request.RoleNames.Select((string n) => n.Trim()).Where((string n) => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		foreach (string roleName in desired)
 		{
