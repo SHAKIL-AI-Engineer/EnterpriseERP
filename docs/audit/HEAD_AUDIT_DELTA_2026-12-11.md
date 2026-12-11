@@ -387,3 +387,55 @@ HEAD, especially after the removal of the compliance implementation.
 The next engineering step should be a P0 security/data-integrity branch with isolated changes and
 automated regression tests. Do not combine credential rotation, destructive database migrations,
 payroll data conversion and compliance restoration into one unreviewable release.
+
+### HEAD-SEC-07 — Administrator can change Buyer Auditor access mode to Full
+
+**Severity: High (authorization-control downgrade; endpoint permission checks remain a second layer)**
+
+Evidence:
+- `backend/Services/AuthService/AuthService.Infrastructure/Erp.Auth.Infrastructure.Services/RoleAdminService.cs`
+  — `SetAccessModeAsync` allows callers in either `SuperAdmin` or `Admin` to change any
+  non-SuperAdmin role's access mode to `Full`, `ReadOnly` or `NoData`.
+- `backend/Services/AuthService/AuthService.Api/Erp.Auth.Api.Controllers/RolesController.cs`
+  — the endpoint is protected by `Permission:auth.roles.write`.
+- `backend/Services/AuthService/AuthService.Infrastructure/Persistence/Migrations/20261211120000_AddRoleAccessMode.cs`
+  — the legacy `Buyer Auditor` role is initially migrated to `ReadOnly`.
+- The same latest commit removes the earlier Buyer Auditor-specific guard and scope middleware.
+
+**Impact:** A user with the Admin role and `auth.roles.write` can change the Buyer Auditor role from
+ReadOnly to Full. The generic ReadOnly middleware then stops blocking writes for users with that
+role. Per-endpoint permissions still apply, so this does not automatically prove unrestricted
+write access; however, it removes a defence-in-depth restriction exactly where an external auditor
+role needs a non-overridable read-only boundary. The access-mode mutation also does not visibly set
+`UpdatedBy` in this method, and no dedicated immutable security-event write is visible in the
+method.
+
+**Required remediation:**
+1. Make Buyer Auditor an immutable restricted access class in code; generic role access-mode
+   changes must not weaken it.
+2. Require SuperAdmin (or a distinct security-administrator permission with step-up/MFA and
+   second approval) to change high-impact access modes.
+3. Record before/after values, actor, reason, time, request/correlation ID and target role in an
+   append-only security audit log.
+4. Enforce separation-of-duties: a user must not change the access mode of a role they can assign
+   to themselves or control.
+5. Add integration tests: Admin cannot set Buyer Auditor to Full; a Buyer Auditor still cannot
+   mutate any module endpoint; any permitted mode change is audited.
+
+### HEAD-SEC-08 — The global read-only guard exempts the entire Auth route prefix
+
+**Severity: Medium (self-service exception needs a precise allowlist)**
+
+Evidence: `backend/Platform.Host/Security/ReadOnlyModeMiddleware.cs` calls `next` for every
+request whose path starts with `/api/v1/auth`. This includes intended self-service operations such
+as profile and password updates, profile-picture upload/removal and 2FA management, not only
+login, refresh and logout.
+
+**Impact:** This is broader than the middleware comment's description of the exemption. It may be
+intentional to preserve user self-service, but the exception is path-wide rather than endpoint-
+specific. A future mutating endpoint placed under this prefix will bypass ReadOnly and NoData
+method restrictions without an explicit review.
+
+**Required remediation:** Replace the broad prefix bypass with a method/path allowlist for the
+specific session and self-service endpoints that must remain available. Test every mutating
+`/api/v1/auth/*` endpoint under Full, ReadOnly and NoData modes.
