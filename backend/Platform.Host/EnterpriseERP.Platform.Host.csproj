@@ -42,6 +42,7 @@
     <ProjectReference Include="..\Services\LeaveService\LeaveService.Api\LeaveService.Api.csproj" />
     <ProjectReference Include="..\Services\ShiftService\ShiftService.Api\ShiftService.Api.csproj" />
     <ProjectReference Include="..\Services\PayrollService\PayrollService.Api\PayrollService.Api.csproj" />
+    <ProjectReference Include="..\Services\ComplianceService\ComplianceService.Api\ComplianceService.Api.csproj" />
 
     <ProjectReference Include="..\Services\FinishingService\FinishingService.API\FinishingService.API.csproj" />
     <ProjectReference Include="..\Services\QualityService\QualityService.API\QualityService.API.csproj" />

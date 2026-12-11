@@ -110,6 +110,9 @@ tmp/
 temp/
 hrhub/tmp/
 
+# Windows deployment output (deploy/windows/build.ps1)
+artifacts/
+
 # Certificates and Secrets
 *.pfx
 *.p12

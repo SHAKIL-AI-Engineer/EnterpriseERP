@@ -400,6 +400,14 @@ export default function UsersPage() {
             }
         },
         {
+            id: "accessState",
+            accessorFn: (row) => (row.status === 0 ? "pending" : row.isActive),
+            header: "",
+            enableSorting: false,
+            enableHiding: false,
+            meta: { className: "hidden", headerClassName: "hidden" },
+        },
+        {
             id: "actions",
             header: "Actions",
             cell: ({ row }) => {
@@ -511,7 +519,7 @@ export default function UsersPage() {
 
             <Card className="rounded-md">
                 <DataTable
-                    data={users.map(u => ({ ...u, accessState: u.status === 0 ? "pending" : u.isActive ? "true" : "false" }))}
+                    data={users}
                     columns={columns}
                     searchKey="fullName"
                     filterKey="accessState"

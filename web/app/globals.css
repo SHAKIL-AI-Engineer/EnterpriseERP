@@ -329,18 +329,24 @@
   html:not(.dark) [data-slot="table-container"] {
     background: #ffffff !important;
     border: 1px solid var(--border);
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: none;
+    transition: background-color 0.2s ease;
   }
 
   /* Dark mode: gradient cards & tables */
-  .dark [data-slot="card"],
-  .dark [data-slot="table-container"] {
+  .dark [data-slot="card"] {
     background: var(--surface-gradient) !important;
     border: 1px solid var(--border);
     box-shadow:
       0 1px 0 rgb(255 255 255 / 0.05) inset,
       0 10px 30px rgb(0 0 0 / 0.35);
+    --tw-ring-color: rgb(255 255 255 / 0.06);
+  }
+
+  .dark [data-slot="table-container"] {
+    background: var(--surface-gradient) !important;
+    border: 1px solid var(--border);
+    box-shadow: none;
     --tw-ring-color: rgb(255 255 255 / 0.06);
   }
 
@@ -454,6 +460,29 @@ Button {
   @apply cursor-pointer;
 }
 
+/*
+ * Data tables: the inner table surface stays flat, while the card/wrapper
+ * around the table uses a medium elevation (shadow-md).
+ */
+[data-slot="table-container"] {
+  box-shadow: none !important;
+}
+
+[data-slot="card"]:has([data-slot="table-container"]),
+div[class*="shadow-"]:has([data-slot="table-container"]):not(.shadow-none) {
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1) !important;
+}
+
+.dark [data-slot="card"]:has([data-slot="table-container"]),
+.dark div[class*="shadow-"]:has([data-slot="table-container"]):not(.shadow-none) {
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.45),
+    0 2px 4px -2px rgb(0 0 0 / 0.45) !important;
+}
+
+
 @font-face {
   font-family: 'SutonnyMJ';
   src: local('SutonnyMJ'), local('SutonnyMJ Regular'), local('SutonnyOMJ'), url('/fonts/SutonnyMJ.ttf') format('truetype');
@@ -462,8 +491,13 @@ Button {
 }
 
 @layer utilities {
+  /* All Bangla text uses SutonnyMJ at 20px everywhere (inputs, tables,
+     detail views). !important beats size utilities such as text-lg and
+     the base Input's md:text-sm. */
   .font-sutonny {
     font-family: 'SutonnyMJ', sans-serif !important;
+    font-size: 20px !important;
+    line-height: 1.5rem !important;
   }
 
   .dark .erp-gradient-page {

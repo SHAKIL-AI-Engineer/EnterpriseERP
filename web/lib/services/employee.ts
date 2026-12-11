@@ -278,6 +278,8 @@ function mapHrDetailsToEmployee(row: HrEmployeeDetails): Employee {
       ? stableIntFromGuid(row.currentJobInfo.designationId)
       : 0,
     designationName: row.currentJobInfo?.designationName ?? undefined,
+    gradeId: row.currentJobInfo?.gradeId ?? undefined,
+    gradeName: row.currentJobInfo?.gradeName ?? undefined,
     lineName: row.currentJobInfo?.workLocation ?? undefined,
     groupId: row.currentJobInfo?.groupId
       ? stableIntFromGuid(row.currentJobInfo.groupId)
@@ -793,6 +795,8 @@ export interface Employee {
   sectionName?: string;
   designationId: number;
   designationName?: string;
+  gradeId?: string;
+  gradeName?: string;
   lineId?: number;
   lineName?: string;
   shiftId?: number;
@@ -902,6 +906,7 @@ export interface CreateEmployeeDto {
   departmentId: number;
   sectionId?: number;
   designationId: number;
+  gradeId?: string;
   lineId?: number;
   lineName?: string;
   groupId?: number;
@@ -1375,7 +1380,7 @@ export const employeeService = {
         departmentId,
         sectionId: sectionId || null,
         designationId,
-        gradeId: null,
+        gradeId: data.gradeId || null,
         groupId: groupId || null,
         workLocation: workLocation || null,
         basicSalary: data.basicSalary ?? 0,
@@ -1417,6 +1422,7 @@ export const employeeService = {
         employmentType: data.status === "Probation" ? "Probation" : "Permanent",
         status: data.status || (data.isActive ? "Active" : "Inactive"),
         isOtEnabled: data.isOtEnabled ?? true,
+        gradeId: data.gradeId || null,
         basicSalary: data.basicSalary ?? 0,
         houseRent: data.houseRent ?? 0,
         medicalAllowance: data.medicalAllowance ?? 0,

@@ -11,6 +11,7 @@ import { leaveService } from "@/lib/services/leave"
 import { buildMonthlyLeaveReport, type MonthlyLeaveReportRow } from "@/lib/services/leave-helpers"
 import { employeeService } from "@/lib/services/employee"
 import { toast } from "sonner"
+import { KitHeader, KitPage, StatCards, sumBy } from "@/components/hr-kit/kit-ui"
 import { LeaveAdvancedFilter, type LeaveFilterParams } from "@/components/leave/leave-advanced-filter"
 import { HrReportExportButtons } from "@/components/reports/hr-report-export-buttons"
 
@@ -84,13 +85,8 @@ export default function MonthlyLeaveReportPage() {
     ]
 
     return (
-        <div className="flex flex-col gap-6 py-6 px-6">
-            <div>
-                <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                    <IconFileAnalytics className="size-7" /> Monthly Leave Report
-                </h1>
-                <p className="text-muted-foreground text-sm">Approved leave days by type</p>
-            </div>
+        <KitPage>
+            <KitHeader icon={IconFileAnalytics} title="Monthly Leave Report" description="Approved leave days by employee and leave type." />
             <LeaveAdvancedFilter
                 showYear
                 showMonth
@@ -99,9 +95,18 @@ export default function MonthlyLeaveReportPage() {
                 initialYear={filterParams.year}
                 initialMonth={filterParams.month}
             />
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle>Report — {MONTHS[month - 1]} {year}</CardTitle>
+            <StatCards
+                loading={isLoading}
+                className="lg:grid-cols-3"
+                items={[
+                    { key: "emp", label: "Employees on leave", value: reportData.length },
+                    { key: "days", label: "Total leave days", value: sumBy(reportData, (r) => r.totalDays), tone: "blue" },
+                    { key: "avg", label: "Average days", value: reportData.length ? (sumBy(reportData, (r) => r.totalDays) / reportData.length).toFixed(1) : 0 },
+                ]}
+            />
+            <Card className="rounded-xl shadow-none">
+                <CardHeader className="flex flex-col gap-2 border-b sm:flex-row sm:items-center sm:justify-between">
+                    <CardTitle className="text-base">Report — {MONTHS[month - 1]} {year}</CardTitle>
                     <div className="flex flex-wrap gap-2">
                         {selectedCompanyId && (
                             <HrReportExportButtons
@@ -120,6 +125,6 @@ export default function MonthlyLeaveReportPage() {
                     <DataTable columns={columns} data={reportData} isLoading={isLoading} showColumnCustomizer={false} />
                 </CardContent>
             </Card>
-        </div>
+        </KitPage>
     )
 }

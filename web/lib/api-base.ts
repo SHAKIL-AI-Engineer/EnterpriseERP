@@ -25,10 +25,20 @@ export function getPublicApiBaseUrl(): string {
 
 /** Scheme + host (no path), for static assets and absolute links to the API host. */
 export function getPublicApiOrigin(): string {
+  const base = getPublicApiBaseUrl();
+
+  // A relative base (e.g. "/api/v1") means the browser talks to the same origin
+  // through the reverse proxy / Next.js rewrites, so API-hosted assets such as
+  // "/uploads/..." must also stay same-origin.
+  if (base.startsWith("/")) {
+    return "";
+  }
+
   try {
-    return new URL(getPublicApiBaseUrl()).origin;
+    return new URL(base).origin;
   } catch {
-    const b = getPublicApiBaseUrl();
-    return b.replace(/\/api\/v1.*$/i, "").replace(/\/api.*$/i, "").replace(/\/+$/, "") || b;
+    return (
+      base.replace(/\/api\/v1.*$/i, "").replace(/\/api.*$/i, "").replace(/\/+$/, "") || base
+    );
   }
 }

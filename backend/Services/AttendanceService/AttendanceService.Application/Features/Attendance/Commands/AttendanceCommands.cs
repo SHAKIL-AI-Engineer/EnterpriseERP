@@ -124,6 +124,12 @@ public class AttendanceCommandHandlers(
 
         processingService.Process(attendance, Array.Empty<AttendancePunchInput>(), evaluation, isOtEnabled);
 
+        // Process() clears remarks; keep the reason the operator entered.
+        if (!string.IsNullOrWhiteSpace(request.Remarks))
+        {
+            attendance.Remarks = request.Remarks;
+        }
+
 
 
         await db.SaveChangesAsync(cancellationToken);

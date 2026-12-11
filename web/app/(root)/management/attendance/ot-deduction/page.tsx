@@ -17,6 +17,7 @@ import {
     IconArrowLeft
 } from "@tabler/icons-react"
 import { DataTable } from "@/components/data-table"
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
 import { ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -103,8 +104,8 @@ export default function OTDeductionLogPage() {
             header: "Employee",
             cell: ({ row }) => (
                 <div className="flex flex-col">
-                    <span className="font-semibold text-gray-900">{row.original.employeeName}</span>
-                    <span className="text-xs text-gray-400">{row.original.employeeId}</span>
+                    <span className="font-semibold text-foreground">{row.original.employeeName}</span>
+                    <span className="text-xs text-muted-foreground">{row.original.employeeId}</span>
                 </div>
             )
         },
@@ -272,18 +273,13 @@ export default function OTDeductionLogPage() {
     }
 
     return (
-        <div className="flex flex-col gap-6 p-6 font-sans">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-6">
-                <div className="flex items-center gap-4">
-                    <Button variant="outline" size="icon" onClick={() => router.back()} className="rounded-md">
-                        <IconArrowLeft size={18} />
-                    </Button>
-                    <div>
-                        <h1 className="text-2xl font-bold">OT Deduction Log</h1>
-                        <p className="text-sm text-gray-500">Manage and adjust employee overtime records</p>
-                    </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
+        <KitPage>
+            <KitHeader
+                icon={IconMinus}
+                title="OT Deduction"
+                description="Deduct and review overtime hours per employee."
+                actions={
+                <>
                     <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
                         <DialogTrigger asChild>
                             <Button size="sm" className="gap-2">
@@ -303,41 +299,24 @@ export default function OTDeductionLogPage() {
                     <Button variant="outline" size="sm" disabled={filteredData.length === 0}>
                         <IconDownload className="mr-2 h-4 w-4" /> Export
                     </Button>
-                </div>
-            </div>
+                </>
+                }
+            />
 
-            <div className="space-y-6">
+            <div className="space-y-5">
                 {summary && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Card className="border shadow-none">
-                            <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Total Deducted</p>
-                                <h3 className="text-2xl font-bold mt-1 text-red-600">-{summary.totalDeductedHours} hrs</h3>
-                            </CardContent>
-                        </Card>
-                        <Card className="border shadow-none">
-                            <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Employees Affected</p>
-                                <h3 className="text-2xl font-bold mt-1">{summary.totalEmployeesAffected}</h3>
-                            </CardContent>
-                        </Card>
-                        <Card className="border shadow-none">
-                            <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Pending Requests</p>
-                                <h3 className="text-2xl font-bold mt-1 text-yellow-600">{summary.pendingRequests}</h3>
-                            </CardContent>
-                        </Card>
-                        <Card className="border shadow-none">
-                            <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Avg Deduction</p>
-                                <h3 className="text-2xl font-bold mt-1">{summary.averageDeduction.toFixed(1)} hrs</h3>
-                            </CardContent>
-                        </Card>
-                    </div>
+                    <StatCards
+                        items={[
+                            { key: "total", label: "Total deducted", value: `-${summary.totalDeductedHours} h`, tone: "red" },
+                            { key: "emp", label: "Employees affected", value: summary.totalEmployeesAffected },
+                            { key: "pending", label: "Pending requests", value: summary.pendingRequests, tone: "amber" },
+                            { key: "avg", label: "Average deduction", value: `${summary.averageDeduction.toFixed(1)} h` },
+                        ]}
+                    />
                 )}
 
-                <Card className="border shadow-none">
-                    <CardHeader className="bg-gray-50 border-b py-4">
+                <Card className="rounded-xl border shadow-none">
+                    <CardHeader className="bg-muted/40 border-b py-4">
                         <div className="flex items-center gap-2 text-sm font-semibold">
                             <IconSearch size={18} />
                             Filter Records
@@ -346,25 +325,25 @@ export default function OTDeductionLogPage() {
                     <CardContent className="p-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                             <div className="space-y-1">
-                                <Label className="text-xs uppercase font-bold text-gray-400">Employee</Label>
+                                <Label className="text-xs uppercase font-bold text-muted-foreground">Employee</Label>
                                 <Input placeholder="ID or Name" value={empId} onChange={(e) => setEmpId(e.target.value)} />
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-xs uppercase font-bold text-gray-400">Department</Label>
+                                <Label className="text-xs uppercase font-bold text-muted-foreground">Department</Label>
                                 <NativeSelect value={department} onChange={(e) => setDepartment(e.target.value)}>
                                     <option value="all">All Departments</option>
                                     {departments.map(d => <option key={d.id} value={d.id}>{d.nameEn}</option>)}
                                 </NativeSelect>
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-xs uppercase font-bold text-gray-400">Status</Label>
+                                <Label className="text-xs uppercase font-bold text-muted-foreground">Status</Label>
                                 <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
                                     <option value="all">Every Status</option>
                                     {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                                 </NativeSelect>
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-xs uppercase font-bold text-gray-400">Date Range</Label>
+                                <Label className="text-xs uppercase font-bold text-muted-foreground">Date Range</Label>
                                 <DateRangePicker date={dateRange} setDate={setDateRange} />
                             </div>
                             <Button onClick={handleSearch} disabled={isLoading} className="gap-2">
@@ -374,12 +353,12 @@ export default function OTDeductionLogPage() {
                     </CardContent>
                 </Card>
 
-                <Card className="border shadow-none overflow-hidden">
-                    <CardHeader className="bg-gray-50 border-b py-4">
+                <Card className="rounded-xl border shadow-none overflow-hidden">
+                    <CardHeader className="bg-muted/40 border-b py-4">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-base font-semibold">Deduction History</CardTitle>
                             {hasSearched && (
-                                <Badge variant="outline" className="bg-white font-medium">
+                                <Badge variant="outline" className="bg-background font-medium">
                                     {filteredData.length} Records
                                 </Badge>
                             )}
@@ -404,33 +383,33 @@ export default function OTDeductionLogPage() {
                     </DialogHeader>
                     {selectedRecord && (
                         <div className="space-y-4 py-4">
-                            <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-lg border">
-                                <div className="h-10 w-10 shrink-0 bg-white rounded-full flex items-center justify-center border text-gray-400">
+                            <div className="flex items-center gap-4 bg-muted/40 p-4 rounded-lg border">
+                                <div className="h-10 w-10 shrink-0 bg-background rounded-full flex items-center justify-center border text-muted-foreground">
                                     <IconUser size={20} />
                                 </div>
                                 <div>
-                                    <p className="font-semibold text-gray-900">{selectedRecord.employeeName}</p>
-                                    <p className="text-xs text-gray-500">{selectedRecord.employeeId} • {selectedRecord.department}</p>
+                                    <p className="font-semibold text-foreground">{selectedRecord.employeeName}</p>
+                                    <p className="text-xs text-muted-foreground">{selectedRecord.employeeId} • {selectedRecord.department}</p>
                                 </div>
-                                <Badge variant="outline" className="ml-auto bg-white">{selectedRecord.status}</Badge>
+                                <Badge variant="outline" className="ml-auto bg-background">{selectedRecord.status}</Badge>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
-                                    <Label className="text-[10px] uppercase font-bold text-gray-400">Date</Label>
+                                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Date</Label>
                                     <p className="text-sm font-medium">{format(new Date(selectedRecord.date), "dd MMM yyyy")}</p>
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-[10px] uppercase font-bold text-gray-400">Deduction</Label>
+                                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Deduction</Label>
                                     <p className="text-sm font-bold text-red-600">{selectedRecord.deductionHours} Hours</p>
                                 </div>
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-[10px] uppercase font-bold text-gray-400">Reason</Label>
-                                <p className="text-sm font-medium text-gray-700">{selectedRecord.reason}</p>
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Reason</Label>
+                                <p className="text-sm font-medium text-foreground">{selectedRecord.reason}</p>
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-[10px] uppercase font-bold text-gray-400">Remarks</Label>
-                                <p className="text-sm text-gray-600">{selectedRecord.remarks || "No remarks"}</p>
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Remarks</Label>
+                                <p className="text-sm text-muted-foreground">{selectedRecord.remarks || "No remarks"}</p>
                             </div>
                         </div>
                     )}
@@ -446,7 +425,7 @@ export default function OTDeductionLogPage() {
                     <OTDeductionForm formData={formData} setFormData={setFormData} employees={employees} onSubmit={handleUpdate} onCancel={() => setShowEditDialog(false)} />
                 </DialogContent>
             </Dialog>
-        </div>
+        </KitPage>
     )
 }
 

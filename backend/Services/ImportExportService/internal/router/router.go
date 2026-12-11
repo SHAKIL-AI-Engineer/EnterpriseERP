@@ -55,6 +55,11 @@ func New(opts Options) *gin.Engine {
 			middleware.RequireAnyRole("SuperAdmin")(c)
 			return
 		}
+		// Buyer / Auditor mode exports: only the compliance export permission (or admins) may use this module.
+		if c.FullPath() == "/api/v1/import-export/reports/:module/export" && c.Param("module") == "compliance" {
+			middleware.RequireAnyRoleOrPermission([]string{"SuperAdmin", "Admin"}, []string{"compliance.auditor.export"})(c)
+			return
+		}
 		if strings.Contains(c.FullPath(), "/export/") || strings.Contains(c.FullPath(), "/reports/") {
 			middleware.RequireAnyRoleOrPermission([]string{"SuperAdmin", "Admin"}, []string{"REPORT_VIEW", "LEDGER_VIEW", "CUTTING_REPORT_VIEW"})(c)
 			return

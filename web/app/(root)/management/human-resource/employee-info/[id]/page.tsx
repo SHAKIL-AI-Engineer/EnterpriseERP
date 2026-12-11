@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { NativeSelect } from "@/components/ui/native-select"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { employeeService, type Employee } from "@/lib/services/employee"
 import { EmployeeHistoryPanel } from "@/components/hr/employee-history-panel"
 import { StatusChangeSheet } from "@/components/hr/status-change-sheet"
@@ -30,6 +32,35 @@ import { toast } from "sonner"
 import { format } from "date-fns"
 import { EmployeeDocumentsPanel } from "@/components/hr/employee-documents-panel"
 import { EmployeeProfileImageLightbox } from "@/components/hr/employee-profile-image-lightbox"
+import {
+    EmployeeAttendancePanel,
+    EmployeeChartsPanel,
+    EmployeeSalaryPanel,
+} from "@/components/hr/employee-monthly-summary"
+import {
+    EmployeeIncrementPanel,
+    EmployeeLeavePanel,
+} from "@/components/hr/employee-increment-leave-panels"
+
+const MONTH_NAMES = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+const SUMMARY_TABS = ["attendance", "salary", "chart"]
+
+const TAB_TRIGGER_CLASS =
+    "px-6 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
 
 export default function EmployeeDetailsPage() {
     const params = useParams()
@@ -46,6 +77,28 @@ export default function EmployeeDetailsPage() {
     const [employeeOptions, setEmployeeOptions] = React.useState<
         import("@/lib/services/employee").EmployeeSimple[]
     >([])
+    const [activeTab, setActiveTab] = React.useState("personal")
+    const [summaryYear, setSummaryYear] = React.useState(() => new Date().getFullYear())
+    const [summaryMonth, setSummaryMonth] = React.useState<number | "all">(
+        () => new Date().getMonth() + 1,
+    )
+
+    const periodLabel =
+        summaryMonth === "all" ? "All months" : MONTH_NAMES[summaryMonth - 1]
+
+    const yearOptions = React.useMemo(() => {
+        const currentYear = new Date().getFullYear()
+        let startYear = currentYear - 10
+        if (employee?.joinDate) {
+            const joinYear = new Date(employee.joinDate).getFullYear()
+            if (Number.isFinite(joinYear)) startYear = Math.min(startYear, joinYear)
+        }
+        const years: number[] = []
+        for (let year = currentYear; year >= startYear; year -= 1) years.push(year)
+        return years
+    }, [employee?.joinDate])
+
+    const showPeriodFilter = SUMMARY_TABS.includes(activeTab)
 
     React.useEffect(() => {
         if (!id || !companyIdInt) return
@@ -109,7 +162,7 @@ export default function EmployeeDetailsPage() {
             </div>
 
             {/* Profile Header Card */}
-            <Card className="overflow-hidden border-none shadow-xl bg-linear-to-br from-white to-gray-50">
+            <Card className="overflow-hidden border-none bg-linear-to-br from-card to-muted/40 shadow-xl">
                 <div className="h-32 bg-primary/10 relative">
                     <div className="absolute -bottom-16 left-8 flex items-end gap-6">
                         <EmployeeProfileImageLightbox
@@ -123,8 +176,8 @@ export default function EmployeeDetailsPage() {
                         />
                         <div className="pb-2">
                             <div className="flex items-center gap-3">
-                                <h1 className="text-3xl font-bold tracking-tight text-gray-900">{employee.fullNameEn}</h1>
-                                <Badge variant="outline" className="flex items-center gap-1.5 h-7 px-3 bg-white/50 backdrop-blur-sm border-primary/20 text-primary font-semibold">
+                                <h1 className="text-3xl font-bold tracking-tight text-foreground">{employee.fullNameEn}</h1>
+                                <Badge variant="outline" className="flex items-center gap-1.5 h-7 px-3 bg-background/60 backdrop-blur-sm border-primary/20 text-primary font-semibold">
                                     {employee.status === "Active" ? <IconCircleCheckFilled className="h-3.5 w-3.5" /> : <IconClock className="h-3.5 w-3.5" />}
                                     {employee.status}
                                 </Badge>
@@ -149,22 +202,83 @@ export default function EmployeeDetailsPage() {
             </Card>
 
             {/* Details Tabs */}
-            <Tabs defaultValue="personal" className="w-full">
-                <TabsList className="bg-muted/50 p-1 h-12 w-fit mb-6">
-                    <TabsTrigger value="personal" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm">Personal</TabsTrigger>
-                    <TabsTrigger value="employment" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm">Employment</TabsTrigger>
-                    <TabsTrigger value="salary" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm">Salary & Bank</TabsTrigger>
-                    <TabsTrigger value="emergency" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm">Emergency</TabsTrigger>
-                    <TabsTrigger value="documents" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm">Documents</TabsTrigger>
-                    <TabsTrigger value="history" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm">History</TabsTrigger>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <TabsList className="bg-muted/50 p-1 h-12 w-fit max-w-full mb-6">
+                    <TabsTrigger value="personal" className={TAB_TRIGGER_CLASS}>Personal</TabsTrigger>
+                    <TabsTrigger value="employment" className={TAB_TRIGGER_CLASS}>Employment</TabsTrigger>
+                    <TabsTrigger value="attendance" className={TAB_TRIGGER_CLASS}>Attendance</TabsTrigger>
+                    <TabsTrigger value="salary" className={TAB_TRIGGER_CLASS}>Salary Payment</TabsTrigger>
+                    <TabsTrigger value="chart" className={TAB_TRIGGER_CLASS}>Chart</TabsTrigger>
+                    <TabsTrigger value="increment" className={TAB_TRIGGER_CLASS}>Increment</TabsTrigger>
+                    <TabsTrigger value="leave" className={TAB_TRIGGER_CLASS}>Leave</TabsTrigger>
+                    <TabsTrigger value="salary-bank" className={TAB_TRIGGER_CLASS}>Salary & Bank</TabsTrigger>
+                    <TabsTrigger value="emergency" className={TAB_TRIGGER_CLASS}>Emergency</TabsTrigger>
+                    <TabsTrigger value="documents" className={TAB_TRIGGER_CLASS}>Documents</TabsTrigger>
+                    <TabsTrigger value="history" className={TAB_TRIGGER_CLASS}>History</TabsTrigger>
                 </TabsList>
+
+                {showPeriodFilter && (
+                    <div className="mb-6 flex flex-wrap items-end gap-4 rounded-xl border border-dashed bg-muted/30 p-4">
+                        <div className="space-y-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                                Year
+                            </span>
+                            <NativeSelect
+                                value={String(summaryYear)}
+                                onChange={(event) => setSummaryYear(Number(event.target.value))}
+                                className="h-9 w-[140px] bg-background"
+                                aria-label="Filter year"
+                            >
+                                {yearOptions.map((year) => (
+                                    <option key={year} value={year}>
+                                        {year}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+                        <div className="space-y-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                                Month
+                            </span>
+                            <NativeSelect
+                                value={String(summaryMonth)}
+                                onChange={(event) =>
+                                    setSummaryMonth(
+                                        event.target.value === "all"
+                                            ? "all"
+                                            : Number(event.target.value),
+                                    )
+                                }
+                                className="h-9 w-[160px] bg-background"
+                                aria-label="Filter month"
+                            >
+                                <option value="all">All Months</option>
+                                {MONTH_NAMES.map((name, index) => (
+                                    <option key={name} value={index + 1}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+                        <div className="ml-auto text-xs text-muted-foreground">
+                            Showing{" "}
+                            <span className="font-semibold text-foreground">
+                                {periodLabel} {summaryYear}
+                            </span>{" "}
+                            for{" "}
+                            <span className="font-semibold text-foreground">
+                                {employee.fullNameEn} ({employee.employeeId})
+                            </span>
+                        </div>
+                    </div>
+                )}
 
                 <TabsContent value="personal" className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Card className="border-none shadow-sm shadow-black/5">
                             <CardHeader><CardTitle className="text-lg font-bold flex items-center gap-2 text-primary"><IconUser className="h-5 w-5" />Basic Information</CardTitle></CardHeader>
                             <CardContent className="space-y-4">
-                                <DetailItem label="Full Name (Bangla)" value={employee.fullNameBn} />
+                                <DetailItem label="Full Name (Bangla)" value={toBanglaBijoy(employee.fullNameBn)} valueClassName="font-sutonny text-lg" />
                                 <DetailItem label="NID Number" value={employee.nid} />
                                 <DetailItem label="Date of Birth" value={employee.dateOfBirth ? format(new Date(employee.dateOfBirth), "dd MMM yyyy") : "N/A"} />
                                 <DetailItem label="Gender" value={employee.gender} />
@@ -177,11 +291,11 @@ export default function EmployeeDetailsPage() {
                             <CardContent className="space-y-6">
                                 <div>
                                     <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-2">Present Address</p>
-                                    <p className="text-sm border-l-2 border-primary/20 pl-4 py-1 leading-relaxed text-gray-700 italic">{employee.presentAddress || "Not Provided"}</p>
+                                    <p className="text-sm border-l-2 border-primary/20 pl-4 py-1 leading-relaxed text-foreground/80 italic">{employee.presentAddress || "Not Provided"}</p>
                                 </div>
                                 <div>
                                     <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-2">Permanent Address</p>
-                                    <p className="text-sm border-l-2 border-primary/20 pl-4 py-1 leading-relaxed text-gray-700 italic">{employee.permanentAddress || "Not Provided"}</p>
+                                    <p className="text-sm border-l-2 border-primary/20 pl-4 py-1 leading-relaxed text-foreground/80 italic">{employee.permanentAddress || "Not Provided"}</p>
                                 </div>
                             </CardContent>
                         </Card>
@@ -197,6 +311,7 @@ export default function EmployeeDetailsPage() {
                                 <DetailItem label="Department" value={employee.departmentName} />
                                 <DetailItem label="Section" value={employee.sectionName} />
                                 <DetailItem label="Designation" value={employee.designationName} />
+                                <DetailItem label="Grade" value={employee.gradeName} />
                                 <DetailItem label="Shift" value={employee.shiftName} />
                                 <DetailItem label="Status" value={employee.status} />
                             </div>
@@ -204,23 +319,70 @@ export default function EmployeeDetailsPage() {
                     </Card>
                 </TabsContent>
 
+                <TabsContent value="attendance" className="space-y-6">
+                    <EmployeeAttendancePanel
+                        companyEntityId={employee.companyEntityId}
+                        employeeCode={employee.employeeId}
+                        year={summaryYear}
+                        month={summaryMonth}
+                    />
+                </TabsContent>
+
                 <TabsContent value="salary" className="space-y-6">
+                    <EmployeeSalaryPanel
+                        companyEntityId={employee.companyEntityId}
+                        employeeEntityId={employee.entityId}
+                        employeeCode={employee.employeeId}
+                        year={summaryYear}
+                        month={summaryMonth}
+                        bankName={employee.bankName}
+                        bankBranchName={employee.bankBranchName}
+                        bankAccountNo={employee.bankAccountNo}
+                        bankAccountType={employee.bankAccountType}
+                    />
+                </TabsContent>
+
+                <TabsContent value="chart" className="space-y-6">
+                    <EmployeeChartsPanel
+                        companyEntityId={employee.companyEntityId}
+                        employeeEntityId={employee.entityId}
+                        employeeCode={employee.employeeId}
+                        year={summaryYear}
+                        month={summaryMonth}
+                    />
+                </TabsContent>
+
+                <TabsContent value="increment" className="space-y-6">
+                    <EmployeeIncrementPanel
+                        companyEntityId={employee.companyEntityId}
+                        employeeEntityId={employee.entityId}
+                    />
+                </TabsContent>
+
+                <TabsContent value="leave" className="space-y-6">
+                    <EmployeeLeavePanel
+                        companyEntityId={employee.companyEntityId}
+                        employeeEntityId={employee.entityId}
+                    />
+                </TabsContent>
+
+                <TabsContent value="salary-bank" className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Card className="border-none shadow-sm shadow-black/5">
                             <CardHeader><CardTitle className="text-lg font-bold flex items-center gap-2 text-primary"><IconBuildingBank className="h-5 w-5" />Salary Structure</CardTitle></CardHeader>
                             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
                                 <div className="p-4 rounded-xl bg-primary/5 border border-primary/10">
                                     <p className="text-[10px] uppercase font-bold text-muted-foreground mb-1">Gross Salary</p>
-                                    <p className="text-2xl font-black text-primary">à§³ {(employee.grossSalary || 0).toLocaleString()}</p>
+                                    <p className="text-2xl font-black text-primary">৳ {(employee.grossSalary || 0).toLocaleString()}</p>
                                 </div>
                                 <div className="space-y-4">
-                                    <DetailItem label="Basic Salary" value={`à§³ ${(employee.basicSalary || 0).toLocaleString()}`} />
-                                    <DetailItem label="House Rent" value={`à§³ ${(employee.houseRent || 0).toLocaleString()}`} />
-                                    <DetailItem label="Medical Allowance" value={`à§³ ${(employee.medicalAllowance || 0).toLocaleString()}`} />
+                                    <DetailItem label="Basic Salary" value={`৳ ${(employee.basicSalary || 0).toLocaleString()}`} />
+                                    <DetailItem label="House Rent" value={`৳ ${(employee.houseRent || 0).toLocaleString()}`} />
+                                    <DetailItem label="Medical Allowance" value={`৳ ${(employee.medicalAllowance || 0).toLocaleString()}`} />
                                 </div>
                                 <div className="space-y-4">
-                                    <DetailItem label="Conveyance" value={`à§³ ${(employee.conveyance || 0).toLocaleString()}`} />
-                                    <DetailItem label="Food Allowance" value={`à§³ ${(employee.foodAllowance || 0).toLocaleString()}`} />
+                                    <DetailItem label="Conveyance" value={`৳ ${(employee.conveyance || 0).toLocaleString()}`} />
+                                    <DetailItem label="Food Allowance" value={`৳ ${(employee.foodAllowance || 0).toLocaleString()}`} />
                                 </div>
                             </CardContent>
                         </Card>
@@ -317,16 +479,16 @@ function InfoStat({ label, value, icon: Icon }: InfoStatProps) {
                 <Icon className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
             </div>
-            <p className="text-sm font-bold text-gray-900">{value}</p>
+            <p className="text-sm font-bold text-foreground">{value}</p>
         </div>
     )
 }
 
-function DetailItem({ label, value }: { label: string, value: string | number | null | undefined }) {
+function DetailItem({ label, value, valueClassName }: { label: string, value: string | number | null | undefined, valueClassName?: string }) {
     return (
         <div className="space-y-1">
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
-            <p className="text-sm font-medium text-gray-800">
+            <p className={valueClassName ? `font-medium text-foreground ${valueClassName}` : "text-sm font-medium text-foreground"}>
                 {value !== undefined && value !== null && String(value).trim() !== "" ? value : "—"}
             </p>
         </div>

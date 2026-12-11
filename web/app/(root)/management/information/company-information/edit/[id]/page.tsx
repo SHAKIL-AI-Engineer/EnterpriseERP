@@ -12,6 +12,7 @@ import { IconBuilding, IconChevronLeft, IconCircleCheckFilled, IconLoader, IconP
 import { toast } from "sonner"
 import { companyService, Company } from "@/lib/services/company"
 import { getPublicApiOrigin } from "@/lib/api-base"
+import { toBanglaBijoy } from "@/lib/bangla"
 
 export default function EditCompanyPage() {
     const router = useRouter()
@@ -47,6 +48,8 @@ export default function EditCompanyPage() {
         setIsSaving(true)
 
         const formData = new FormData(e.currentTarget)
+        formData.set("companyNameBn", toBanglaBijoy(formData.get("companyNameBn") as string))
+        formData.set("addressBn", toBanglaBijoy(formData.get("addressBn") as string))
 
         try {
             await companyService.update(companyId, formData)
@@ -109,8 +112,8 @@ export default function EditCompanyPage() {
                                 <Input
                                     id="companyNameBn"
                                     name="companyNameBn"
-                                    placeholder="Enter company name"
-                                    defaultValue={company.companyNameBn}
+                                    placeholder="e.g. GKwg nve BbK"
+                                    defaultValue={toBanglaBijoy(company.companyNameBn)}
                                     className="font-sutonny text-lg"
                                     required
                                 />
@@ -133,8 +136,8 @@ export default function EditCompanyPage() {
                             <Textarea
                                 id="addressBn"
                                 name="addressBn"
-                                placeholder="e.g. ১২৩ বিজনেস রোড, ঢাকা"
-                                defaultValue={company.addressBn}
+                                placeholder="e.g. 123 weR‡bm ‡ivW, XvKv"
+                                defaultValue={toBanglaBijoy(company.addressBn)}
                                 className="font-sutonny text-lg"
                                 required
                             />

@@ -37,3 +37,14 @@ public sealed class HrDesignationEntity
     public string Name { get; set; } = string.Empty;
     public bool IsDeleted { get; set; }
 }
+
+/// <summary>Read-only view of HR's current salary row (table EmployeeSalaryInfos).</summary>
+public sealed class HrEmployeeSalaryInfoEntity
+{
+    public Guid Id { get; set; }
+    public Guid EmployeeId { get; set; }
+    public Guid CompanyId { get; set; }
+    public decimal BasicSalary { get; set; }
+    public decimal GrossSalary { get; set; }
+    public bool IsCurrent { get; set; }
+}

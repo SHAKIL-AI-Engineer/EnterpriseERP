@@ -70,6 +70,7 @@ import { LeavePermissionGate } from "@/components/leave/leave-permission-gate"
 import { HrReportExportButtons } from "@/components/reports/hr-report-export-buttons"
 import { Badge } from "@/components/ui/badge"
 import { LeaveStatusBadge } from "@/components/leave/leave-status-badge"
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
 import {
     EmployeeLeavePicker,
     type EmployeeLeaveSelection,
@@ -426,14 +427,13 @@ export default function LeaveManagementPage() {
     ]
 
     return (
-        <div className="flex flex-col gap-6 py-6 animate-in fade-in duration-500">
-            <div className="flex flex-col gap-4 px-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight">Leave Management</h1>
-                        <p className="text-muted-foreground text-sm">Manage employee leave applications</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
+        <KitPage>
+            <KitHeader
+                icon={IconCalendarEvent}
+                title="Leave Application"
+                description="Apply, re-submit and track employee leave applications."
+                actions={
+                    <>
                         {selectedCompanyId && (
                             <HrReportExportButtons
                                 exportUrl="/api/v1/leave/reports/applications"
@@ -520,34 +520,32 @@ export default function LeaveManagementPage() {
                             </SheetContent>
                         </Sheet>
                         </LeavePermissionGate>
-                    </div>
+                    </>
+                }
+            />
+
+            <LeaveAdvancedFilter
+                onFilterChange={handleFilterChange}
+                isLoading={isLoading}
+                showStatus
+                showSearch
+            />
+
+            <StatCards
+                loading={isLoading}
+                items={[
+                    { key: "total", label: "Applications", value: displayedApplications.length },
+                    { key: "pending", label: "Pending", value: displayedApplications.filter((a) => a.status === "Pending").length, tone: "amber" },
+                    { key: "approved", label: "Approved", value: displayedApplications.filter((a) => a.status === "Approved").length, tone: "green" },
+                    { key: "rejected", label: "Rejected / cancelled", value: displayedApplications.filter((a) => a.status === "Rejected" || a.status === "Cancelled").length, tone: "red" },
+                ]}
+            />
+
+            <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+                <div className="border-b px-4 py-3 text-sm font-medium">Application history</div>
+                <div className="p-2 sm:p-4">
+                    <DataTable columns={columns} data={displayedApplications} isLoading={isLoading} showColumnCustomizer={false} />
                 </div>
-            </div>
-
-            <div className="px-6">
-                <LeaveAdvancedFilter
-                    onFilterChange={handleFilterChange}
-                    isLoading={isLoading}
-                    showStatus
-                    showSearch
-                />
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3 px-6">
-                <KPICard title="Pending" value={displayedApplications.filter((a) => a.status === "Pending").length.toString()} icon={IconHistory} />
-                <KPICard title="Approved" value={displayedApplications.filter((a) => a.status === "Approved").length.toString()} icon={IconCheck} />
-                <KPICard title="Total" value={displayedApplications.length.toString()} icon={IconCalendarEvent} />
-            </div>
-
-            <div className="px-6">
-                <Card>
-                    <CardHeader className="pb-4 border-b">
-                        <CardTitle className="text-base font-semibold">Application History</CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        <DataTable columns={columns} data={displayedApplications} isLoading={isLoading} showColumnCustomizer={false} />
-                    </CardContent>
-                </Card>
             </div>
 
             <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
@@ -564,7 +562,7 @@ export default function LeaveManagementPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </KitPage>
     )
 }
 

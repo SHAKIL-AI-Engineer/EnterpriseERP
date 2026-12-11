@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AttendanceService.Application.Features.Attendance.Commands;
 using AttendanceService.Application.Features.Attendance.Queries;
+using AttendanceService.Application.Features.Attendance.ManualEntry;
 using AttendanceService.Application.DTOs;
 using Erp.BuildingBlocks.CommonResponses;
 
@@ -141,8 +142,56 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     [HttpPost("bulk-adjust")]
     public async Task<ActionResult<ApiResponse<BulkAdjustResult>>> BulkAdjust(BulkAdjustAttendanceCommand command)
     {
+        command = command with
+        {
+            CompanyId = TenantCompanyResolver.ResolveCompanyId(tenant, command.CompanyId),
+            AdminId = tenant.UserId ?? command.AdminId,
+        };
         var result = await mediator.Send(command);
         return Ok(ApiResponse<BulkAdjustResult>.Ok(result, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>
+    /// Every employee matching the filters, with the attendance already recorded for the date.
+    /// Employees with no record yet are included (attendance fields null) so they can be entered.
+    /// </summary>
+    [HttpGet("manual-entry/roster")]
+    [Authorize(Policy = "Permission:attendance.read")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ManualEntryRosterRowDto>>>> GetManualEntryRoster(
+        [FromQuery] AttendanceReportQueryParams q)
+    {
+        q.CompanyId = TenantCompanyResolver.ResolveCompanyId(tenant, q.CompanyId);
+        var filter = q.ToFilter();
+        var data = await mediator.Send(new GetManualEntryRosterQuery(filter, filter.Date ?? filter.FromDate));
+        return Ok(ApiResponse<IReadOnlyList<ManualEntryRosterRowDto>>.Ok(data, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>Record the same manual attendance for many employees on one date.</summary>
+    [HttpPost("manual-entry")]
+    [Authorize(Policy = "Permission:attendance.write")]
+    public async Task<ActionResult<ApiResponse<ManualEntryResultDto>>> SaveManualEntries(ManualEntryRequest body)
+    {
+        var companyId = TenantCompanyResolver.ResolveCompanyId(tenant, body.CompanyId);
+        try
+        {
+            var result = await mediator.Send(new SaveManualEntriesCommand(
+                companyId,
+                tenant.UserId ?? Guid.Empty,
+                body.Date,
+                body.Status ?? ManualEntryStatus.Present,
+                body.InTime,
+                body.OutTime,
+                body.OutNextDay,
+                body.Remarks,
+                body.EmployeeIds ?? []));
+            return Ok(ApiResponse<ManualEntryResultDto>.Ok(result, HttpContext.TraceIdentifier));
+        }
+        catch (ManualEntryValidationException ex)
+        {
+            return BadRequest(ApiResponse<ManualEntryResultDto>.Fail(
+                HttpContext.TraceIdentifier,
+                [new ApiError("VALIDATION", ex.Message)]));
+        }
     }
 
     [HttpDelete("{id}")]
@@ -227,6 +276,23 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
 
         return v;
     }
+}
+
+public sealed class ManualEntryRequest
+{
+    public Guid CompanyId { get; set; }
+    /// <summary>Attendance date (yyyy-MM-dd).</summary>
+    public DateTime Date { get; set; }
+    /// <summary>Present | Absent | Leave | LeaveWithoutPay.</summary>
+    public string? Status { get; set; }
+    /// <summary>"HH:mm" business wall-clock time.</summary>
+    public string? InTime { get; set; }
+    /// <summary>"HH:mm" business wall-clock time.</summary>
+    public string? OutTime { get; set; }
+    public bool OutNextDay { get; set; }
+    public string? Remarks { get; set; }
+    /// <summary>Employee entity ids (GUIDs) from the roster.</summary>
+    public List<Guid>? EmployeeIds { get; set; }
 }
 
 public sealed class AttendanceReportQueryParams

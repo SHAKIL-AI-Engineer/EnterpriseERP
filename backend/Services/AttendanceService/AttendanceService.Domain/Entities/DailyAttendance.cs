@@ -44,4 +44,14 @@ public sealed class DailyAttendance : AuditableEntity
     public Guid? ApprovedBy { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public bool IsPayrollLocked { get; set; }
+
+    /// <summary>
+    /// A status an operator set by hand without times (Absent / Leave / LWP).
+    /// Reprocessing from device punches must not overwrite it.
+    /// </summary>
+    public bool HasManualStatusOverride =>
+        IsManualAdjusted
+        && !IsManualIn
+        && !IsManualOut
+        && Status is AttendanceStatus.Absent or AttendanceStatus.Leave or AttendanceStatus.LeaveWithoutPay;
 }

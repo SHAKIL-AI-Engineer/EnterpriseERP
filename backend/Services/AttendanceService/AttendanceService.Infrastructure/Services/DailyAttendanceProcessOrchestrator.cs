@@ -135,6 +135,15 @@ public sealed class DailyAttendanceProcessOrchestrator(
                 continue;
             }
 
+            // Manual Absent / Leave entries are an operator decision: keep them.
+            if (attendance is { HasManualStatusOverride: true })
+            {
+                MarkUnchanged(attendance);
+                continue;
+            }
+
+            var manualRemarks = attendance is { IsManualAdjusted: true } ? attendance.Remarks : null;
+
             var punchInputs = dayPunchRows
                 .Select(p => new AttendancePunchInput(p.PunchTime, p.Id))
                 .ToList();
@@ -163,6 +172,10 @@ public sealed class DailyAttendanceProcessOrchestrator(
             }
 
             processingService.Process(attendance, punchInputs, evaluation, employee.IsOtEnabled);
+            if (!string.IsNullOrWhiteSpace(manualRemarks))
+            {
+                attendance.Remarks = manualRemarks;
+            }
 
             if (isNew)
             {

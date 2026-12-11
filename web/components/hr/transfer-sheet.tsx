@@ -41,6 +41,7 @@ export function TransferSheet({
   );
   const [departmentId, setDepartmentId] = React.useState("");
   const [designationId, setDesignationId] = React.useState("");
+  const [gradeId, setGradeId] = React.useState("");
   const [transferDate, setTransferDate] = React.useState<Date | undefined>(
     new Date(),
   );
@@ -51,6 +52,7 @@ export function TransferSheet({
   const [designations, setDesignations] = React.useState<
     { id: number; nameEn: string }[]
   >([]);
+  const [grades, setGrades] = React.useState<{ id: string; name: string }[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
@@ -59,7 +61,16 @@ export function TransferSheet({
 
   React.useEffect(() => {
     organogramService.getDepartments().then(setDepartments);
+    organogramService.getGrades().then(setGrades);
   }, []);
+
+  React.useEffect(() => {
+    if (!employeeEntityId || !companyId) return;
+    employeeService
+      .getEmployee(employeeEntityId, companyId)
+      .then((employee) => setGradeId(employee.gradeId ?? ""))
+      .catch(() => {});
+  }, [employeeEntityId, companyId]);
 
   React.useEffect(() => {
     if (departmentId) {
@@ -81,6 +92,7 @@ export function TransferSheet({
       await employeeService.transferEmployee(employeeEntityId, {
         departmentId: parseInt(departmentId, 10),
         designationId: parseInt(designationId, 10),
+        gradeId: gradeId || undefined,
         effectiveFrom: format(transferDate, "yyyy-MM-dd"),
         reason,
         companyId,
@@ -145,6 +157,20 @@ export function TransferSheet({
               {designations.map((d) => (
                 <option key={d.id} value={String(d.id)}>
                   {d.nameEn}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="space-y-2">
+            <Label>Grade</Label>
+            <NativeSelect
+              value={gradeId}
+              onChange={(e) => setGradeId(e.target.value)}
+            >
+              <option value="">—</option>
+              {grades.map((grade) => (
+                <option key={grade.id} value={grade.id}>
+                  {grade.name}
                 </option>
               ))}
             </NativeSelect>

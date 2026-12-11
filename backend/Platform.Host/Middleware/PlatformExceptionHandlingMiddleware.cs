@@ -38,6 +38,14 @@ public sealed class PlatformExceptionHandlingMiddleware(
                 HttpStatusCode.BadRequest,
                 ApiResponse<object>.Fail(trace, [new ApiError("BUSINESS_RULE", bex.Message)]));
         }
+        catch (Erp.BuildingBlocks.SharedKernel.BusinessRuleException rule)
+        {
+            logger.LogWarning("Business rule {Code}: {Message}", rule.Code, rule.Message);
+            await WriteAsync(
+                context,
+                HttpStatusCode.BadRequest,
+                ApiResponse<object>.Fail(context.TraceIdentifier, [new ApiError(rule.Code, rule.Message)]));
+        }
         catch (InvalidOperationException business)
         {
             var trace = context.TraceIdentifier;

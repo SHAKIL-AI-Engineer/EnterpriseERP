@@ -1,0 +1,312 @@
+{
+  "defaults": {
+    "serviceAccount": "LocalSystem",
+    "logRetentionDays": 30,
+    "stopTimeoutSeconds": 30,
+    "restartDelaySeconds": 10
+  },
+  "wellKnown": {
+    "jwtIssuer": "AuthService",
+    "jwtAudience": "Erp.Platform",
+    "platformApiUrl": "http://127.0.0.1:5000",
+    "frontendUrl": "http://127.0.0.1:3000"
+  },
+  "services": [
+    {
+      "key": "platform-host",
+      "serviceName": "ErpPlatformHost",
+      "displayName": "EnterpriseERP Platform Host",
+      "description": "EnterpriseERP core API (Auth, Company, HR, Attendance, Leave, Shift, Payroll, Accounts, Quality, Finishing, Security) and YARP proxy to satellites.",
+      "kind": "dotnet",
+      "folder": "services/PlatformHost",
+      "exe": "EnterpriseERP.Platform.Host.exe",
+      "args": ["--urls", "http://127.0.0.1:5000"],
+      "port": 5000,
+      "health": "http://127.0.0.1:5000/health",
+      "startOrder": 10,
+      "public": false,
+      "dependsOn": [],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Platform.Host/EnterpriseERP.Platform.Host.csproj"
+      }
+    },
+    {
+      "key": "merchandising",
+      "serviceName": "ErpMerchandising",
+      "displayName": "EnterpriseERP Merchandising",
+      "description": "Merchandising orders, BOM, shipment plans and buyer data.",
+      "kind": "dotnet",
+      "folder": "services/MerchandisingService",
+      "exe": "MerchandisingService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5288"],
+      "port": 5288,
+      "health": "http://127.0.0.1:5288/health",
+      "startOrder": 30,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/MerchandisingService/MerchandisingService.API/MerchandisingService.API.csproj"
+      }
+    },
+    {
+      "key": "procurement",
+      "serviceName": "ErpProcurement",
+      "displayName": "EnterpriseERP Procurement",
+      "description": "Purchase requisitions, purchase orders and supplier data.",
+      "kind": "dotnet",
+      "folder": "services/ProcurementService",
+      "exe": "ProcurementService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5060"],
+      "port": 5060,
+      "health": "http://127.0.0.1:5060/health",
+      "startOrder": 31,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/ProcurementService/ProcurementService.API/ProcurementService.API.csproj"
+      }
+    },
+    {
+      "key": "inventory",
+      "serviceName": "ErpInventory",
+      "displayName": "EnterpriseERP Inventory",
+      "description": "Items, stock balances and inventory movements.",
+      "kind": "dotnet",
+      "folder": "services/InventoryService",
+      "exe": "InventoryService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5041"],
+      "port": 5041,
+      "health": "http://127.0.0.1:5041/health",
+      "startOrder": 32,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/InventoryService/InventoryService.API/InventoryService.API.csproj"
+      }
+    },
+    {
+      "key": "store",
+      "serviceName": "ErpStore",
+      "displayName": "EnterpriseERP Store",
+      "description": "Store requisitions, GRN, issues and stock ledger.",
+      "kind": "dotnet",
+      "folder": "services/StoreService",
+      "exe": "StoreService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5042"],
+      "port": 5042,
+      "health": "http://127.0.0.1:5042/health",
+      "startOrder": 33,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/StoreService/StoreService.API/StoreService.API.csproj"
+      }
+    },
+    {
+      "key": "cutting",
+      "serviceName": "ErpCutting",
+      "displayName": "EnterpriseERP Cutting",
+      "description": "Cutting plans, lays, outputs, bundles and cutting reports.",
+      "kind": "dotnet",
+      "folder": "services/CuttingService",
+      "exe": "CuttingService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5044"],
+      "port": 5044,
+      "health": "http://127.0.0.1:5044/health",
+      "startOrder": 34,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/CuttingService/CuttingService.API/CuttingService.API.csproj"
+      }
+    },
+    {
+      "key": "production-planning",
+      "serviceName": "ErpProductionPlanning",
+      "displayName": "EnterpriseERP Production Planning",
+      "description": "Production plans, line balancing and planning reports.",
+      "kind": "dotnet",
+      "folder": "services/ProductionPlanningService",
+      "exe": "ProductionPlanningService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5043"],
+      "port": 5043,
+      "health": "http://127.0.0.1:5043/health",
+      "startOrder": 35,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/ProductionPlanningService/ProductionPlanningService.API/ProductionPlanningService.API.csproj"
+      }
+    },
+    {
+      "key": "sewing",
+      "serviceName": "ErpSewing",
+      "displayName": "EnterpriseERP Sewing",
+      "description": "Sewing lines, production assignments, targets and outputs.",
+      "kind": "dotnet",
+      "folder": "services/SewingService",
+      "exe": "SewingService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5130"],
+      "port": 5130,
+      "health": "http://127.0.0.1:5130/health",
+      "startOrder": 36,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/SewingService/SewingService.API/SewingService.API.csproj"
+      }
+    },
+    {
+      "key": "shipment",
+      "serviceName": "ErpShipment",
+      "displayName": "EnterpriseERP Shipment",
+      "description": "Shipment plans and finished-goods shipment tracking (in-memory store).",
+      "kind": "dotnet",
+      "folder": "services/ShipmentService",
+      "exe": "ShipmentService.API.exe",
+      "args": ["--urls", "http://127.0.0.1:5140"],
+      "port": 5140,
+      "health": "http://127.0.0.1:5140/health",
+      "startOrder": 37,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "dotnet",
+        "project": "backend/Services/ShipmentService/ShipmentService.API/ShipmentService.API.csproj"
+      }
+    },
+    {
+      "key": "import-export-api",
+      "serviceName": "ErpImportExport",
+      "displayName": "EnterpriseERP Import/Export API",
+      "description": "Excel/CSV import and export API (Go).",
+      "kind": "go",
+      "folder": "services/ImportExport",
+      "exe": "importexport-api.exe",
+      "args": [],
+      "port": 8060,
+      "health": "http://127.0.0.1:8060/health",
+      "startOrder": 40,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "go",
+        "module": "backend/Services/ImportExportService",
+        "package": "./cmd/api",
+        "output": "importexport-api.exe",
+        "assets": ["appsettings.json", "templates"]
+      }
+    },
+    {
+      "key": "import-export-worker",
+      "serviceName": "ErpImportExportWorker",
+      "displayName": "EnterpriseERP Import/Export Worker",
+      "description": "Background asynq worker for large imports and exports (Go).",
+      "kind": "go",
+      "folder": "services/ImportExport",
+      "exe": "importexport-worker.exe",
+      "args": [],
+      "port": 0,
+      "health": null,
+      "startOrder": 41,
+      "public": false,
+      "dependsOn": ["ErpImportExport"],
+      "build": {
+        "type": "go",
+        "module": "backend/Services/ImportExportService",
+        "package": "./cmd/worker",
+        "output": "importexport-worker.exe",
+        "assets": ["appsettings.json"]
+      }
+    },
+    {
+      "key": "punch-data",
+      "serviceName": "ErpPunchData",
+      "displayName": "EnterpriseERP Punch Data",
+      "description": "Biometric punch collection, ZKTeco sync and punch history (Go).",
+      "kind": "go",
+      "folder": "services/PunchData",
+      "exe": "punchdata.exe",
+      "args": [],
+      "port": 5050,
+      "health": "http://127.0.0.1:5050/health",
+      "startOrder": 42,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "go",
+        "module": "backend/Services/PunchDataService",
+        "package": "./cmd/server",
+        "output": "punchdata.exe",
+        "assets": ["appsettings.json"]
+      }
+    },
+    {
+      "key": "notification",
+      "serviceName": "ErpNotification",
+      "displayName": "EnterpriseERP Notification",
+      "description": "Notification storage and server-sent events stream (Go).",
+      "kind": "go",
+      "folder": "services/Notification",
+      "exe": "notification.exe",
+      "args": [],
+      "port": 5047,
+      "health": "http://127.0.0.1:5047/health",
+      "startOrder": 43,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "go",
+        "module": "backend/Services/NotificationService",
+        "package": "./cmd/server",
+        "output": "notification.exe",
+        "assets": ["appsettings.json"]
+      }
+    },
+    {
+      "key": "web",
+      "serviceName": "ErpWeb",
+      "displayName": "EnterpriseERP Web",
+      "description": "Next.js standalone frontend server.",
+      "kind": "node",
+      "folder": "web",
+      "exe": "node/node.exe",
+      "args": ["server.js"],
+      "port": 3000,
+      "health": "http://127.0.0.1:3000/login",
+      "startOrder": 80,
+      "public": false,
+      "dependsOn": ["ErpPlatformHost"],
+      "build": {
+        "type": "web"
+      }
+    },
+    {
+      "key": "edge",
+      "serviceName": "ErpEdgeProxy",
+      "displayName": "EnterpriseERP Edge Proxy",
+      "description": "Public HTTP/HTTPS reverse proxy to the web UI and Platform.Host.",
+      "kind": "dotnet",
+      "folder": "edge",
+      "exe": "ErpEdgeProxy.exe",
+      "args": [],
+      "port": 8080,
+      "health": "http://127.0.0.1:8080/edge-health",
+      "startOrder": 90,
+      "public": true,
+      "dependsOn": ["ErpPlatformHost", "ErpWeb"],
+      "build": {
+        "type": "dotnet",
+        "project": "deploy/windows/edge/ErpEdgeProxy/ErpEdgeProxy.csproj"
+      }
+    }
+  ]
+}

@@ -53,6 +53,7 @@ import type { HrEmployeeDocument } from "@/lib/services/hr-types"
 import { organogramService } from "@/lib/services/organogram"
 import { calculateSalaryFromGross } from "@/lib/payroll/salary-from-gross"
 import { cn } from "@/lib/utils"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { toast } from "sonner"
 
 export type EmployeeHrFormValues = CreateEmployeeDto & {
@@ -178,6 +179,7 @@ export function EmployeeHrForm({
   const [departmentId, setDepartmentId] = React.useState(initial?.departmentId ?? 0)
   const [sectionId, setSectionId] = React.useState(initial?.sectionId ?? 0)
   const [designationId, setDesignationId] = React.useState(initial?.designationId ?? 0)
+  const [gradeId, setGradeId] = React.useState(initial?.gradeId ?? "")
   const [lineId, setLineId] = React.useState(initial?.lineId ?? 0)
   const [groupId, setGroupId] = React.useState(initial?.groupId ?? 0)
   const [shiftId, setShiftId] = React.useState(initial?.shiftId ?? 0)
@@ -257,6 +259,9 @@ export function EmployeeHrForm({
   const [shifts, setShifts] = React.useState<
     Awaited<ReturnType<typeof organogramService.getShifts>>
   >([])
+  const [grades, setGrades] = React.useState<
+    Awaited<ReturnType<typeof organogramService.getGrades>>
+  >([])
 
   const bankBranches = React.useMemo(() => getBankBranches(bankName), [bankName])
   const isBankAccount = bankAccountType === "Bank Account"
@@ -282,6 +287,10 @@ export function EmployeeHrForm({
     setConveyance(String(breakdown.conveyance))
     setFoodAllowance(String(breakdown.foodAllowance))
   }, [grossSalaryInput])
+
+  React.useEffect(() => {
+    organogramService.getGrades().then(setGrades).catch(() => setGrades([]))
+  }, [])
 
   React.useEffect(() => {
     if (selectedCompanyId) {
@@ -342,18 +351,18 @@ export function EmployeeHrForm({
     punchNumber: parseInt(punchNumber, 10),
     employeeId: normalizeHrEmployeeId(employeeId),
     fullNameEn,
-    fullNameBn: fullNameBn || undefined,
+    fullNameBn: toBanglaBijoy(fullNameBn) || undefined,
     nid: nid || undefined,
     gender: gender || undefined,
     religion: religion || undefined,
     bloodGroup: bloodGroup || undefined,
     fatherNameEn: fatherNameEn || undefined,
-    fatherNameBn: fatherNameBn || undefined,
+    fatherNameBn: toBanglaBijoy(fatherNameBn) || undefined,
     motherNameEn: motherNameEn || undefined,
-    motherNameBn: motherNameBn || undefined,
+    motherNameBn: toBanglaBijoy(motherNameBn) || undefined,
     maritalStatus: maritalStatus || undefined,
     spouseNameEn: spouseNameEn || undefined,
-    spouseNameBn: spouseNameBn || undefined,
+    spouseNameBn: toBanglaBijoy(spouseNameBn) || undefined,
     spouseOccupation: spouseOccupation || undefined,
     spouseContact: spouseContact || undefined,
     educationLevel: educationLevel || undefined,
@@ -372,6 +381,7 @@ export function EmployeeHrForm({
     departmentId,
     sectionId: sectionId || undefined,
     designationId,
+    gradeId: gradeId || undefined,
     lineId: lineId || undefined,
     lineName: selectedLine?.nameEn,
     groupId: groupId || undefined,
@@ -571,6 +581,7 @@ export function EmployeeHrForm({
                   className="font-sutonny text-lg"
                   value={fullNameBn}
                   onChange={(e) => setFullNameBn(e.target.value)}
+                  onBlur={(e) => setFullNameBn(toBanglaBijoy(e.target.value))}
                 />
               </div>
               <div className="grid gap-2">
@@ -682,6 +693,7 @@ export function EmployeeHrForm({
                   className="font-sutonny text-lg"
                   value={fatherNameBn}
                   onChange={(e) => setFatherNameBn(e.target.value)}
+                  onBlur={(e) => setFatherNameBn(toBanglaBijoy(e.target.value))}
                 />
               </div>
               <div className="grid gap-2">
@@ -694,6 +706,7 @@ export function EmployeeHrForm({
                   className="font-sutonny text-lg"
                   value={motherNameBn}
                   onChange={(e) => setMotherNameBn(e.target.value)}
+                  onBlur={(e) => setMotherNameBn(toBanglaBijoy(e.target.value))}
                 />
               </div>
               <div className="grid gap-2">
@@ -717,6 +730,7 @@ export function EmployeeHrForm({
                   className="font-sutonny text-lg"
                   value={spouseNameBn}
                   onChange={(e) => setSpouseNameBn(e.target.value)}
+                  onBlur={(e) => setSpouseNameBn(toBanglaBijoy(e.target.value))}
                 />
               </div>
               <div className="grid gap-2">
@@ -811,6 +825,20 @@ export function EmployeeHrForm({
                   {designations.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.nameEn}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="grid gap-2">
+                <Label>Grade</Label>
+                <NativeSelect
+                  value={gradeId}
+                  onChange={(e) => setGradeId(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {grades.map((grade) => (
+                    <option key={grade.id} value={grade.id}>
+                      {grade.name}
                     </option>
                   ))}
                 </NativeSelect>

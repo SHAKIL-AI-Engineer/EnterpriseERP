@@ -123,6 +123,8 @@ internal sealed class FakePayrollDbContext : IPayrollDbContext
     public IQueryable<PayrollPolicyTemplate> PayrollPolicyTemplates => Array.Empty<PayrollPolicyTemplate>().AsQueryable();
     public IQueryable<CompanyPayrollPolicyAssignment> CompanyPayrollPolicyAssignments => Array.Empty<CompanyPayrollPolicyAssignment>().AsQueryable();
     public IQueryable<PayrollAuditLog> PayrollAuditLogs => Array.Empty<PayrollAuditLog>().AsQueryable();
+    public IQueryable<SalaryPayment> SalaryPayments => Array.Empty<SalaryPayment>().AsQueryable();
+    public IQueryable<MaternityBill> MaternityBills => Array.Empty<MaternityBill>().AsQueryable();
 
     public void Add<TEntity>(TEntity entity) where TEntity : class { }
     public void Remove<TEntity>(TEntity entity) where TEntity : class { }

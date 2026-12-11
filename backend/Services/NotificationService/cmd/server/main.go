@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"notificationservice/internal/config"
@@ -89,7 +91,13 @@ func main() {
 		v1.POST("/templates", tmplHandler.Create)
 	}
 
-	addr := fmt.Sprintf("0.0.0.0:%s", cfg.Port)
+	host := strings.TrimSpace(os.Getenv("NOTIFICATION_HOST"))
+	if host == "" {
+		// Loopback only: the Platform.Host YARP route is the single internal
+		// entry point, and the edge proxy is the only public listener.
+		host = "127.0.0.1"
+	}
+	addr := fmt.Sprintf("%s:%s", host, cfg.Port)
 	log.Printf("NotificationService (Go/Gin) listening on http://%s", addr)
 	if err := r.Run(addr); err != nil {
 		log.Fatalf("server error: %v", err)

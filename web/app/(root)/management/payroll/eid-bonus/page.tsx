@@ -34,6 +34,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -201,19 +202,13 @@ export default function FestivalBonusPage() {
     const totalBonus = records.reduce((sum, r) => sum + r.amount, 0)
 
     return (
-        <div className="flex flex-col gap-6 p-6 min-h-screen bg-muted/10">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-6 rounded-2xl border shadow-sm">
-                <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
-                        <IconGift size={28} />
-                    </div>
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-foreground">Festival Bonus</h1>
-                        <p className="text-muted-foreground text-sm">Manage and process festival disbursements by job tenure</p>
-                    </div>
-                </div>
-                <div className="flex gap-3">
+        <KitPage>
+            <KitHeader
+                icon={IconGift}
+                title="Festival Bonus"
+                description="Generate and process festival bonus by job tenure."
+                actions={
+                <div className="flex flex-wrap gap-2">
                     <Button
                         variant="outline"
                         onClick={() => router.push("/management/payroll/festival-bonus-bank-sheet")}
@@ -236,35 +231,21 @@ export default function FestivalBonusPage() {
                         Generate Bonus
                     </Button>
                 </div>
-            </div>
+                }
+            />
 
-            {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <KPICard
-                    title="Total Recipients"
-                    value={records.length.toString()}
-                    icon={IconUsers}
-                    color="text-primary"
-                    bgColor="bg-primary/10"
-                />
-                <KPICard
-                    title="Total Disbursement"
-                    value={`৳${totalBonus.toLocaleString()}`}
-                    icon={IconCash}
-                    color="text-emerald-600"
-                    bgColor="bg-emerald-500/10"
-                />
-                <KPICard
-                    title="Calendar Year"
-                    value={year.toString()}
-                    icon={IconCalendar}
-                    color="text-orange-600"
-                    bgColor="bg-orange-500/10"
-                />
-            </div>
+            <StatCards
+                className="lg:grid-cols-3"
+                loading={isLoading}
+                items={[
+                    { key: "n", label: "Total recipients", value: records.length },
+                    { key: "amt", label: "Total disbursement", value: `৳ ${totalBonus.toLocaleString("en-IN")}`, tone: "green" },
+                    { key: "year", label: "Calendar year", value: year.toString(), tone: "amber" },
+                ]}
+            />
 
             {/* Filters */}
-            <Card className="border shadow-none bg-card/80 backdrop-blur-sm">
+            <Card className="rounded-xl border shadow-none">
                 <CardHeader className="pb-4 border-b bg-muted/20">
                     <CardTitle className="text-xs font-bold flex items-center gap-2 uppercase tracking-wider text-muted-foreground">
                         <IconFilter className="size-4" />
@@ -309,7 +290,7 @@ export default function FestivalBonusPage() {
             </Card>
 
             {/* Data Table */}
-            <Card className="border shadow-none overflow-hidden bg-card">
+            <Card className="min-w-0 overflow-hidden rounded-xl border shadow-none">
                 <CardHeader className="bg-muted/10 border-b">
                     <div className="flex justify-between items-center">
                         <div>
@@ -438,7 +419,7 @@ export default function FestivalBonusPage() {
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </KitPage>
     )
 }
 

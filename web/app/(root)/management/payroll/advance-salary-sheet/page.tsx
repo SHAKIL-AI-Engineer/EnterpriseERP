@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Input } from "@/components/ui/input"
 import { format } from "date-fns"
 import { Label } from "@/components/ui/label"
+import { KitHeader, KitPage, StatCards, money, sumBy } from "@/components/hr-kit/kit-ui"
 import {
     IconChevronUp,
     IconChevronDown,
@@ -281,22 +282,21 @@ export default function AdvanceSalarySheetPage() {
         {
             id: "signature",
             header: "Signature",
-            cell: () => <div className="h-8 border-b border-gray-300 w-20"></div>
+            cell: () => <div className="h-8 border-b border-border w-20"></div>
         }
     ]
 
     return (
-        <div className="flex flex-col gap-6 py-6 animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Advance Salary</h1>
-                    <p className="text-muted-foreground text-sm">Manage employee advance salary records and payments</p>
-                </div>
+        <KitPage>
+            <KitHeader
+                icon={IconCurrencyTaka}
+                title="Salary Sheet Advance"
+                description="Advance salary records, deductions and payments."
+                actions={
                 <div className="flex flex-wrap items-center gap-2">
                     <Button
                         variant="outline"
-                        className="gap-2 h-9 border-green-200 bg-green-50/50 hover:bg-green-50 hover:text-green-700 text-green-600"
+                        size="sm" className="gap-2"
                         onClick={() => router.push("/management/payroll/advance-salary-sheet/summary")}
                     >
                         <IconLayoutGrid className="size-4" />
@@ -304,7 +304,7 @@ export default function AdvanceSalarySheetPage() {
                     </Button>
                     <Button
                         variant="outline"
-                        className="gap-2 h-9 border-blue-200 bg-blue-50/50 hover:bg-blue-50 hover:text-blue-700 text-blue-600"
+                        size="sm" className="gap-2"
                         onClick={() => router.push("/management/payroll/advance-salary-sheet/entry")}
                     >
                         <IconPlus className="size-4" />
@@ -312,7 +312,7 @@ export default function AdvanceSalarySheetPage() {
                     </Button>
                     <Button
                         variant="outline"
-                        className="gap-2 h-9 border-purple-200 bg-purple-50/50 hover:bg-purple-50 hover:text-purple-700 text-purple-600"
+                        size="sm" className="gap-2"
                         onClick={() => router.push("/management/payroll/advance-salary-sheet/bank-sheet")}
                     >
                         <IconBuildingBank className="size-4" />
@@ -320,7 +320,7 @@ export default function AdvanceSalarySheetPage() {
                     </Button>
                     <Button
                         variant="outline"
-                        className="gap-2 h-9 border-orange-200 bg-orange-50/50 hover:bg-orange-50 hover:text-orange-700 text-orange-600"
+                        size="sm" className="gap-2"
                         onClick={() => router.push("/management/payroll/advance-salary-sheet/report")}
                     >
                         <IconFileText className="size-4" />
@@ -328,7 +328,7 @@ export default function AdvanceSalarySheetPage() {
                     </Button>
                     <Button
                         variant="outline"
-                        className="gap-2 h-9 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 hover:text-indigo-700 text-indigo-600"
+                        size="sm" className="gap-2"
                         disabled={isExporting}
                         onClick={async () => {
                             setIsExporting(true)
@@ -351,31 +351,30 @@ export default function AdvanceSalarySheetPage() {
                         {isExporting ? "Exporting..." : "Export Excel"}
                     </Button>
                 </div>
-            </div>
+                }
+            />
 
             {/* Advance Filters Section */}
-            <div className="px-6">
-                <Card className="border-none shadow-sm bg-white overflow-hidden">
-                    <div className="px-6 py-4 flex items-center justify-between border-b bg-gray-50/30">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-green-100 rounded-lg">
-                                <IconFilter className="size-5 text-green-600" />
-                            </div>
-                            <h2 className="font-bold text-gray-800">Attendance Filters</h2>
+            <div>
+                <Card className="overflow-hidden rounded-xl border shadow-none">
+                    <div className="flex items-center justify-between border-b px-4 py-3">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                            <IconFilter className="size-4 text-muted-foreground" />
+                            Filters
                         </div>
                         <div className="flex items-center gap-4">
                             <button
                                 onClick={resetFilters}
-                                className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors"
+                                className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
                             >
                                 <IconRotateClockwise className="size-4" />
                                 Reset
                             </button>
                             <button
                                 onClick={() => setIsFilterOpen(!isFilterOpen)}
-                                className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
+                                className="p-1.5 hover:bg-muted rounded-md transition-colors"
                             >
-                                {isFilterOpen ? <IconChevronUp className="size-4 text-gray-500" /> : <IconChevronDown className="size-4 text-gray-500" />}
+                                {isFilterOpen ? <IconChevronUp className="size-4 text-muted-foreground" /> : <IconChevronDown className="size-4 text-muted-foreground" />}
                             </button>
                         </div>
                     </div>
@@ -384,33 +383,33 @@ export default function AdvanceSalarySheetPage() {
                         <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-y-6 gap-x-4 animate-in slide-in-from-top-2 duration-300">
                             {/* Row 1 */}
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Month</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Month</Label>
                                 <NativeSelect
                                     value={filters.month}
                                     onChange={(e) => setFilters({ ...filters, month: parseInt(e.target.value) })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     {MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
                                 </NativeSelect>
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Year</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Year</Label>
                                 <NativeSelect
                                     value={filters.year}
                                     onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
                                 </NativeSelect>
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Company</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Company</Label>
                                 <NativeSelect
                                     value={filters.companyId}
                                     onChange={(e) => setFilters({ ...filters, companyId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Company</option>
                                     {data.companies.map(c => <option key={c.id} value={c.id.toString()}>{c.companyNameEn}</option>)}
@@ -418,11 +417,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Department</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Department</Label>
                                 <NativeSelect
                                     value={filters.departmentId}
                                     onChange={(e) => setFilters({ ...filters, departmentId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Department</option>
                                     {data.departments.map(d => <option key={d.id} value={d.id.toString()}>{d.nameEn}</option>)}
@@ -430,11 +429,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Section</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Section</Label>
                                 <NativeSelect
                                     value={filters.sectionId}
                                     onChange={(e) => setFilters({ ...filters, sectionId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Section</option>
                                     {data.sections.map(s => <option key={s.id} value={s.id.toString()}>{s.nameEn}</option>)}
@@ -442,11 +441,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Line</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Line</Label>
                                 <NativeSelect
                                     value={filters.lineId}
                                     onChange={(e) => setFilters({ ...filters, lineId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Line</option>
                                     {data.lines.map(l => <option key={l.id} value={l.id.toString()}>{l.nameEn}</option>)}
@@ -455,11 +454,11 @@ export default function AdvanceSalarySheetPage() {
 
                             {/* Row 2 */}
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Designation</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Designation</Label>
                                 <NativeSelect
                                     value={filters.designationId}
                                     onChange={(e) => setFilters({ ...filters, designationId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Designation</option>
                                     {data.designations.map(d => <option key={d.id} value={d.id.toString()}>{d.nameEn}</option>)}
@@ -467,11 +466,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Shift</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Shift</Label>
                                 <NativeSelect
                                     value={filters.shiftId}
                                     onChange={(e) => setFilters({ ...filters, shiftId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Shift</option>
                                     {data.shifts.map(s => <option key={s.id} value={s.id.toString()}>{s.nameEn}</option>)}
@@ -479,11 +478,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Group</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Group</Label>
                                 <NativeSelect
                                     value={filters.groupId}
                                     onChange={(e) => setFilters({ ...filters, groupId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Group</option>
                                     {data.groups.map(g => <option key={g.id} value={g.id.toString()}>{g.nameEn}</option>)}
@@ -491,11 +490,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Floor</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Floor</Label>
                                 <NativeSelect
                                     value={filters.floorId}
                                     onChange={(e) => setFilters({ ...filters, floorId: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">Every Floor</option>
                                     {data.floors.map(f => <option key={f.id} value={f.id.toString()}>{f.nameEn}</option>)}
@@ -503,11 +502,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Gender</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Gender</Label>
                                 <NativeSelect
                                     value={filters.gender}
                                     onChange={(e) => setFilters({ ...filters, gender: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">All Genders</option>
                                     <option value="Male">Male</option>
@@ -518,11 +517,11 @@ export default function AdvanceSalarySheetPage() {
 
                             {/* Row 3 */}
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Religion</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Religion</Label>
                                 <NativeSelect
                                     value={filters.religion}
                                     onChange={(e) => setFilters({ ...filters, religion: e.target.value })}
-                                    className="h-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">All Religions</option>
                                     <option value="Islam">Islam</option>
@@ -533,11 +532,11 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Status</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Status</Label>
                                 <NativeSelect
                                     value={filters.status}
                                     onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                                    className="h-10 bg-green-50/50 border-green-200 focus:bg-white transition-all"
+                                    className="h-10"
                                 >
                                     <option value="all">All Statuses</option>
                                     <option value="Approved">Approved</option>
@@ -547,14 +546,14 @@ export default function AdvanceSalarySheetPage() {
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label className="text-[10px] font-bold text-gray-500 tracking-wider uppercase">Quick Search</Label>
+                                <Label className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase">Quick Search</Label>
                                 <div className="relative">
-                                    <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
+                                    <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                                     <Input
                                         placeholder="Search..."
                                         value={filters.search}
                                         onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                                        className="h-10 pl-10 bg-gray-50/50 border-gray-200 focus:bg-white transition-all shadow-none"
+                                        className="h-10 pl-10 shadow-none"
                                     />
                                 </div>
                             </div>
@@ -562,7 +561,7 @@ export default function AdvanceSalarySheetPage() {
                             <div className="flex items-end">
                                 <Button
                                     onClick={handleSearch}
-                                    className="w-full h-10 bg-[#0F763E] hover:bg-[#0A5D31] text-white font-semibold gap-2 shadow-sm rounded-lg"
+                                    className="w-full h-10 gap-2"
                                     disabled={isLoading}
                                 >
                                     {isLoading ? <IconLoader className="size-4 animate-spin" /> : <IconSearch className="size-5" />}
@@ -574,12 +573,20 @@ export default function AdvanceSalarySheetPage() {
                 </Card>
             </div>
 
+            <StatCards
+                loading={isLoading}
+                items={[
+                    { key: "n", label: "Advances", value: records.length },
+                    { key: "amt", label: "Total advanced", value: money(sumBy(records, (r) => r.amount), true), tone: "blue" },
+                    { key: "bal", label: "Outstanding balance", value: money(sumBy(records, (r) => r.balanceAmount), true), tone: "amber" },
+                    { key: "pending", label: "Pending approval", value: records.filter((r) => r.status === "Pending").length, tone: "red" },
+                ]}
+            />
+
             {/* Main Content Table */}
-            <div className="px-6">
-                <Card className="border-none shadow-sm bg-white">
-                    <div className="px-6 py-4 border-b">
-                        <h2 className="font-bold text-gray-800">Advance Salary Records</h2>
-                    </div>
+            <div className="min-w-0">
+                <Card className="rounded-xl border shadow-none">
+                    <div className="border-b px-4 py-3 text-sm font-medium">Advance salary records</div>
                     <DataTable
                         columns={columns}
                         data={records}
@@ -589,6 +596,6 @@ export default function AdvanceSalarySheetPage() {
                     />
                 </Card>
             </div>
-        </div>
+        </KitPage>
     )
 }

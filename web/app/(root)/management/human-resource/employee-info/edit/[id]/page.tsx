@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams } from "next/navigation"
 import { IconArrowLeft, IconLoader, IconUserCircle } from "@tabler/icons-react"
 import { Button } from "@/components/ui/button"
 import { getHttpErrorMessage } from "@/lib/api-response"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { toast } from "sonner"
 import { EmployeeHrForm } from "@/components/hr/employee-hr-form"
 import {
@@ -79,18 +80,18 @@ export default function EditEmployeePage() {
           punchNumber: employee.punchNumber,
           employeeId: employee.employeeId,
           fullNameEn: employee.fullNameEn,
-          fullNameBn: employee.fullNameBn,
+          fullNameBn: toBanglaBijoy(employee.fullNameBn),
           nid: employee.nid,
           gender: employee.gender,
           religion: employee.religion,
           bloodGroup: employee.bloodGroup,
           fatherNameEn: employee.fatherNameEn,
-          fatherNameBn: employee.fatherNameBn,
+          fatherNameBn: toBanglaBijoy(employee.fatherNameBn),
           motherNameEn: employee.motherNameEn,
-          motherNameBn: employee.motherNameBn,
+          motherNameBn: toBanglaBijoy(employee.motherNameBn),
           maritalStatus: employee.maritalStatus,
           spouseNameEn: employee.spouseNameEn,
-          spouseNameBn: employee.spouseNameBn,
+          spouseNameBn: toBanglaBijoy(employee.spouseNameBn),
           spouseOccupation: employee.spouseOccupation,
           spouseContact: employee.spouseContact,
           educationLevel: employee.educationLevel,
@@ -109,6 +110,7 @@ export default function EditEmployeePage() {
           departmentId: employee.departmentId,
           sectionId: employee.sectionId,
           designationId: employee.designationId,
+          gradeId: employee.gradeId,
           lineId: employee.lineId,
           lineName: employee.lineName,
           groupId: employee.groupId,

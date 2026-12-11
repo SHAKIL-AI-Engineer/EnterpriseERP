@@ -2,7 +2,10 @@
 
 import * as React from "react"
 import { format } from "date-fns"
-import { IconCalendar as CalendarIcon, IconFileSpreadsheet, IconLoader, IconRefresh, IconTrash, IconCalculator } from "@tabler/icons-react"
+import { IconCalendar as CalendarIcon, IconFileSpreadsheet, IconLoader, IconRefresh, IconTrash, IconCalculator, IconReceipt } from "@tabler/icons-react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
 import { ColumnDef } from "@tanstack/react-table"
 import { toast } from "sonner"
 
@@ -30,6 +33,34 @@ import { useCompanyContext } from "@/components/providers/company-context"
 import { DateRange } from "react-day-picker"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { HrReportExportButtons } from "@/components/reports/hr-report-export-buttons"
+
+const BILL_LINKS = [
+    { href: "/management/reports/tiffin-bill", label: "Tiffin" },
+    { href: "/management/reports/holiday-bill", label: "Holiday" },
+    { href: "/management/reports/night-bill", label: "Night" },
+    { href: "/management/reports/ifter-bill", label: "Ifter" },
+]
+
+/** Switch between the bill reports (Tiffin / Holiday / Night / Ifter). */
+function BillSwitcher() {
+    const pathname = usePathname()
+    return (
+        <nav className="inline-flex flex-wrap rounded-lg border p-0.5 text-xs" aria-label="Bill type">
+            {BILL_LINKS.map((l) => (
+                <Link
+                    key={l.href}
+                    href={l.href}
+                    className={cn(
+                        "rounded-md px-3 py-1.5 font-medium",
+                        pathname === l.href ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                >
+                    {l.label}
+                </Link>
+            ))}
+        </nav>
+    )
+}
 
 interface BillReportPageProps {
     title: string
@@ -288,14 +319,13 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
     ]
 
     return (
-        <div className="flex flex-col gap-6 p-6 pb-20">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-foreground/90">{title}</h1>
-                    <p className="text-muted-foreground mt-1">Manage and process employee {title.toLowerCase()} reports</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
+        <KitPage className="pb-20">
+            <KitHeader
+                icon={IconReceipt}
+                title={title}
+                description={`Process and review ${title.toLowerCase()} by date, department and employee type.`}
+                actions={
+                <>
                     <HrReportExportButtons
                         variant="bill"
                         exportUrl={exportEndpoint}
@@ -307,7 +337,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                         variant="outline"
                         onClick={handleExport}
                         disabled={isExporting || data.length === 0}
-                        className="h-10 hover:bg-muted/50"
+                        size="sm"
                     >
                         {isExporting ? <IconLoader className="mr-2 h-4 w-4 animate-spin" /> : <IconFileSpreadsheet className="mr-2 h-4 w-4" />}
                         CSV
@@ -315,17 +345,19 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                     <Button 
                         onClick={handleProcess} 
                         disabled={isProcessing}
-                        className="h-10 shadow-md transition-all active:scale-95"
+                        size="sm"
                     >
                         {isProcessing ? <IconLoader className="mr-2 h-4 w-4 animate-spin" /> : <IconCalculator className="mr-2 h-4 w-4" />}
                         Process Bills
                     </Button>
-                </div>
-            </div>
+                </>
+                }
+            />
 
             {/* Tabs & Advanced Filters */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <Tabs value={employeeType} onValueChange={setEmployeeType} className="w-[300px]">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <BillSwitcher />
+                <Tabs value={employeeType} onValueChange={setEmployeeType} className="w-full sm:w-[300px]">
                     <TabsList className="bg-muted/50">
                         <TabsTrigger value="all" className="data-[state=active]:bg-background">All</TabsTrigger>
                         <TabsTrigger value="staff" className="data-[state=active]:bg-background">Staff</TabsTrigger>
@@ -335,38 +367,18 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card className="border-none shadow-sm bg-primary/5">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total Amount</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-primary">৳ {summary?.totalAmount?.toLocaleString() || 0}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Accumulated for period</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-none shadow-sm bg-blue-50/50">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total Employees</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-blue-600">{summary?.totalEmployees || 0}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Unique recipients</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-none shadow-sm bg-indigo-50/50">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total Records</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-indigo-600">{summary?.totalRecords || 0}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Processed occurrences</p>
-                    </CardContent>
-                </Card>
-            </div>
+            <StatCards
+                className="lg:grid-cols-3"
+                loading={isLoading}
+                items={[
+                    { key: "amt", label: "Total amount", value: `৳ ${(summary?.totalAmount ?? 0).toLocaleString("en-IN")}`, tone: "green", hint: "Accumulated for period" },
+                    { key: "emp", label: "Employees", value: summary?.totalEmployees || 0, tone: "blue", hint: "Unique recipients" },
+                    { key: "rec", label: "Records", value: summary?.totalRecords || 0, hint: "Processed occurrences" },
+                ]}
+            />
 
             {/* Filters */}
-            <Card className="border-none shadow-sm">
+            <Card className="rounded-xl border shadow-none">
                 <CardContent className="p-4 flex flex-wrap items-center gap-4">
                     <div className="flex-1 min-w-[200px]">
                         <label className="text-xs font-semibold text-muted-foreground mb-1 block uppercase">Search</label>
@@ -374,14 +386,14 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                             placeholder="Employee ID or Name..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary/20"
+                            className="h-10"
                         />
                     </div>
 
-                    <div className="w-[200px]">
+                    <div className="w-full sm:w-[200px]">
                         <label className="text-xs font-semibold text-muted-foreground mb-1 block uppercase">Department</label>
                         <Select value={departmentId} onValueChange={setDepartmentId}>
-                            <SelectTrigger className="bg-muted/30 border-none">
+                            <SelectTrigger className="h-10 w-full">
                                 <SelectValue placeholder="All Departments" />
                             </SelectTrigger>
                             <SelectContent>
@@ -402,7 +414,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                                 <Button
                                     variant={"outline"}
                                     className={cn(
-                                        "w-[200px] justify-start text-left font-normal bg-muted/30 border-none h-10",
+                                        "w-full sm:w-[200px] justify-start text-left font-normal h-10",
                                         !selectedDate && "text-muted-foreground"
                                     )}
                                 >
@@ -436,7 +448,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
             </Card>
 
             {/* Table Area */}
-            <Card className="border-none shadow-md overflow-hidden bg-background">
+            <Card className="min-w-0 overflow-hidden rounded-xl border shadow-none">
                 <DataTable
                     data={data}
                     columns={columns}
@@ -448,6 +460,6 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                     className="p-0 border-none rounded-none"
                 />
             </Card>
-        </div>
+        </KitPage>
     )
 }

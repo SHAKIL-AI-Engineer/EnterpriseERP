@@ -19,6 +19,7 @@ public sealed class HrDbContext(DbContextOptions<HrDbContext> options, ITenantCo
     public DbSet<EmployeeEmergencyContact> EmployeeEmergencyContacts => Set<EmployeeEmergencyContact>();
     public DbSet<EmployeeTransfer> EmployeeTransfers => Set<EmployeeTransfer>();
     public DbSet<EmployeeStatusHistory> EmployeeStatusHistories => Set<EmployeeStatusHistory>();
+    public DbSet<EmployeeSeparation> EmployeeSeparations => Set<EmployeeSeparation>();
     public DbSet<ManpowerRequirement> ManpowerRequirements => Set<ManpowerRequirement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -163,6 +164,18 @@ public sealed class HrDbContext(DbContextOptions<HrDbContext> options, ITenantCo
         {
             b.Property(x => x.Status).HasMaxLength(64);
             b.Property(x => x.Remarks).HasMaxLength(512);
+            b.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EmployeeSeparation>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Type).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(512);
+            b.Property(x => x.AdminRemark).HasMaxLength(512);
+            b.HasIndex(x => new { x.CompanyId, x.Status });
+            b.HasIndex(x => x.EmployeeId);
             b.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
         });
 

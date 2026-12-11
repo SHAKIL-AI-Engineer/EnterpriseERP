@@ -20,6 +20,7 @@ using HRService.Api.Controllers;
 using HRService.Domain.Entities;
 using HRService.Infrastructure;
 using HRService.Infrastructure.Persistence;
+using HRService.Infrastructure.Services;
 using AttendanceService.Api.Controllers;
 using AttendanceService.Application;
 using AttendanceService.Infrastructure;
@@ -109,6 +110,12 @@ builder.Services.AddScoped<ShiftService.Application.Common.Interfaces.ILeaveCale
 builder.Services.AddPayrollApplication();
 builder.Services.AddPayrollInfrastructure(builder.Configuration);
 builder.Services.AddScoped<PayrollService.Application.IEmployeeServiceClient, EnterpriseERP.Platform.Host.Integration.PayrollInProcessEmployeeClient>();
+builder.Services.AddScoped<PayrollService.Application.HrOps.IAttendanceEarlyMinutesClient, EnterpriseERP.Platform.Host.Integration.PayrollInProcessEarlyMinutesClient>();
+
+// Buyer / Auditor mode: compliance rules engine, auditor scopes and immutable audit log over the ERP's own records.
+ComplianceService.Api.ComplianceApiServiceCollectionExtensions.AddComplianceModule(builder.Services, builder.Configuration);
+builder.Services.AddScoped<ComplianceService.Application.IComplianceDataSource, EnterpriseERP.Platform.Host.Compliance.ComplianceDataSource>();
+builder.Services.AddScoped<ComplianceService.Api.IAuditorDirectory, EnterpriseERP.Platform.Host.Compliance.AuditorDirectory>();
 
 // Bootstrapping newly integrated ERP microservices
 builder.Services.AddFinishingApplication();
@@ -150,6 +157,7 @@ builder.Services.AddControllers(options => options.Filters.Add<HrAccessFilter>()
     .AddApplicationPart(typeof(FinalInspectionsController).Assembly)
     .AddApplicationPart(typeof(SecurityService.API.Controllers.GatesController).Assembly)
     .AddApplicationPart(typeof(VouchersController).Assembly)
+    .AddApplicationPart(typeof(ComplianceService.Api.ComplianceController).Assembly)
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
@@ -463,6 +471,7 @@ app.UseSwaggerUI(o =>
 
 app.UseAuthentication();
 app.UseEnterpriseTenantSecurity();
+app.UseMiddleware<EnterpriseERP.Platform.Host.Compliance.BuyerAuditorGuardMiddleware>();
 app.UseAuthorization();
 app.UseMiddleware<ImportExportProxyAvailabilityMiddleware>();
 app.UseMiddleware<PunchDataProxyAvailabilityMiddleware>();
@@ -503,10 +512,13 @@ else
         var startupLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
         startupLog.LogWarning(ex, "HR database has pending EF model changes; skipping auto-migrate so Platform.Host can start.");
     }
+
+    await GradeSeeder.EnsureDefaultGradesAsync(hrDb);
+
     if (!await hrDb.Employees.AnyAsync())
     {
         var companyId = await companyDb.Companies.Select(c => c.Id).FirstAsync();
-        var grade = new Grade { Id = Guid.NewGuid(), Name = "G1", CreatedAt = DateTimeOffset.UtcNow };
+        var grade = await hrDb.Grades.FirstAsync(g => g.Name == "Grade - 1");
         var dept = new HRService.Domain.Entities.Department { Id = Guid.NewGuid(), CompanyId = companyId, Name = "Operations", CreatedAt = DateTimeOffset.UtcNow };
         var desig = new HRService.Domain.Entities.Designation { Id = Guid.NewGuid(), GradeId = grade.Id, Name = "Officer", CreatedAt = DateTimeOffset.UtcNow };
         hrDb.Grades.Add(grade);
@@ -586,10 +598,16 @@ else
     await ShiftService.Application.Common.ShiftPolicyProvisioning.BackfillAllShiftsAsync(shiftDb);
     await payrollDb.Database.MigrateAsync();
 
-    await finishingDb.Database.MigrateAsync();
-    await qualityDb.Database.MigrateAsync();
+    // Finishing and Quality currently ship without EF migrations; create their
+    // schema from the model so a fresh production database is usable.
+    await MigrateOrCreateAsync(finishingDb);
+    await MigrateOrCreateAsync(qualityDb);
     await securityDb.Database.MigrateAsync();
     await accountsDb.Database.MigrateAsync();
+
+    var complianceDb = scope.ServiceProvider.GetRequiredService<ComplianceService.Infrastructure.Persistence.ComplianceDbContext>();
+    await complianceDb.Database.MigrateAsync();
+    await ComplianceService.Infrastructure.Persistence.ComplianceSeeder.SeedAsync(complianceDb);
 }
 
 await using (var accountScope = app.Services.CreateAsyncScope())
@@ -611,3 +629,18 @@ await using (var hrOperationsScope = app.Services.CreateAsyncScope())
     await hrOperationsScope.ServiceProvider.GetRequiredService<EnterpriseERP.Platform.Host.Administration.HrOperationsDbContext>().InitializeAsync();
 }
 await app.RunAsync();
+
+// Bounded contexts that do not ship EF migrations yet (Finishing, Quality) are
+// created from the current model on first startup; migrated contexts keep using
+// normal EF migrations.
+static async Task MigrateOrCreateAsync(DbContext db)
+{
+    var hasMigrations = db.Database.GetMigrations().Any();
+    if (hasMigrations)
+    {
+        await db.Database.MigrateAsync();
+        return;
+    }
+
+    await db.Database.EnsureCreatedAsync();
+}

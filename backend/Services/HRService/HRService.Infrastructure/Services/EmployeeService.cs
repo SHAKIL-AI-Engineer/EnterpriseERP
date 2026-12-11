@@ -68,7 +68,7 @@ public sealed class EmployeeService(HrDbContext db) : IEmployeeService
                 var defaultGrade = await db.Grades.FirstOrDefaultAsync(cancellationToken);
                 if (defaultGrade == null)
                 {
-                    defaultGrade = new Grade { Id = Guid.NewGuid(), Name = "G1", CreatedAt = BusinessTime.NowOffset };
+                    defaultGrade = new Grade { Id = Guid.NewGuid(), Name = "Grade - 1", Level = 1, CreatedAt = BusinessTime.NowOffset };
                     db.Grades.Add(defaultGrade);
                     await db.SaveChangesAsync(cancellationToken);
                 }
@@ -265,6 +265,16 @@ public sealed class EmployeeService(HrDbContext db) : IEmployeeService
         employee.Reference2Phone = dto.Reference2Phone;
         employee.Reference2Address = dto.Reference2Address;
         employee.UpdatedAt = BusinessTime.Now;
+
+        if (dto.GradeId.HasValue)
+        {
+            var currentJob = await db.EmployeeJobInfos
+                .FirstOrDefaultAsync(j => j.EmployeeId == id && j.IsCurrent, cancellationToken);
+            if (currentJob is not null)
+            {
+                currentJob.GradeId = dto.GradeId.Value;
+            }
+        }
 
         await db.SaveChangesAsync(cancellationToken);
 

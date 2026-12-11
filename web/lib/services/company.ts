@@ -24,6 +24,11 @@ export interface Company {
   founded: number;
   logoPath?: string;
   authorizeSignaturePath?: string;
+  website?: string;
+  tradeLicenseNo?: string;
+  bin?: string;
+  tin?: string;
+  createdAt?: string;
 }
 
 interface CompanySummaryApi {
@@ -96,6 +101,11 @@ function mapDetailsToCompany(d: CompanyDetailsApi): Company {
     founded: d.foundedYear ?? new Date().getFullYear(),
     logoPath: d.logoUrl ?? undefined,
     authorizeSignaturePath: d.authorizeSignatureUrl ?? undefined,
+    website: d.website ?? "",
+    tradeLicenseNo: d.tradeLicenseNo ?? "",
+    bin: d.bin ?? "",
+    tin: d.tin ?? "",
+    createdAt: d.createdAt,
   };
 }
 

@@ -10,6 +10,10 @@ public interface IAttendanceDbContext
     DbSet<AttendanceProcessBatch> AttendanceProcessBatches { get; }
     DbSet<AttendanceProcessError> AttendanceProcessErrors { get; }
     DbSet<AttendanceBillRecord> AttendanceBillRecords { get; }
+    DbSet<ExtraOtEntry> ExtraOtEntries { get; }
+    DbSet<RosterAssignment> RosterAssignments { get; }
+    DbSet<EarlyDepartureApproval> EarlyDepartureApprovals { get; }
+    DbSet<AbsenceLetter> AbsenceLetters { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

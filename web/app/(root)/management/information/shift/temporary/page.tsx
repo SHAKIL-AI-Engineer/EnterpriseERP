@@ -19,6 +19,7 @@ import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { KitHeader, KitPage } from "@/components/hr-kit/kit-ui";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -592,19 +593,14 @@ export default function TemporaryShiftPage() {
   const assignmentRows = assignments.map((a) => ({ ...a, id: a.id }));
 
   return (
-    <div className="flex flex-col gap-6 p-4 lg:p-6">
-      <div>
-        <div className="mb-1 flex items-center gap-2">
-          <IconCalendarStats className="size-6 text-primary" />
-          <h1 className="text-2xl font-bold">Temporary Shift</h1>
-        </div>
-        <p className="text-muted-foreground">
-          Filter employees, select multiple rows, and apply a shift across a date range. Uses shadcn
-          calendar pickers for dates.
-        </p>
-      </div>
+    <KitPage>
+      <KitHeader
+        icon={IconCalendarStats}
+        title="Temporary Shift"
+        description="Filter employees, select rows and apply a shift across a date range."
+      />
 
-      <Card className="border shadow-sm">
+      <Card className="rounded-xl border shadow-none">
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <IconFilter className="size-4 text-muted-foreground" />
@@ -850,7 +846,7 @@ export default function TemporaryShiftPage() {
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden border shadow-sm">
+      <Card className="overflow-hidden rounded-xl border shadow-none">
         <CardHeader className="border-b bg-muted/20 py-4">
           <CardTitle className="text-base">Employees</CardTitle>
           <CardDescription>
@@ -883,7 +879,7 @@ export default function TemporaryShiftPage() {
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden border shadow-sm">
+      <Card className="overflow-hidden rounded-xl border shadow-none">
         <CardHeader className="border-b bg-muted/20 py-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -926,6 +922,6 @@ export default function TemporaryShiftPage() {
           />
         </CardContent>
       </Card>
-    </div>
+    </KitPage>
   );
 }

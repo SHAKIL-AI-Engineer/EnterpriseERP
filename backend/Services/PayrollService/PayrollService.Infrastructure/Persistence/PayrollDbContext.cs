@@ -23,6 +23,9 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     public DbSet<PayrollPolicyTemplate> PayrollPolicyTemplates => Set<PayrollPolicyTemplate>();
     public DbSet<CompanyPayrollPolicyAssignment> CompanyPayrollPolicyAssignments => Set<CompanyPayrollPolicyAssignment>();
     public DbSet<PayrollAuditLog> PayrollAuditLogs => Set<PayrollAuditLog>();
+    public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
+    public DbSet<MaternityBill> MaternityBills => Set<MaternityBill>();
+    public DbSet<PayrollRecordHistory> PayrollRecordHistory => Set<PayrollRecordHistory>();
 
     IQueryable<SalaryStructure> IPayrollDbContext.SalaryStructures => SalaryStructures;
     IQueryable<SalaryStructureComponent> IPayrollDbContext.SalaryStructureComponents => SalaryStructureComponents;
@@ -38,6 +41,8 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     IQueryable<SalaryAdvanceInstallment> IPayrollDbContext.SalaryAdvanceInstallments => SalaryAdvanceInstallments;
     IQueryable<AllowanceBill> IPayrollDbContext.AllowanceBills => AllowanceBills;
     IQueryable<FinalSettlement> IPayrollDbContext.FinalSettlements => FinalSettlements;
+    IQueryable<SalaryPayment> IPayrollDbContext.SalaryPayments => SalaryPayments;
+    IQueryable<MaternityBill> IPayrollDbContext.MaternityBills => MaternityBills;
     IQueryable<PayrollDeductionEntry> IPayrollDbContext.PayrollDeductionEntries => PayrollDeductionEntries;
     IQueryable<PayrollAuditLog> IPayrollDbContext.PayrollAuditLogs => PayrollAuditLogs;
 
@@ -54,6 +59,57 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
         modelBuilder.Entity<AllowanceBill>().Property(x => x.Status).IsConcurrencyToken();
         modelBuilder.Entity<FinalSettlement>().Property(x => x.Status).IsConcurrencyToken();
         modelBuilder.Entity<SalaryIncrementRequestEntity>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<PayrollRecordHistory>(e =>
+        {
+            e.ToTable("PayrollRecordHistory");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ChangeType).HasMaxLength(20);
+            e.Property(x => x.Source).HasMaxLength(40);
+            e.Property(x => x.ChangedFields).HasMaxLength(1000);
+            e.HasIndex(x => new { x.CompanyId, x.EmployeeId, x.YearNo, x.MonthNo });
+        });
         ApplyCompanyFilters(modelBuilder);
+    }
+
+    /// <summary>Fields whose changes are kept in PayrollRecordHistory.</summary>
+    internal static readonly string[] HistoryFields =
+    [
+        nameof(EmployeePayroll.GrossSalary), nameof(EmployeePayroll.BasicSalary), nameof(EmployeePayroll.PresentDays),
+        nameof(EmployeePayroll.AbsentDays), nameof(EmployeePayroll.LeaveDays), nameof(EmployeePayroll.LeaveWithoutPayDays),
+        nameof(EmployeePayroll.TotalOvertimeMinutes), nameof(EmployeePayroll.OvertimeHours), nameof(EmployeePayroll.OvertimeRate),
+        nameof(EmployeePayroll.OvertimeAmount), nameof(EmployeePayroll.AttendanceBonusAmount), nameof(EmployeePayroll.TotalEarnings),
+        nameof(EmployeePayroll.AbsentDeduction), nameof(EmployeePayroll.LateDeduction), nameof(EmployeePayroll.OtherDeduction),
+        nameof(EmployeePayroll.TotalDeduction), nameof(EmployeePayroll.NetSalary), nameof(EmployeePayroll.Status),
+    ];
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        CaptureHistory();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        CaptureHistory();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void CaptureHistory()
+    {
+        ChangeTracker.DetectChanges();
+        var now = Erp.BuildingBlocks.SharedKernel.BusinessTime.Now;
+        foreach (var entry in ChangeTracker.Entries<EmployeePayroll>().ToList())
+        {
+            if (EntityHistory.Capture(entry, HistoryFields) is not { } change) continue;
+            var p = entry.Entity;
+            PayrollRecordHistory.Add(new PayrollRecordHistory
+            {
+                CompanyId = p.CompanyId, EmployeePayrollId = p.Id, EmployeeId = p.EmployeeId, PayrollRunId = p.PayrollRunId,
+                YearNo = p.YearNo, MonthNo = p.MonthNo, ChangeType = change.ChangeType, ChangedFields = change.ChangedFields,
+                BeforeJson = change.BeforeJson, AfterJson = change.AfterJson,
+                Source = change.ChangeType == "Deleted" ? "Reprocess" : tenant?.UserId is null ? "System" : "Manual",
+                ChangedBy = tenant?.UserId, ChangedAt = now,
+            });
+        }
     }
 }

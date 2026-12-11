@@ -47,6 +47,9 @@ public static class DependencyInjection
         services.AddHttpClient<IAttendanceServiceClient, AttendanceServiceClient>("Payroll.IAttendanceServiceClient", c =>
                 ConfigureServiceClient(c, configuration["Services:AttendanceService"], "http://localhost:5000"))
             .AddHttpMessageHandler<ForwardAuthorizationHandler>();
+        services.AddHttpClient<PayrollService.Application.HrOps.IAttendanceEarlyMinutesClient, AttendanceEarlyMinutesHttpClient>("Payroll.IAttendanceEarlyMinutesClient", c =>
+                ConfigureServiceClient(c, configuration["Services:AttendanceService"], "http://localhost:5000"))
+            .AddHttpMessageHandler<ForwardAuthorizationHandler>();
         services.AddHttpClient<ILeaveServiceClient, LeaveServiceClient>("Payroll.ILeaveServiceClient", c =>
                 ConfigureServiceClient(c, configuration["Services:LeaveService"], "http://localhost:5000"))
             .AddHttpMessageHandler<ForwardAuthorizationHandler>();

@@ -1,6 +1,7 @@
 using Erp.BuildingBlocks.ReportExport;
 using HRService.Application.Employees;
 using HRService.Application.Manpower;
+using HRService.Application.Separation;
 using HRService.Infrastructure.Options;
 using HRService.Infrastructure.Persistence;
 using HRService.Infrastructure.Services;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeExcelImportService, EmployeeExcelImportService>();
 
         services.AddScoped<IEmployeeReadService, EmployeeReadService>();
+        services.AddScoped<HRService.Application.Letters.ILetterProfileService, LetterProfileService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IEmployeeImageStorage, EmployeeImageStorage>();
         services.AddScoped<IEmployeeImageService, EmployeeImageService>();
@@ -44,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<EmployeeImportRowProcessor>();
         services.AddScoped<IEmployeeImportService, EmployeeImportService>();
         services.AddScoped<IManpowerRequirementService, ManpowerRequirementService>();
+        services.AddScoped<ISeparationService, SeparationService>();
         services.AddReportExportClient(configuration, "hr");
 
         services.AddHttpClient<IHrNotificationClient, HrNotificationClient>("Hr.IHrNotificationClient", c =>

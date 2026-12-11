@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
+import Link from "next/link"
+import { KitHeader, KitPage, StatCards, money, sumBy } from "@/components/hr-kit/kit-ui"
 
 export default function IncrementSheetPage() {
     const [selectedCompanyId, setSelectedCompanyId] = React.useState<string>("all")
@@ -93,24 +95,38 @@ export default function IncrementSheetPage() {
     ]
 
     return (
-        <div className="flex flex-col gap-6 py-6 animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Salary Increments</h1>
-                    <p className="text-muted-foreground text-sm">View and manage salary increment history</p>
-                </div>
-                <Button className="gap-2">
-                    <IconPlus className="size-4" />
-                    Add Increment
-                </Button>
-            </div>
+        <KitPage>
+            <KitHeader
+                icon={IconTrendingUp}
+                title="Salary Increment"
+                description="Salary increment history by employee."
+                actions={
+                    <>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href="/management/hr-letters/increment-letter">Increment letter</Link>
+                        </Button>
+                        <Button size="sm" className="gap-2">
+                            <IconPlus className="size-4" />
+                            Add Increment
+                        </Button>
+                    </>
+                }
+            />
 
-            <div className="px-6">
-                <Card>
-                    <CardHeader className="pb-4 border-b flex flex-row items-center justify-between">
+            <StatCards
+                loading={isLoading}
+                items={[
+                    { key: "n", label: "Increments", value: records.length },
+                    { key: "amt", label: "Total increment", value: money(sumBy(records, (r) => r.incrementAmount), true), tone: "green" },
+                    { key: "avg", label: "Average increment", value: money(records.length ? sumBy(records, (r) => r.incrementAmount) / records.length : 0, true), tone: "blue" },
+                    { key: "pending", label: "Pending", value: records.filter((r) => r.status === "Pending").length, tone: "amber" },
+                ]}
+            />
+
+                <Card className="min-w-0 rounded-xl shadow-none">
+                    <CardHeader className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
                         <CardTitle className="text-base font-semibold">Increment Records</CardTitle>
-                        <div className="flex items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-2">
                                 <Label className="whitespace-nowrap text-sm font-medium">Company</Label>
                                 <ManagementLegacyCompanySelect
@@ -133,7 +149,6 @@ export default function IncrementSheetPage() {
                         searchKey="employeeName"
                     />
                 </Card>
-            </div>
-        </div>
+        </KitPage>
     )
 }

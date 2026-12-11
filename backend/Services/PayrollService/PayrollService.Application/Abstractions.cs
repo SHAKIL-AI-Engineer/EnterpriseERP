@@ -21,6 +21,8 @@ public interface IPayrollDbContext
     IQueryable<PayrollPolicyTemplate> PayrollPolicyTemplates { get; }
     IQueryable<CompanyPayrollPolicyAssignment> CompanyPayrollPolicyAssignments { get; }
     IQueryable<PayrollAuditLog> PayrollAuditLogs { get; }
+    IQueryable<SalaryPayment> SalaryPayments { get; }
+    IQueryable<MaternityBill> MaternityBills { get; }
 
     void Add<TEntity>(TEntity entity) where TEntity : class;
     void Remove<TEntity>(TEntity entity) where TEntity : class;

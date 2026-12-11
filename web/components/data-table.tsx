@@ -122,9 +122,9 @@ export function DragHandle({ id }: { id: string | number }) {
 }
 
 export const DraggableRow = React.memo(function DraggableRow({ row, onRowClick }: { row: Row<any>, onRowClick?: (row: any) => void }) {
-  const rowId = row.original.id || row.id;
+  const rowId = String(row.original.id ?? row.id);
   const { transform, transition, setNodeRef, isDragging } = useSortable({
-    id: rowId as UniqueIdentifier,
+    id: rowId,
   })
 
   return (
@@ -277,7 +277,9 @@ export function DataTable<TData extends { id?: string | number }>({
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
-    pageSize: paginationMode === "server" ? DEFAULT_PAGE_SIZE : 10,
+    pageSize:
+      controlledPageSize ??
+      (paginationMode === "server" ? DEFAULT_PAGE_SIZE : 10),
   })
 
   const isServerPagination = paginationMode === "server"
@@ -458,7 +460,7 @@ export function DataTable<TData extends { id?: string | number }>({
 
   const tableContent = (
     <div className="flex flex-col gap-4 overflow-auto px-4">
-      <div className="overflow-hidden rounded-md border">
+      <div className="overflow-hidden rounded-md border shadow-none">
         <DndContext
           collisionDetection={closestCenter}
           modifiers={[restrictToVerticalAxis]}
@@ -810,7 +812,7 @@ export function getBaseColumns<TData extends { id?: string | number }>(): Column
     {
       id: "drag",
       header: () => null,
-      cell: ({ row }) => <DragHandle id={(row.original.id || (row.original as any).leaveTypeId || row.id) as UniqueIdentifier} />,
+      cell: ({ row }) => <DragHandle id={String(row.original.id ?? (row.original as any).leaveTypeId ?? row.id)} />,
       size: 40,
       enableSorting: false,
     },

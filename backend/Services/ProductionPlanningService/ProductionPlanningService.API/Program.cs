@@ -59,13 +59,19 @@ app.UseEnterpriseTenantSecurity();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
-app.Urls.Add("http://0.0.0.0:5043");
 
-if ((app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Docker"))
-    && app.Configuration.GetValue("Database:AutoMigrate", false))
+// Bind loopback unless the host passed --urls / ASPNETCORE_URLS. The edge proxy
+// is the only public listener in production.
+if (app.Urls.Count == 0)
+{
+    app.Urls.Add("http://127.0.0.1:5043");
+}
+
+if (app.Configuration.GetValue("Database:AutoMigrate", false))
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<PlanningDbContext>().Database.MigrateAsync();
+    // This bounded context has no EF migrations yet; create the schema from the model.
+    await scope.ServiceProvider.GetRequiredService<PlanningDbContext>().Database.EnsureCreatedAsync();
 }
 
 await app.RunAsync();

@@ -45,6 +45,7 @@ import { Label } from "@/components/ui/label"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { AttendanceCompanyFilter } from "@/components/attendance/attendance-company-filter"
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
 
 export default function MissingEntryPage() {
     const router = useRouter()
@@ -262,20 +263,13 @@ export default function MissingEntryPage() {
     }
 
     return (
-        <div className="flex flex-col gap-6 p-6 font-sans">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-6">
-                <div className="flex items-center gap-4">
-                    <Button variant="outline" size="icon" onClick={() => router.back()} className="rounded-md">
-                        <IconArrowLeft size={18} />
-                    </Button>
-                    <div>
-                        <h1 className="text-2xl font-bold">Missing Entry Log</h1>
-                        <p className="text-sm text-gray-500">
-                            Shows records missing only In or only Out time (not both).
-                        </p>
-                    </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
+        <KitPage>
+            <KitHeader
+                icon={IconAlertTriangle}
+                title="Punch Missing Info"
+                description="Records with only an In or only an Out punch (not both)."
+                actions={
+                <>
                     {selectedRows.length > 0 && (
                         <Button
                             size="sm"
@@ -304,32 +298,9 @@ export default function MissingEntryPage() {
                             disabled={isLoading || filteredData.length === 0}
                         />
                     )}
-                </div>
-            </div>
-
-            <div className="space-y-6">
-                {summary && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <Card className="border shadow-none">
-                            <CardContent className="p-4">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Total Missing</p>
-                                <p className="text-2xl font-bold mt-1 text-red-600">{summary.totalMissing}</p>
-                            </CardContent>
-                        </Card>
-                        <Card className="border shadow-none">
-                            <CardContent className="p-4">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Missing In</p>
-                                <p className="text-2xl font-bold mt-1 text-orange-600">{summary.missingInTime}</p>
-                            </CardContent>
-                        </Card>
-                        <Card className="border shadow-none">
-                            <CardContent className="p-4">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Missing Out</p>
-                                <p className="text-2xl font-bold mt-1 text-orange-600">{summary.missingOutTime}</p>
-                            </CardContent>
-                        </Card>
-                    </div>
-                )}
+                </>
+                }
+            />
 
                 <AttendanceCompanyFilter
                     showDate={false}
@@ -342,6 +313,17 @@ export default function MissingEntryPage() {
                     }}
                     isLoading={isLoading}
                 />
+
+                {summary && (
+                    <StatCards
+                        className="lg:grid-cols-3"
+                        items={[
+                            { key: "total", label: "Total missing", value: summary.totalMissing, tone: "red" },
+                            { key: "in", label: "Missing In", value: summary.missingInTime, tone: "amber" },
+                            { key: "out", label: "Missing Out", value: summary.missingOutTime, tone: "amber" },
+                        ]}
+                    />
+                )}
 
                 {isLoading && (
                     <div className="flex flex-col items-center justify-center py-24 animate-in fade-in duration-300">
@@ -361,16 +343,14 @@ export default function MissingEntryPage() {
                 )}
 
                 {!isLoading && hasSearched ? (
-                    <Card className="border shadow-none overflow-hidden">
-                        <CardHeader className="bg-gray-50 border-b py-4">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-base font-semibold">Missing Records</CardTitle>
-                                <Badge variant="outline" className="bg-white font-medium">
-                                    {filteredData.length} records found
-                                </Badge>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-0">
+                    <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+                        <div className="flex items-center justify-between border-b px-4 py-3">
+                            <span className="text-sm font-medium">Missing records</span>
+                            <Badge variant="outline" className="font-medium">
+                                {filteredData.length} records found
+                            </Badge>
+                        </div>
+                        <div className="p-2 sm:p-4">
                             <DataTable
                                 columns={columns}
                                 data={filteredData}
@@ -379,12 +359,13 @@ export default function MissingEntryPage() {
                                 enableSelection={true}
                                 onSelectionChange={setSelectedRows}
                             />
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </div>
                 ) : !isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-12 border border-dashed rounded-lg bg-gray-50 text-gray-400">
-                        <IconAlertTriangle size={48} stroke={1.5} />
-                        <p className="mt-4 font-medium">Define parameters and click 'Generate' to see missing entry logs</p>
+                    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 py-14 text-muted-foreground">
+                        <IconAlertTriangle className="size-8 opacity-40" />
+                        <p className="text-sm font-medium text-foreground">Choose a company and date range</p>
+                        <p className="text-xs">Missing punches load once a company is selected.</p>
                     </div>
                 ) : null}
 
@@ -399,7 +380,7 @@ export default function MissingEntryPage() {
                             <div className="grid grid-cols-1 gap-6">
                                 {(!editingEntry || editingEntry.missingType !== "OutTime") && (
                                     <div className="space-y-2">
-                                        <Label className="text-sm font-bold text-gray-700">In Time</Label>
+                                        <Label className="text-sm font-bold text-foreground">In Time</Label>
                                         <DateTimePicker
                                             date={manualInTime}
                                             setDate={setManualInTime}
@@ -410,7 +391,7 @@ export default function MissingEntryPage() {
                                 )}
                                 {(!editingEntry || editingEntry.missingType !== "InTime") && (
                                     <div className="space-y-2">
-                                        <Label className="text-sm font-bold text-gray-700">Out Time</Label>
+                                        <Label className="text-sm font-bold text-foreground">Out Time</Label>
                                         <DateTimePicker
                                             date={manualOutTime}
                                             setDate={setManualOutTime}
@@ -458,7 +439,6 @@ export default function MissingEntryPage() {
                         </SheetFooter>
                     </SheetContent>
                 </Sheet>
-            </div>
-        </div>
+        </KitPage>
     )
 }

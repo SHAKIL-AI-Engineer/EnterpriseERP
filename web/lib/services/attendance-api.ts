@@ -307,6 +307,55 @@ export interface BulkAdjustEntry {
   remarks?: string | null;
 }
 
+/** Statuses an operator can record from the Manual Entry page. */
+export type ManualEntryStatus = "Present" | "Absent" | "Leave" | "LeaveWithoutPay";
+
+/** One employee in the manual-entry roster with the attendance already recorded for the day. */
+export interface ManualEntryRosterRow {
+  employeeEntityId: string;
+  employeeId: string;
+  punchNumber: number;
+  employeeName: string;
+  department: string;
+  section: string;
+  designation: string;
+  line: string;
+  attendanceId: string | null;
+  shiftName: string | null;
+  /** "HH:mm" wall-clock, or null. */
+  inTime: string | null;
+  outTime: string | null;
+  outNextDay: boolean;
+  status: string | null;
+  lateMinutes: number;
+  otMinutes: number;
+  isManual: boolean;
+  isLocked: boolean;
+  remarks: string | null;
+}
+
+export interface ManualEntryRequest {
+  companyId: string;
+  /** yyyy-MM-dd */
+  date: string;
+  status: ManualEntryStatus;
+  /** "HH:mm" wall-clock (no time-zone conversion). */
+  inTime?: string | null;
+  outTime?: string | null;
+  outNextDay?: boolean;
+  remarks?: string | null;
+  employeeIds: string[];
+}
+
+export interface ManualEntryResult {
+  savedCount: number;
+  createdCount: number;
+  updatedCount: number;
+  skippedLockedCount: number;
+  failedCount: number;
+  errors: string[];
+}
+
 export interface BulkAdjustResult {
   successCount: number;
   failedCount: number;
@@ -602,6 +651,23 @@ export const attendanceApi = {
   }) => {
     const response = await api.post<unknown>(platformApiUrl("/api/v1/Attendance/bulk-adjust"), data);
     return unwrapResponse<BulkAdjustResult>(response);
+  },
+
+  /** All employees matching the filters, with their attendance for `q.date`. */
+  getManualEntryRoster: async (q: AttendanceQuery) => {
+    const response = await api.get<unknown>(platformApiUrl("/api/v1/Attendance/manual-entry/roster"), {
+      params: buildReportParams(q),
+    });
+    return unwrapResponse<ManualEntryRosterRow[]>(response) ?? [];
+  },
+
+  /** Record the same manual attendance for many employees on one date. */
+  saveManualEntries: async (data: ManualEntryRequest) => {
+    const response = await api.post<unknown>(platformApiUrl("/api/v1/Attendance/manual-entry"), {
+      ...data,
+      date: toDateOnlyParam(data.date),
+    });
+    return unwrapResponse<ManualEntryResult>(response);
   },
 
   deleteAttendance: async (id: string, companyId: string) => {

@@ -33,6 +33,12 @@ public static class DependencyInjection
             services.AddDbContext<HrReadDbContext>(options => options.UseSqlServer(hrCs));
             services.AddScoped<IEmployeeDirectory, HrEmployeeDirectory>();
             services.AddScoped<IAttendanceEmployeeQuery, AttendanceEmployeeQuery>();
+            services.AddScoped<AttendanceService.Application.Features.Workforce.IEmployeeOtRateProvider, HrSalaryOtRateProvider>();
+        }
+        else
+        {
+            services.AddScoped<AttendanceService.Application.Features.Workforce.IEmployeeOtRateProvider,
+                AttendanceService.Application.Features.Workforce.NullEmployeeOtRateProvider>();
         }
 
         services.AddScoped<IAttendanceProcessingService, AttendanceProcessingService>();

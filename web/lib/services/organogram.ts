@@ -126,6 +126,12 @@ export interface Designation {
   isStaff?: boolean;
 }
 
+export interface Grade {
+  id: string;
+  name: string;
+  level?: number;
+}
+
 export interface Line {
   id: number;
   entityId: string;
@@ -685,6 +691,22 @@ export const organogramService = {
   deleteLine: async (entityId: string) => {
     const response = await api.delete<unknown>(`${ORG}/lines/${encodeURIComponent(entityId)}`);
     return unwrapApiData<string>(response.data);
+  },
+
+  getGrades: async (): Promise<Grade[]> => {
+    try {
+      const response = await api.get<unknown>("hr/Grades");
+      const rows = asArray<{ id: string; name: string; level?: number | null }>(
+        unwrapApiData<unknown>(response.data),
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        level: row.level ?? undefined,
+      }));
+    } catch {
+      return [];
+    }
   },
 
   getShifts: async (params?: { companyName?: string; companyId?: number }) => {

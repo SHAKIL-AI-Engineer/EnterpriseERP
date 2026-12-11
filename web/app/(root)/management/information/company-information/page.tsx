@@ -17,9 +17,16 @@ import {
 } from "@/components/ui/sheet"
 import { type ColumnDef } from "@tanstack/react-table"
 import { companyService, Company } from "@/lib/services/company"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { toast } from "sonner"
 import { getPublicApiOrigin } from "@/lib/api-base"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Skeleton } from "@/components/ui/skeleton"
+
+function resolveAssetUrl(path?: string | null) {
+    if (!path) return null
+    return path.startsWith("http") ? path : `${getPublicApiOrigin()}${path}`
+}
 
 const companyColumns: ColumnDef<Company>[] = [
     {
@@ -91,6 +98,8 @@ export default function CompanyInformationPage() {
     const [companies, setCompanies] = React.useState<Company[]>([])
     const [isLoading, setIsLoading] = React.useState(true)
     const [viewCompany, setViewCompany] = React.useState<Company | null>(null)
+    const [viewDetails, setViewDetails] = React.useState<Company | null>(null)
+    const [isViewLoading, setIsViewLoading] = React.useState(false)
 
     const fetchCompanies = React.useCallback(async () => {
         try {
@@ -108,6 +117,26 @@ export default function CompanyInformationPage() {
     React.useEffect(() => {
         fetchCompanies()
     }, [fetchCompanies])
+
+    const handleView = React.useCallback(async (company: Company) => {
+        setViewCompany(company)
+        setViewDetails(null)
+        setIsViewLoading(true)
+        try {
+            const details = await companyService.getById(company.entityId)
+            setViewDetails(details)
+        } catch (error) {
+            console.error(error)
+            toast.error("Failed to load company details")
+        } finally {
+            setIsViewLoading(false)
+        }
+    }, [])
+
+    const handleCloseView = React.useCallback(() => {
+        setViewCompany(null)
+        setViewDetails(null)
+    }, [])
 
     const handleEdit = (company: Company) => {
         router.push(`/management/information/company-information/edit/${company.entityId}`)
@@ -146,7 +175,7 @@ export default function CompanyInformationPage() {
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => setViewCompany(row.original)}
+                                onClick={() => handleView(row.original)}
                                 data-no-row-click="true"
                             >
                                 <IconEye className="size-4" />
@@ -165,33 +194,130 @@ export default function CompanyInformationPage() {
                 onDelete={handleDelete}
             />
 
-            <Sheet open={!!viewCompany} onOpenChange={(open) => !open && setViewCompany(null)}>
-                <SheetContent className="overflow-y-auto sm:max-w-lg">
+            <Sheet open={!!viewCompany} onOpenChange={(open) => !open && handleCloseView()}>
+                <SheetContent className="overflow-y-auto sm:max-w-xl">
                     <SheetHeader>
-                        <SheetTitle>{viewCompany?.companyNameEn}</SheetTitle>
+                        <SheetTitle className="flex items-center gap-2">
+                            <IconBuilding className="size-5 text-primary" />
+                            {viewDetails?.companyNameEn || viewCompany?.companyNameEn}
+                        </SheetTitle>
                         <SheetDescription>
-                            Company No.: {viewCompany?.registrationNo || "—"}
+                            {viewDetails?.tradeLicenseNo
+                                ? `Trade License: ${viewDetails.tradeLicenseNo}`
+                                : "Company profile and registration details"}
                         </SheetDescription>
                     </SheetHeader>
-                    {viewCompany && (
-                        <dl className="mt-6 grid gap-3 text-sm">
-                            <div><dt className="text-muted-foreground">Name (BN)</dt><dd>{viewCompany.companyNameBn || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Industry</dt><dd>{viewCompany.industry || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Status</dt><dd>{viewCompany.status}</dd></div>
-                            <div><dt className="text-muted-foreground">Phone</dt><dd>{viewCompany.phoneNumber || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Email</dt><dd>{viewCompany.email || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Founded</dt><dd>{viewCompany.founded || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Address (EN)</dt><dd>{viewCompany.addressEn || "—"}</dd></div>
-                            <div><dt className="text-muted-foreground">Address (BN)</dt><dd>{viewCompany.addressBn || "—"}</dd></div>
-                        </dl>
+
+                    {isViewLoading ? (
+                        <div className="mt-6 space-y-6">
+                            {Array.from({ length: 3 }).map((_, section) => (
+                                <div key={section} className="space-y-3">
+                                    <Skeleton className="h-3 w-24" />
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        {Array.from({ length: 4 }).map((_, item) => (
+                                            <div key={item} className="space-y-1.5">
+                                                <Skeleton className="h-2.5 w-16" />
+                                                <Skeleton className="h-4 w-32" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        (() => {
+                            const company = viewDetails ?? viewCompany
+                            if (!company) return null
+                            const logoUrl = resolveAssetUrl(company.logoPath)
+                            const signatureUrl = resolveAssetUrl(company.authorizeSignaturePath)
+                            return (
+                                <div className="mt-6 space-y-6">
+                                    <div className="flex items-center gap-4 rounded-xl border bg-muted/30 p-4">
+                                        {logoUrl ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={logoUrl}
+                                                alt={`${company.companyNameEn} logo`}
+                                                className="size-16 rounded-lg border bg-background object-contain p-1"
+                                            />
+                                        ) : (
+                                            <div className="flex size-16 items-center justify-center rounded-lg border bg-background">
+                                                <IconBuilding className="size-7 text-muted-foreground" />
+                                            </div>
+                                        )}
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-semibold">{company.companyNameEn}</p>
+                                            <Badge variant="outline" className="flex w-fit items-center gap-1.5 font-normal capitalize">
+                                                {company.status === "Active" ? (
+                                                    <IconCircleCheckFilled className="size-3.5 text-green-500" />
+                                                ) : (
+                                                    <IconLoader className="size-3.5 text-muted-foreground animate-spin-slow" />
+                                                )}
+                                                {company.status || "—"}
+                                            </Badge>
+                                        </div>
+                                    </div>
+
+                                    <DetailSection title="Basic Information">
+                                        <DetailField label="Name (English)" value={company.companyNameEn} />
+                                        <DetailField label="Name (Bangla)" value={toBanglaBijoy(company.companyNameBn)} valueClassName="font-sutonny" />
+                                        <DetailField label="Industry" value={company.industry} />
+                                        <DetailField label="Founded Year" value={company.founded} />
+                                        <DetailField label="Website" value={company.website} />
+                                        <DetailField label="Status" value={company.status} />
+                                    </DetailSection>
+
+                                    <DetailSection title="Registration & Tax">
+                                        <DetailField label="Trade License No." value={company.tradeLicenseNo || company.registrationNo} />
+                                        <DetailField label="BIN" value={company.bin} />
+                                        <DetailField label="TIN" value={company.tin} />
+                                        <DetailField
+                                            label="Record Created"
+                                            value={
+                                                company.createdAt
+                                                    ? new Date(company.createdAt).toLocaleString()
+                                                    : undefined
+                                            }
+                                        />
+                                    </DetailSection>
+
+                                    <DetailSection title="Contact">
+                                        <DetailField label="Phone" value={company.phoneNumber} />
+                                        <DetailField label="Email" value={company.email} />
+                                    </DetailSection>
+
+                                    <DetailSection title="Address">
+                                        <DetailField label="Address (English)" value={company.addressEn} className="sm:col-span-2" />
+                                        <DetailField label="Address (Bangla)" value={toBanglaBijoy(company.addressBn)} valueClassName="font-sutonny" className="sm:col-span-2" />
+                                    </DetailSection>
+
+                                    {signatureUrl && (
+                                        <div className="space-y-2">
+                                            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                                                Authorized Signature
+                                            </p>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={signatureUrl}
+                                                alt="Authorized signature"
+                                                className="h-16 rounded-lg border bg-background object-contain p-1"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )
+                        })()
                     )}
-                    {viewCompany && (
+
+                    {!isViewLoading && (viewDetails ?? viewCompany) && (
                         <div className="mt-6 flex gap-2">
                             <Button
                                 variant="outline"
                                 onClick={() => {
-                                    handleEdit(viewCompany)
-                                    setViewCompany(null)
+                                    const company = viewDetails ?? viewCompany
+                                    if (!company) return
+                                    handleEdit(company)
+                                    handleCloseView()
                                 }}
                             >
                                 Edit
@@ -200,6 +326,50 @@ export default function CompanyInformationPage() {
                     )}
                 </SheetContent>
             </Sheet>
+        </div>
+    )
+}
+
+function DetailSection({
+    title,
+    children,
+}: {
+    title: string
+    children: React.ReactNode
+}) {
+    return (
+        <div className="space-y-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                {title}
+            </p>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+                {children}
+            </div>
+        </div>
+    )
+}
+
+function DetailField({
+    label,
+    value,
+    className,
+    valueClassName,
+}: {
+    label: string
+    value?: string | number | null
+    className?: string
+    valueClassName?: string
+}) {
+    const hasValue =
+        value !== undefined && value !== null && String(value).trim() !== ""
+    return (
+        <div className={className}>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                {label}
+            </p>
+            <p className={valueClassName ? `mt-0.5 break-words font-medium text-foreground ${valueClassName}` : "mt-0.5 break-words font-medium text-foreground"}>
+                {hasValue ? value : "—"}
+            </p>
         </div>
     )
 }

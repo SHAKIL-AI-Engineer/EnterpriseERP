@@ -2,6 +2,7 @@ using System.Text;
 using HRService.Domain.Entities;
 using HRService.Infrastructure;
 using HRService.Infrastructure.Persistence;
+using HRService.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -117,10 +118,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<HrDbContext>();
     await db.Database.MigrateAsync();
+    await GradeSeeder.EnsureDefaultGradesAsync(db);
     if (!await db.Employees.AnyAsync())
     {
         var companyId = Guid.NewGuid();
-        var grade = new Grade { Id = Guid.NewGuid(), Name = "G1", CreatedAt = BusinessTime.NowOffset };
+        var grade = await db.Grades.FirstAsync(g => g.Name == "Grade - 1");
         var dept = new Department { Id = Guid.NewGuid(), CompanyId = companyId, Name = "Operations", CreatedAt = BusinessTime.NowOffset };
         var desig = new Designation { Id = Guid.NewGuid(), GradeId = grade.Id, Name = "Officer", CreatedAt = BusinessTime.NowOffset };
         db.Grades.Add(grade);

@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { formatAttendanceDate, formatPunchTime } from "@/lib/format-attendance-time";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination/types";
 
 type AttendanceRow = AttendanceRecord & {
   sequence: number;
@@ -450,6 +451,7 @@ export default function DailyAttendanceReportPage() {
                 showTabs={false}
                 searchKey="employeeId"
                 isLoading={isLoading}
+                pageSize={DEFAULT_PAGE_SIZE}
               />
             )}
           </CardContent>

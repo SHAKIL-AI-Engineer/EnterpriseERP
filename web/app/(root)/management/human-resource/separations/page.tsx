@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import {
   IconFilter,
   IconLoader2,
-  IconSearch,
   IconUserExclamation,
   IconUsers,
 } from "@tabler/icons-react";
@@ -15,7 +14,6 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -30,13 +28,15 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { HrFilterCard } from "@/components/hr/hr-filter-card";
-import { HrPageHeader } from "@/components/hr/hr-page-header";
-import { HrPageShell } from "@/components/hr/hr-page-shell";
+import Link from "next/link";
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui";
 import { HrTableCard } from "@/components/hr/hr-table-card";
 import { StatusChangeSheet } from "@/components/hr/status-change-sheet";
 import { ScopedCompanySelect } from "@/components/hr/scoped-company-select";
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope";
 import { employeeService, type Employee } from "@/lib/services/employee";
+import { separationService, type Separation } from "@/lib/services/separation";
+import { getHttpErrorMessage } from "@/lib/api-response";
 import {
   organogramService,
   type Department,
@@ -49,6 +49,14 @@ import {
 type EmployeeRow = Omit<Employee, "id"> & { id: string };
 type OrganogramFilter = "All" | number;
 type SeparationAction = "Resign" | "Close";
+
+const statusTone: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
+  Pending: "secondary",
+  Approved: "default",
+  Completed: "outline",
+  Rejected: "destructive",
+  Cancelled: "outline",
+};
 
 export default function SeparationsPage() {
   const { loading: authLoading } = useAuth();
@@ -77,6 +85,10 @@ export default function SeparationsPage() {
   const [effectiveDate, setEffectiveDate] = React.useState<Date | undefined>(new Date());
   const [remarks, setRemarks] = React.useState("");
 
+  const [separations, setSeparations] = React.useState<Separation[]>([]);
+  const [loadingSeparations, setLoadingSeparations] = React.useState(false);
+  const [actioningId, setActioningId] = React.useState<string | null>(null);
+
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [selectedOne, setSelectedOne] = React.useState<EmployeeRow | null>(null);
 
@@ -84,6 +96,25 @@ export default function SeparationsPage() {
     () => companies.find((c) => c.entityId === selectedCompany),
     [companies, selectedCompany],
   );
+
+  const loadSeparations = React.useCallback(async () => {
+    setLoadingSeparations(true);
+    try {
+      const page = await separationService.getSeparations({
+        companyId: selectedCompanyRow?.entityId,
+        pageSize: 100,
+      });
+      setSeparations(page.items);
+    } catch (error) {
+      toast.error(getHttpErrorMessage(error, "Failed to load separations"));
+    } finally {
+      setLoadingSeparations(false);
+    }
+  }, [selectedCompanyRow?.id]);
+
+  React.useEffect(() => {
+    void loadSeparations();
+  }, [loadSeparations]);
 
   React.useEffect(() => {
     if (!selectedCompanyRow?.id) {
@@ -172,8 +203,6 @@ export default function SeparationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- company change only
   }, [selectedCompany, authLoading]);
 
-  const statusForAction = separationAction === "Resign" ? "Resigned" : "Terminated";
-
   const bulkApply = async () => {
     if (!effectiveDate) {
       toast.error("Effective date is required");
@@ -183,29 +212,55 @@ export default function SeparationsPage() {
       toast.error("Select at least one employee");
       return;
     }
+    const type = separationAction === "Resign" ? "Resign" : "Terminated";
     setApplying(true);
     let ok = 0;
     let fail = 0;
+    let firstError: unknown;
     const dateStr = format(effectiveDate, "yyyy-MM-dd");
     for (const emp of selectedEmployees) {
       if (!emp.entityId) continue;
       try {
-        await employeeService.changeStatus(emp.entityId, {
-          status: statusForAction,
-          effectiveFrom: dateStr,
-          remarks: remarks || undefined,
-          companyId: selectedCompanyRow?.id,
+        await separationService.createSeparation({
+          employeeId: emp.entityId,
+          lastWorkingDate: dateStr,
+          type,
+          reason: remarks || `${type} recorded from the Separation page`,
+          companyId: selectedCompanyRow?.entityId,
         });
         ok++;
-      } catch {
+      } catch (error) {
         fail++;
+        firstError ??= error;
       }
     }
     setApplying(false);
     setApplyDialogOpen(false);
-    if (fail === 0) toast.success(`Applied ${statusForAction} to ${ok} employee(s)`);
-    else toast.warning(`${ok} updated, ${fail} failed`);
-    void applyFilter();
+    if (ok > 0) toast.success(`Recorded ${ok} separation request(s) as Pending`);
+    if (fail > 0) {
+      toast.warning(
+        `${fail} request(s) failed: ${getHttpErrorMessage(firstError, "unknown error")}`,
+      );
+    }
+    setRemarks("");
+    await Promise.all([loadSeparations(), applyFilter()]);
+  };
+
+  const runSeparationAction = async (
+    row: Separation,
+    action: () => Promise<unknown>,
+    successMessage: string,
+  ) => {
+    setActioningId(row.id);
+    try {
+      await action();
+      toast.success(successMessage);
+      await Promise.all([loadSeparations(), applyFilter()]);
+    } catch (error) {
+      toast.error(getHttpErrorMessage(error, "Action failed"));
+    } finally {
+      setActioningId(null);
+    }
   };
 
   const columns: ColumnDef<EmployeeRow>[] = [
@@ -241,15 +296,143 @@ export default function SeparationsPage() {
     },
   ];
 
+  const separationColumns: ColumnDef<Separation>[] = [
+    { accessorKey: "employeeCode", header: "Employee ID" },
+    { accessorKey: "employeeName", header: "Name" },
+    {
+      accessorKey: "departmentName",
+      header: "Department",
+      cell: ({ row }) => row.original.departmentName || "—",
+    },
+    {
+      accessorKey: "designationName",
+      header: "Designation",
+      cell: ({ row }) => row.original.designationName || "—",
+    },
+    {
+      accessorKey: "lastWorkingDate",
+      header: "Last working day",
+      cell: ({ row }) =>
+        row.original.lastWorkingDate
+          ? format(new Date(row.original.lastWorkingDate), "dd MMM yyyy")
+          : "—",
+    },
+    { accessorKey: "type", header: "Type" },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => (
+        <Badge variant={statusTone[row.original.status] ?? "outline"}>
+          {row.original.status}
+          {row.original.isSettled ? " · settled" : ""}
+        </Badge>
+      ),
+    },
+    {
+      id: "reason",
+      header: "Reason / remark",
+      cell: ({ row }) => (
+        <span className="line-clamp-2 text-xs text-muted-foreground">
+          {row.original.adminRemark || row.original.reason || "—"}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => {
+        const s = row.original;
+        const busy = actioningId === s.id;
+        return (
+          <div className="flex flex-wrap justify-end gap-1">
+            {s.status === "Pending" && (
+              <>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void runSeparationAction(
+                      s,
+                      () => separationService.updateStatus(s.id, "Approved"),
+                      "Separation approved; employee status updated",
+                    )
+                  }
+                >
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void runSeparationAction(
+                      s,
+                      () => separationService.updateStatus(s.id, "Rejected"),
+                      "Separation rejected",
+                    )
+                  }
+                >
+                  Reject
+                </Button>
+              </>
+            )}
+            {s.status === "Approved" && (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void runSeparationAction(
+                    s,
+                    () => separationService.updateStatus(s.id, "Completed", "Final settlement completed", true),
+                    "Separation completed and marked settled",
+                  )
+                }
+              >
+                Complete
+              </Button>
+            )}
+            {(s.status === "Pending" || s.status === "Rejected" || s.status === "Cancelled") && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void runSeparationAction(s, () => separationService.deleteSeparation(s.id), "Separation deleted")
+                }
+              >
+                Delete
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
+  const pendingCount = separations.filter((s) => s.status === "Pending").length;
+  const approvedCount = separations.filter((s) => s.status === "Approved").length;
   const applyButtonLabel =
-    separationAction === "Resign" ? "Apply Resign" : "Apply Close";
+    separationAction === "Resign" ? "Record Resign" : "Record Close";
 
   return (
-    <HrPageShell>
-      <HrPageHeader
-        icon={<IconUserExclamation className="size-7" />}
-        title="Separations"
-        description="Filter employees and apply resign or close (terminated) in bulk."
+    <KitPage>
+      <KitHeader
+        icon={IconUserExclamation}
+        title="Separation"
+        description="Record resignations and closures, then approve, complete or reject them. Approving updates the employee status."
+        actions={
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/management/hr-letters/resignation-letter">Resignation letter</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/management/hr-letters/left-letter">Left letters</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/management/payroll/final-settlement-report">Final settlement</Link>
+            </Button>
+          </>
+        }
       />
 
       <HrFilterCard
@@ -258,8 +441,8 @@ export default function SeparationsPage() {
         onApply={() => void applyFilter()}
         applyLabel="Apply filter"
       >
-          <div className="contents sm:col-span-2 lg:col-span-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 col-span-full w-full">
+        <div className="contents sm:col-span-2 lg:col-span-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 col-span-full w-full">
             <div className="space-y-1.5">
               <Label className="text-[10px] font-bold uppercase text-muted-foreground">Company</Label>
               <ScopedCompanySelect
@@ -386,51 +569,89 @@ export default function SeparationsPage() {
               </NativeSelect>
             </div>
           </div>
-          </div>
-          <div className="col-span-full flex flex-wrap gap-3 border-t pt-4 mt-2">
-            <Button
-              className="gap-2"
-              disabled={selectedEmployees.length === 0 || applying}
-              onClick={() => setApplyDialogOpen(true)}
-            >
-              <IconUsers className="size-4" />
-              {applyButtonLabel}
-              {selectedEmployees.length > 0 && (
-                <Badge variant="secondary">{selectedEmployees.length}</Badge>
-              )}
-            </Button>
-          </div>
+        </div>
+        <div className="col-span-full flex flex-wrap gap-3 border-t pt-4 mt-2">
+          <Button
+            className="gap-2"
+            disabled={selectedEmployees.length === 0 || applying}
+            onClick={() => setApplyDialogOpen(true)}
+          >
+            <IconUsers className="size-4" />
+            {applyButtonLabel}
+            {selectedEmployees.length > 0 && (
+              <Badge variant="secondary">{selectedEmployees.length}</Badge>
+            )}
+          </Button>
+        </div>
       </HrFilterCard>
 
+      <StatCards
+        className="lg:grid-cols-5"
+        loading={loadingEmployees}
+        items={[
+          { key: "loaded", label: "Employees in filter", value: employees.length },
+          { key: "selected", label: "Selected", value: selectedEmployees.length, tone: "blue" },
+          { key: "pending", label: "Pending separations", value: pendingCount, tone: "amber" },
+          { key: "approved", label: "Approved separations", value: approvedCount, tone: "green" },
+          {
+            key: "action",
+            label: "Action",
+            value: separationAction === "Resign" ? "Resign" : "Close",
+            tone: separationAction === "Resign" ? "amber" : "red",
+            hint: "Recorded as Pending until approved",
+          },
+        ]}
+      />
+
       <HrTableCard>
+        <DataTable
+          data={employees}
+          columns={columns}
+          enableSelection
+          getRowId={(row) => row.id}
+          onSelectionChange={(rows) => setSelectedEmployees(rows as EmployeeRow[])}
+          isLoading={loadingEmployees}
+          showTabs={false}
+          showActions={false}
+          searchKey="fullNameEn"
+        />
+      </HrTableCard>
+
+      <div className="mt-6">
+        <KitHeader
+          icon={IconFilter}
+          title="Separation records"
+          description="Real separation requests stored in the HR database. Approving applies the employee status change."
+        />
+        <HrTableCard>
           <DataTable
-            data={employees}
-            columns={columns}
-            enableSelection
+            data={separations}
+            columns={separationColumns}
             getRowId={(row) => row.id}
-            onSelectionChange={(rows) => setSelectedEmployees(rows as EmployeeRow[])}
-            isLoading={loadingEmployees}
+            isLoading={loadingSeparations}
             showTabs={false}
             showActions={false}
-            searchKey="fullNameEn"
           />
-      </HrTableCard>
+        </HrTableCard>
+      </div>
 
       <Dialog open={applyDialogOpen} onOpenChange={setApplyDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{applyButtonLabel}</DialogTitle>
             <DialogDescription>
-              Set status to {statusForAction} for {selectedEmployees.length} selected employee(s).
+              Record a {separationAction === "Resign" ? "resignation" : "termination"} for{" "}
+              {selectedEmployees.length} selected employee(s). The request is saved as Pending and
+              only changes the employee status once approved.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>Effective date</Label>
+              <Label>Last working date</Label>
               <DatePicker date={effectiveDate} setDate={setEffectiveDate} />
             </div>
             <div className="space-y-1.5">
-              <Label>Remarks</Label>
+              <Label>Remarks / reason</Label>
               <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3} />
             </div>
           </div>
@@ -453,9 +674,12 @@ export default function SeparationsPage() {
           employeeId={selectedOne.entityId}
           employeeName={selectedOne.fullNameEn}
           companyId={selectedCompanyRow?.id}
-          onSuccess={() => void applyFilter()}
+          onSuccess={() => {
+            void applyFilter();
+            void loadSeparations();
+          }}
         />
       )}
-    </HrPageShell>
+    </KitPage>
   );
 }

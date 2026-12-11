@@ -25,6 +25,7 @@ import { Progress } from "@/components/ui/progress"
 import { Label } from "@/components/ui/label"
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -103,44 +104,27 @@ export default function SalarySummaryPage() {
     }
 
     return (
-        <div className="flex flex-col gap-6 py-6 animate-in fade-in duration-500 max-w-7xl mx-auto px-4 md:px-8">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                    <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-primary to-primary/80 bg-clip-text text-transparent uppercase">
-                        Payroll Financial Summary
-                    </h1>
-                    <p className="text-muted-foreground text-sm flex items-center gap-1.5">
-                        <IconChartBar className="size-4" />
-                        Consolidated organizational payroll analysis and cost breakdown
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-10 gap-2 border-green-200 hover:bg-green-50 hover:text-green-700 transition-all font-semibold shadow-sm"
-                        onClick={handleExportExcel}
-                        disabled={isExporting || !summary}
-                    >
-                        <IconFileSpreadsheet className="size-4" />
-                        Excel
-                    </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="h-10 gap-2 border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition-all font-semibold shadow-sm"
-                        onClick={handleExportPdf}
-                        disabled={isExporting || !summary}
-                    >
-                        <IconFileTypePdf className="size-4" />
-                        PDF
-                    </Button>
-                </div>
-            </div>
+        <KitPage>
+            <KitHeader
+                icon={IconChartBar}
+                title="Salary Sheet Summary"
+                description="Payroll totals and cost breakdown by department, section, line and group."
+                actions={
+                    <>
+                        <Button variant="outline" size="sm" onClick={handleExportExcel} disabled={isExporting || !summary}>
+                            <IconFileSpreadsheet className="size-4" />
+                            Excel
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={isExporting || !summary}>
+                            <IconFileTypePdf className="size-4" />
+                            PDF
+                        </Button>
+                    </>
+                }
+            />
 
             {/* Filters */}
-            <Card className="border-none shadow-sm bg-muted/20 border">
+            <Card className="rounded-xl border shadow-none">
                 <CardContent className="pt-6">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-end gap-4">
                         <div className="space-y-1.5">
@@ -168,7 +152,7 @@ export default function SalarySummaryPage() {
                             />
                         </div>
                         <Button
-                            className="h-10 gap-2 bg-primary hover:bg-primary/90 shadow-md transition-all active:scale-95 text-white"
+                            className="h-10 gap-2"
                             onClick={handleSearch}
                             disabled={isLoading}
                         >
@@ -180,38 +164,15 @@ export default function SalarySummaryPage() {
             </Card>
 
             {summary && (
-                <div className="space-y-8">
-                    {/* Metrics Dashboard */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <MetricCard
-                            title="Total Disbursement"
-                            value={`৳${Math.round(summary.totalNetPayable ?? 0).toLocaleString()}`}
-                            icon={IconReportMoney}
-                            color="primary"
-                            description="Actual amount to be paid"
-                        />
-                        <MetricCard
-                            title="Gross Liability"
-                            value={`৳${Math.round(summary.totalGrossSalary ?? 0).toLocaleString()}`}
-                            icon={IconBuilding}
-                            color="primary"
-                            description="Total salary before deductions"
-                        />
-                        <MetricCard
-                            title="Total OT Expense"
-                            value={`৳${Math.round(summary.totalOTAmount ?? 0).toLocaleString()}`}
-                            icon={IconTrendingUp}
-                            color="emerald"
-                            description="Overtime cost for the month"
-                        />
-                        <MetricCard
-                            title="Workforce Size"
-                            value={(summary.totalEmployees ?? 0).toString()}
-                            icon={IconUsers}
-                            color="amber"
-                            description="Total active employees"
-                        />
-                    </div>
+                <div className="space-y-5">
+                    <StatCards
+                        items={[
+                            { key: "net", label: "Total disbursement", value: `৳ ${Math.round(summary.totalNetPayable ?? 0).toLocaleString("en-IN")}`, tone: "green", hint: "Net amount to be paid" },
+                            { key: "gross", label: "Gross liability", value: `৳ ${Math.round(summary.totalGrossSalary ?? 0).toLocaleString("en-IN")}`, hint: "Before deductions" },
+                            { key: "ot", label: "OT expense", value: `৳ ${Math.round(summary.totalOTAmount ?? 0).toLocaleString("en-IN")}`, tone: "blue" },
+                            { key: "emp", label: "Workforce", value: (summary.totalEmployees ?? 0).toLocaleString(), tone: "amber" },
+                        ]}
+                    />
 
                     <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                         {/* Tabbed Summaries */}
@@ -272,7 +233,7 @@ export default function SalarySummaryPage() {
                         {/* Analysis & Cost Center */}
                         <div className="space-y-6">
                             <Card className="border-none shadow-md overflow-hidden bg-gradient-to-br from-primary/5 to-white dark:from-slate-900 border">
-                                <CardHeader className="border-b bg-white/50 backdrop-blur-sm">
+                                <CardHeader className="border-b bg-background/50 backdrop-blur-sm">
                                     <CardTitle className="text-lg font-bold flex items-center gap-2">
                                         <IconFileAnalytics className="size-5 text-primary" />
                                         Cost Center Analysis
@@ -281,7 +242,7 @@ export default function SalarySummaryPage() {
                                 <CardContent className="p-6 space-y-6">
                                     <div className="space-y-1">
                                         <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Efficiency Metrics</p>
-                                        <div className="p-5 bg-white/80 rounded-xl border-2 border-primary/10 shadow-sm">
+                                        <div className="p-5 bg-background/80 rounded-xl border-2 border-primary/10 shadow-sm">
                                             <p className="text-xs font-medium text-muted-foreground uppercase mb-1">Avg Cost / Employee</p>
                                             <div className="flex items-baseline gap-1">
                                                 <h3 className="text-3xl font-black text-primary">
@@ -295,7 +256,7 @@ export default function SalarySummaryPage() {
                                     <div className="space-y-4">
                                         <AnalysisRow label="Total Gross Salary" value={(summary.totalGrossSalary ?? (summary as any).TotalGrossSalary) ?? 0} color="slate" />
                                         <AnalysisRow label="Overtime Expense" value={(summary.totalOTAmount ?? (summary as any).TotalOTAmount) ?? 0} color="emerald" />
-                                        <div className="h-px bg-slate-200 w-full" />
+                                        <div className="h-px bg-border w-full" />
                                         <AnalysisRow label="Deductions & Adjust." value={(summary.totalDeductions ?? (summary as any).TotalDeductions) ?? 0} color="rose" negative />
                                         <div className="pt-2">
                                             <div className="flex justify-between items-center p-4 bg-primary rounded-xl text-primary-foreground shadow-lg shadow-primary/20">
@@ -308,7 +269,7 @@ export default function SalarySummaryPage() {
                             </Card>
 
                             {/* Summary Note */}
-                            <div className="p-4 rounded-xl border-l-4 border-amber-400 bg-amber-50 text-amber-900 text-xs italic leading-loose shadow-sm">
+                            <div className="p-4 rounded-xl border-l-4 border-amber-400 bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 text-xs leading-loose">
                                 <strong>Note:</strong> All figures presented are rounded to the nearest integer for summary reporting. 
                                 Percentages for breakdown tables are calculated against the Total Net Payable liability.
                             </div>
@@ -316,7 +277,7 @@ export default function SalarySummaryPage() {
                     </div>
                 </div>
             )}
-        </div>
+        </KitPage>
     )
 }
 
@@ -349,7 +310,7 @@ function MetricCard({ title, value, icon: Icon, color, description }: any) {
 
 function SummaryTable({ items, label, total }: { items: SummaryItem[], label: string, total: number }) {
     return (
-        <Card className="border shadow-none overflow-hidden">
+        <Card className="rounded-xl border shadow-none overflow-hidden">
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                     <thead>
@@ -410,7 +371,7 @@ function SummaryTable({ items, label, total }: { items: SummaryItem[], label: st
 
 function AnalysisRow({ label, value, color, negative }: any) {
     const colorClasses: any = {
-        slate: "text-slate-900",
+        slate: "text-foreground",
         emerald: "text-emerald-700",
         rose: "text-rose-700"
     }

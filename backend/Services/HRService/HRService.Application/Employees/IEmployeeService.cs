@@ -58,7 +58,8 @@ public sealed record UpdateEmployeeDto(
     string? Reference2Name = null, string? Reference2Relation = null, string? Reference2Phone = null, string? Reference2Address = null,
     bool IsOtEnabled = true,
     decimal BasicSalary = 0, decimal HouseRent = 0, decimal MedicalAllowance = 0,
-    decimal ConveyanceAllowance = 0, decimal FoodAllowance = 0);
+    decimal ConveyanceAllowance = 0, decimal FoodAllowance = 0,
+    Guid? GradeId = null);
 
 public sealed record TransferEmployeeDto(
     Guid? DepartmentId, Guid? SectionId, Guid? DesignationId, Guid? GradeId,

@@ -238,3 +238,33 @@ public sealed class RemainingPayrollConfigurations :
         }
     }
 }
+
+public sealed class SalaryPaymentConfiguration : IEntityTypeConfiguration<SalaryPayment>
+{
+    public void Configure(EntityTypeBuilder<SalaryPayment> b)
+    {
+        b.ToTable("SalaryPayments");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.CompanyId, x.YearNo, x.MonthNo });
+        b.HasIndex(x => new { x.CompanyId, x.EmployeeId, x.YearNo, x.MonthNo });
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.Method).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.HasQueryFilter(x => !x.IsVoided);
+    }
+}
+
+public sealed class MaternityBillConfiguration : IEntityTypeConfiguration<MaternityBill>
+{
+    public void Configure(EntityTypeBuilder<MaternityBill> b)
+    {
+        b.ToTable("MaternityBills");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.CompanyId, x.EmployeeId, x.ExpectedDelivery }).IsUnique();
+        b.Property(x => x.AvgDailyWage).HasPrecision(18, 2);
+        b.Property(x => x.FirstInstallment).HasPrecision(18, 2);
+        b.Property(x => x.SecondInstallment).HasPrecision(18, 2);
+        b.Property(x => x.Status).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Remarks).HasMaxLength(500);
+    }
+}

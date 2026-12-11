@@ -21,6 +21,7 @@ import { ColumnDef } from "@tanstack/react-table"
 import { organogramService, loadOrganogramLookup, Department, Section, Designation, Line } from "@/lib/services/organogram"
 import { importExportService } from "@/lib/services/import-export"
 import { companyService, Company } from "@/lib/services/company"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { toast } from "sonner"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Label } from "@/components/ui/label"
@@ -195,7 +196,7 @@ export default function CompanyOrganogramPage() {
         setIsSaving(true)
         const formData = new FormData(e.currentTarget)
         const nameEn = formData.get("nameEn") as string
-        const nameBn = formData.get("nameBn") as string
+        const nameBn = toBanglaBijoy(formData.get("nameBn") as string)
         const companyId = formData.get("companyId") as string
         const codeRaw = (formData.get("code") as string)?.trim()
         const code = codeRaw ? codeRaw : null
@@ -222,7 +223,7 @@ export default function CompanyOrganogramPage() {
         setIsSaving(true)
         const formData = new FormData(e.currentTarget)
         const nameEn = formData.get("nameEn") as string
-        const nameBn = formData.get("nameBn") as string
+        const nameBn = toBanglaBijoy(formData.get("nameBn") as string)
         const departmentId = formData.get("departmentId") as string
         const codeRaw = (formData.get("code") as string)?.trim()
         const code = codeRaw ? codeRaw : null
@@ -252,7 +253,7 @@ export default function CompanyOrganogramPage() {
         setIsSaving(true)
         const formData = new FormData(e.currentTarget)
         const nameEn = formData.get("nameEn") as string
-        const nameBn = formData.get("nameBn") as string
+        const nameBn = toBanglaBijoy(formData.get("nameBn") as string)
         const sectionId = formData.get("sectionId") as string
         const codeRaw = (formData.get("code") as string)?.trim()
         const code = codeRaw ? codeRaw : null
@@ -282,7 +283,7 @@ export default function CompanyOrganogramPage() {
         setIsSaving(true)
         const formData = new FormData(e.currentTarget)
         const nameEn = formData.get("nameEn") as string
-        const nameBn = formData.get("nameBn") as string
+        const nameBn = toBanglaBijoy(formData.get("nameBn") as string)
         const sectionId = formData.get("sectionId") as string
         const codeRaw = (formData.get("code") as string)?.trim()
         const code = codeRaw ? codeRaw : null
@@ -334,7 +335,7 @@ export default function CompanyOrganogramPage() {
         {
             accessorKey: "companyNameBn",
             header: "Company Name (BN)",
-            cell: ({ row }) => <div className="font-sutonny">{row.getValue("companyNameBn")}</div>
+            cell: ({ row }) => <div className="font-sutonny">{toBanglaBijoy(row.getValue("companyNameBn") as string)}</div>
         },
         { accessorKey: "registrationNo", header: "Reg No" },
         { accessorKey: "industry", header: "Industry" },
@@ -351,7 +352,7 @@ export default function CompanyOrganogramPage() {
         {
             accessorKey: "nameBn",
             header: "Department Name (BN)",
-            cell: ({ row }) => <div className="font-sutonny">{row.getValue("nameBn")}</div>
+            cell: ({ row }) => <div className="font-sutonny">{toBanglaBijoy(row.getValue("nameBn") as string)}</div>
         },
         { accessorKey: "companyName", header: "Company" },
         { accessorKey: "code", header: "Code" },
@@ -367,7 +368,7 @@ export default function CompanyOrganogramPage() {
         {
             accessorKey: "nameBn",
             header: "Section Name (BN)",
-            cell: ({ row }) => <div className="font-sutonny">{row.getValue("nameBn")}</div>
+            cell: ({ row }) => <div className="font-sutonny">{toBanglaBijoy(row.getValue("nameBn") as string)}</div>
         },
         { accessorKey: "departmentName", header: "Department" },
         { accessorKey: "companyName", header: "Company" },
@@ -383,7 +384,7 @@ export default function CompanyOrganogramPage() {
         {
             accessorKey: "nameBn",
             header: "Title (BN)",
-            cell: ({ row }) => <div className="font-sutonny">{row.getValue("nameBn")}</div>
+            cell: ({ row }) => <div className="font-sutonny">{toBanglaBijoy(row.getValue("nameBn") as string)}</div>
         },
         { accessorKey: "sectionName", header: "Section" },
         { accessorKey: "departmentName", header: "Department" },
@@ -401,7 +402,7 @@ export default function CompanyOrganogramPage() {
         {
             accessorKey: "nameBn",
             header: "Line Name (BN)",
-            cell: ({ row }) => <div className="font-sutonny">{row.getValue("nameBn")}</div>
+            cell: ({ row }) => <div className="font-sutonny">{toBanglaBijoy(row.getValue("nameBn") as string)}</div>
         },
         { accessorKey: "sectionName", header: "Section" },
         { accessorKey: "departmentName", header: "Department" },
@@ -691,7 +692,7 @@ export default function CompanyOrganogramPage() {
                             </div>
                             <div className="grid gap-2">
                                 <Label>Name (Bangla)</Label>
-                                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-sutonny" />
+                                <Input name="nameBn" defaultValue={toBanglaBijoy(editingItem?.nameBn)} className="font-sutonny" />
                             </div>
                             <div className="grid gap-2">
                                 <Label>Code (optional)</Label>
@@ -751,7 +752,7 @@ export default function CompanyOrganogramPage() {
                             </div>
                             <div className="grid gap-2">
                                 <Label>Name (Bangla)</Label>
-                                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-sutonny" />
+                                <Input name="nameBn" defaultValue={toBanglaBijoy(editingItem?.nameBn)} className="font-sutonny" />
                             </div>
                             <div className="grid gap-2">
                                 <Label>Code (optional)</Label>
@@ -833,7 +834,7 @@ export default function CompanyOrganogramPage() {
                             </div>
                             <div className="grid gap-2">
                                 <Label>Title (Bangla)</Label>
-                                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-sutonny" />
+                                <Input name="nameBn" defaultValue={toBanglaBijoy(editingItem?.nameBn)} className="font-sutonny" />
                             </div>
                             <div className="grid gap-2">
                                 <Label>Code (optional)</Label>
@@ -915,7 +916,7 @@ export default function CompanyOrganogramPage() {
                             </div>
                             <div className="grid gap-2">
                                 <Label>Name (Bangla)</Label>
-                                <Input name="nameBn" defaultValue={editingItem?.nameBn} className="font-sutonny" />
+                                <Input name="nameBn" defaultValue={toBanglaBijoy(editingItem?.nameBn)} className="font-sutonny" />
                             </div>
                             <div className="grid gap-2">
                                 <Label>Code (optional)</Label>

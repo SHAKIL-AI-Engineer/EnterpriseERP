@@ -129,6 +129,9 @@ func applyEnv(cfg *AppConfig) {
 	if v := os.Getenv("IMPORTEXPORT_REDIS"); v != "" {
 		cfg.Redis.Address = v
 	}
+	if v := os.Getenv("IMPORTEXPORT_REDIS_PASSWORD"); v != "" {
+		cfg.Redis.Password = v
+	}
 	if v := os.Getenv("IMPORTEXPORT_JWT_SIGNINGKEY"); v != "" {
 		cfg.Jwt.SigningKey = v
 	}

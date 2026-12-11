@@ -19,6 +19,7 @@ import {
 import { NativeSelect } from "@/components/ui/native-select"
 import { toast } from "sonner"
 import { organogramService, Group } from "@/lib/services/organogram"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { ScopedCompanySelect } from "@/components/hr/scoped-company-select"
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope"
 
@@ -67,7 +68,7 @@ export default function GroupPage() {
         {
             accessorKey: "nameBn",
             header: "Group Name (BN)",
-            cell: ({ row }) => <span className="font-sutonny text-lg">{row.getValue("nameBn")}</span>
+            cell: ({ row }) => <span className="font-sutonny text-lg">{toBanglaBijoy(row.getValue("nameBn") as string)}</span>
         },
         {
             accessorKey: "companyName",
@@ -90,7 +91,7 @@ export default function GroupPage() {
 
     const handleEditClick = (group: Group) => {
         setIsEditing(true)
-        setCurrentGroup({ ...group })
+        setCurrentGroup({ ...group, nameBn: toBanglaBijoy(group.nameBn) })
         setIsSheetOpen(true)
     }
 
@@ -112,7 +113,7 @@ export default function GroupPage() {
         try {
             const dto = {
                 nameEn: currentGroup.nameEn || "",
-                nameBn: currentGroup.nameBn,
+                nameBn: toBanglaBijoy(currentGroup.nameBn),
                 companyId: currentGroup.companyId!,
                 companyName: currentGroup.companyName,
             }
@@ -219,7 +220,7 @@ export default function GroupPage() {
                                     id="nameBn"
                                     value={currentGroup.nameBn || ""}
                                     onChange={e => setCurrentGroup(prev => ({ ...prev, nameBn: e.target.value }))}
-                                    placeholder="e.g. উৎপাদন গ্রুপ এ"
+                                    placeholder="e.g. Drcv`b Mªyc G"
                                     className="font-sutonny text-lg"
                                 />
                             </div>

@@ -54,6 +54,13 @@ app.UseEnterpriseTenantSecurity();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
-app.Urls.Add("http://0.0.0.0:5140");
+
+// Bind loopback unless the host passed --urls / ASPNETCORE_URLS. The edge proxy
+// is the only public listener in production.
+if (app.Urls.Count == 0)
+{
+    app.Urls.Add("http://127.0.0.1:5140");
+}
+
 await app.RunAsync();
 public partial class Program;

@@ -19,6 +19,7 @@ import {
 import { NativeSelect } from "@/components/ui/native-select"
 import { toast } from "sonner"
 import { organogramService, Floor } from "@/lib/services/organogram"
+import { toBanglaBijoy } from "@/lib/bangla"
 import { ScopedCompanySelect } from "@/components/hr/scoped-company-select"
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope"
 
@@ -67,7 +68,7 @@ export default function FloorPage() {
         {
             accessorKey: "nameBn",
             header: "Floor Name (BN)",
-            cell: ({ row }) => <span className="font-sutonny text-lg">{row.getValue("nameBn")}</span>
+            cell: ({ row }) => <span className="font-sutonny text-lg">{toBanglaBijoy(row.getValue("nameBn") as string)}</span>
         },
         {
             accessorKey: "companyName",
@@ -90,7 +91,7 @@ export default function FloorPage() {
 
     const handleEditClick = (floor: Floor) => {
         setIsEditing(true)
-        setCurrentFloor({ ...floor })
+        setCurrentFloor({ ...floor, nameBn: toBanglaBijoy(floor.nameBn) })
         setIsSheetOpen(true)
     }
 
@@ -112,7 +113,7 @@ export default function FloorPage() {
         try {
             const dto = {
                 nameEn: currentFloor.nameEn || "",
-                nameBn: currentFloor.nameBn,
+                nameBn: toBanglaBijoy(currentFloor.nameBn),
                 companyId: currentFloor.companyId!,
                 companyName: currentFloor.companyName,
             }
@@ -219,7 +220,7 @@ export default function FloorPage() {
                                     id="nameBn"
                                     value={currentFloor.nameBn || ""}
                                     onChange={e => setCurrentFloor(prev => ({ ...prev, nameBn: e.target.value }))}
-                                    placeholder="e.g. ১ তলা"
+                                    placeholder="e.g. 1 Zjv"
                                     className="font-sutonny text-lg"
                                 />
                             </div>

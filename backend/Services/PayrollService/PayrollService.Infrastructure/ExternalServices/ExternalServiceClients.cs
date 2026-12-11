@@ -416,3 +416,22 @@ public sealed class NotificationServiceClient(HttpClient httpClient) : INotifica
         catch { /* notification failure must not block payslip generation */ }
     }
 }
+
+/// <summary>HTTP client for AttendanceService early minutes (used when Payroll runs on its own).</summary>
+public sealed class AttendanceEarlyMinutesHttpClient(HttpClient httpClient) : PayrollService.Application.HrOps.IAttendanceEarlyMinutesClient
+{
+    public async Task<IReadOnlyList<PayrollService.Application.HrOps.EarlyMinutesSnapshot>> GetEarlyMinutesAsync(
+        Guid companyId, int year, int month, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync(
+            $"/api/v1/attendance/early-minutes?companyId={companyId}&year={year}&month={month}", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<EarlyMinutesEnvelope>(cancellationToken: cancellationToken);
+        return body?.Data ?? [];
+    }
+
+    private sealed class EarlyMinutesEnvelope
+    {
+        public List<PayrollService.Application.HrOps.EarlyMinutesSnapshot>? Data { get; set; }
+    }
+}

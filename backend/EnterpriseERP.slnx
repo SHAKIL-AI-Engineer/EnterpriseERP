@@ -143,6 +143,13 @@
     <Project Path="Services/AuthService/AuthService.Contracts/AuthService.Contracts.csproj" />
     <Project Path="Services/AuthService/AuthService.Infrastructure/AuthService.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Services/ComplianceService/">
+    <Project Path="Services/ComplianceService/ComplianceService.Api/ComplianceService.Api.csproj" />
+    <Project Path="Services/ComplianceService/ComplianceService.Application/ComplianceService.Application.csproj" />
+    <Project Path="Services/ComplianceService/ComplianceService.Domain/ComplianceService.Domain.csproj" />
+    <Project Path="Services/ComplianceService/ComplianceService.Infrastructure/ComplianceService.Infrastructure.csproj" />
+    <Project Path="Services/ComplianceService/ComplianceService.Tests/ComplianceService.Tests.csproj" />
+  </Folder>
   <Folder Name="/Services/PayrollService/">
     <Project Path="Services/PayrollService/PayrollService.Api/PayrollService.Api.csproj" />
     <Project Path="Services/PayrollService/PayrollService.Application/PayrollService.Application.csproj" />

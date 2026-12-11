@@ -35,7 +35,7 @@ export function EmployeeProfileImageLightbox({
         aria-label={canPreview ? `View profile photo of ${name}` : undefined}
         onClick={() => canPreview && setOpen(true)}
         className={cn(
-          "group h-32 w-32 rounded-2xl bg-white p-1.5 shadow-lg ring-4 ring-white transition-shadow",
+          "group h-32 w-32 rounded-2xl bg-card p-1.5 shadow-lg ring-4 ring-card transition-shadow",
           canPreview && "cursor-zoom-in hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40",
           !canPreview && "cursor-default",
           className,

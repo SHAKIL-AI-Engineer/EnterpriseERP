@@ -305,3 +305,67 @@ public sealed class PayrollAuditLog : Entity, ICompanyScoped
     public string? Remarks { get; set; }
     public DateTime CreatedAt { get; set; } = BusinessTime.Now;
 }
+
+/// <summary>A salary disbursement (cash, bank or mobile banking) against a processed month.</summary>
+public sealed class SalaryPayment : Entity, ICompanyScoped
+{
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public int YearNo { get; set; }
+    public int MonthNo { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>Cash / Bank / Mobile Banking.</summary>
+    public string Method { get; set; } = "Cash";
+    public string? Reference { get; set; }
+    public DateOnly PaidOn { get; set; }
+    public Guid? PaidBy { get; set; }
+    public bool IsVoided { get; set; }
+    public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+}
+
+/// <summary>
+/// Maternity benefit (Labour Act §46–48): 16 weeks paid at the average daily wage of the
+/// last 3 months, in two equal installments (before and after delivery).
+/// </summary>
+public sealed class MaternityBill : Entity, ICompanyScoped
+{
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public DateOnly ApplicationDate { get; set; }
+    public DateOnly ExpectedDelivery { get; set; }
+    public DateOnly LeaveFrom { get; set; }
+    public DateOnly LeaveTo { get; set; }
+    public int BenefitDays { get; set; } = 112;
+    public decimal AvgDailyWage { get; set; }
+    public decimal FirstInstallment { get; set; }
+    public decimal SecondInstallment { get; set; }
+    public DateOnly? FirstPaidOn { get; set; }
+    public DateOnly? SecondPaidOn { get; set; }
+    /// <summary>Pending / First Paid / Fully Paid.</summary>
+    public string Status { get; set; } = "Pending";
+    public string? Remarks { get; set; }
+    public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+}
+
+/// <summary>
+/// Correction history of EmployeePayrolls. Reprocessing deletes and recreates payroll rows, so the deleted
+/// rows' values are kept here ("Deleted" with the full snapshot); in-place edits keep the changed fields.
+/// Rows are never updated.
+/// </summary>
+public sealed class PayrollRecordHistory
+{
+    public long Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid EmployeePayrollId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public Guid PayrollRunId { get; set; }
+    public int YearNo { get; set; }
+    public int MonthNo { get; set; }
+    public string ChangeType { get; set; } = string.Empty;
+    public string Source { get; set; } = string.Empty;
+    public string ChangedFields { get; set; } = string.Empty;
+    public string? BeforeJson { get; set; }
+    public string? AfterJson { get; set; }
+    public Guid? ChangedBy { get; set; }
+    public DateTime ChangedAt { get; set; }
+}

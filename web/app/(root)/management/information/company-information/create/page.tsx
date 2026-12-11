@@ -12,6 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { toast } from "sonner"
 
 import { companyService } from "@/lib/services/company"
+import { toBanglaBijoy } from "@/lib/bangla"
 
 export default function CreateCompanyPage() {
     const router = useRouter()
@@ -22,6 +23,8 @@ export default function CreateCompanyPage() {
         setIsLoading(true)
 
         const formData = new FormData(e.currentTarget)
+        formData.set("companyNameBn", toBanglaBijoy(formData.get("companyNameBn") as string))
+        formData.set("addressBn", toBanglaBijoy(formData.get("addressBn") as string))
         // Backend expects: CompanyNameEn, CompanyNameBn, Address, PhoneNumber, RegistrationNo, Industry, Email, Status, Founded, Logo, AuthorizeSignature
 
         try {
@@ -63,7 +66,7 @@ export default function CreateCompanyPage() {
 
                         <div className="grid gap-2">
                             <Label htmlFor="companyNameBn">Company Name (Bangla)</Label>
-                            <Input id="companyNameBn" name="companyNameBn" placeholder="e.g. একমি হাব ইনক" className="font-sutonny text-lg" required />
+                            <Input id="companyNameBn" name="companyNameBn" placeholder="e.g. GKwg nve BbK" className="font-sutonny text-lg" required />
                         </div>
 
                         <div className="grid gap-2">
@@ -73,7 +76,7 @@ export default function CreateCompanyPage() {
 
                         <div className="grid gap-2">
                             <Label htmlFor="addressBn">Company Address (Bangla)</Label>
-                            <Textarea id="addressBn" name="addressBn" placeholder="e.g. ১২৩ বিজনেস রোড, ঢাকা" className="font-sutonny text-lg" required />
+                            <Textarea id="addressBn" name="addressBn" placeholder="e.g. 123 weR‡bm ‡ivW, XvKv" className="font-sutonny text-lg" required />
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

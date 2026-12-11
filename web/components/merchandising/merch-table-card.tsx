@@ -20,7 +20,7 @@ export function MerchTableCard({
   return (
     <Card
       className={cn(
-        "border-none shadow-xl rounded-2xl overflow-hidden bg-background",
+        "border-none shadow-md rounded-2xl overflow-hidden bg-background",
         className,
       )}
     >

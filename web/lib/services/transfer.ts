@@ -23,6 +23,7 @@ export interface CreateTransferDto {
   employeeEntityId: string;
   toDepartmentId: number;
   toDesignationId: number;
+  gradeId?: string;
   transferDate: string;
   reason: string;
   companyId?: number;
@@ -91,6 +92,7 @@ export const transferService = {
     await employeeService.transferEmployee(data.employeeEntityId, {
       departmentId: data.toDepartmentId,
       designationId: data.toDesignationId,
+      gradeId: data.gradeId,
       effectiveFrom: data.transferDate,
       reason: data.reason,
       companyId: data.companyId,

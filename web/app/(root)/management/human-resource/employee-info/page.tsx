@@ -93,7 +93,12 @@ export default function EmployeeInfoPage() {
         {
             id: "sl",
             header: "SL",
-            cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.index + 1}</span>,
+            cell: ({ row, table }) => {
+                const { pageIndex, pageSize } = table.getState().pagination
+                const indexOnPage = table.getRowModel().rows.findIndex((r) => r.id === row.id)
+                const serial = pageIndex * pageSize + indexOnPage + 1
+                return <span className="text-xs text-muted-foreground">{serial}</span>
+            },
         },
         {
             accessorKey: "employeeId",
@@ -684,6 +689,7 @@ export default function EmployeeInfoPage() {
                 showTabs={false}
                 showActions={true}
                 enableSelection={true}
+                enableDrag={true}
                 searchKey="fullNameEn"
                 isLoading={isLoading}
                 paginationMode="server"

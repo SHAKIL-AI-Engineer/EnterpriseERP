@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { leaveService } from "@/lib/services/leave"
 import { mergeLeaveTypesWithPolicies } from "@/lib/services/leave-helpers"
 import { toast } from "sonner"
+import { KitHeader, KitPage, Section } from "@/components/hr-kit/kit-ui"
 import { LeaveAdvancedFilter, type LeaveFilterParams } from "@/components/leave/leave-advanced-filter"
 import { LeavePermissionGate } from "@/components/leave/leave-permission-gate"
 import { LeaveBalanceTable } from "@/components/leave/leave-balance-table"
@@ -81,10 +82,8 @@ export default function EarnLeavePage() {
     }
 
     return (
-        <div className="flex flex-col gap-6 py-6 px-6">
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-                <IconCoin className="size-7" /> Earn Leave
-            </h1>
+        <KitPage>
+            <KitHeader icon={IconCoin} title="Earn Leave" description="Earned leave (1 day per 18 working days) by employee and year." />
             <LeaveAdvancedFilter
                 showYear
                 onFilterChange={(filters: LeaveFilterParams) => {
@@ -94,19 +93,13 @@ export default function EarnLeavePage() {
                 isLoading={isLoading}
                 initialYear={year}
             />
-            <Card>
-                <CardContent className="pt-6">
-                    <EmployeeLeavePicker value={employee} onChange={setEmployee} />
-                </CardContent>
-            </Card>
+            <Section title="Employee">
+                <EmployeeLeavePicker value={employee} onChange={setEmployee} />
+            </Section>
             {employee && (
                 <>
                     <LeavePermissionGate permission="EARN_LEAVE_GENERATE">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-base">Generate for month</CardTitle>
-                            </CardHeader>
-                            <CardContent className="flex flex-wrap gap-4 items-end">
+                        <Section title="Generate for month" bodyClassName="flex flex-wrap gap-4 items-end">
                                 <div className="space-y-1">
                                     <Label>Leave type</Label>
                                     <NativeSelect value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)}>
@@ -119,24 +112,24 @@ export default function EarnLeavePage() {
                                     <Label>Month</Label>
                                     <NativeSelect value={String(month)} onChange={(e) => setMonth(Number(e.target.value))}>
                                         {Array.from({ length: 12 }, (_, i) => (
-                                            <option key={i + 1} value={i + 1}>{i + 1}</option>
+                                            <option key={i + 1} value={i + 1}>{new Date(2000, i, 1).toLocaleString("en", { month: "long" })}</option>
                                         ))}
                                     </NativeSelect>
                                 </div>
                                 <Button onClick={handleGenerate}>Generate</Button>
-                            </CardContent>
-                        </Card>
+                        </Section>
                     </LeavePermissionGate>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">Summary ({year})</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <LeaveBalanceTable balances={summary} />
-                        </CardContent>
-                    </Card>
+                    <Section title={`Summary (${year})`}>
+                        <LeaveBalanceTable balances={summary} />
+                    </Section>
                 </>
             )}
-        </div>
+            {!employee && (
+                <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 py-14 text-center text-muted-foreground">
+                    <IconCoin className="size-8 opacity-40" />
+                    <p className="text-sm">Search and pick an employee to see and generate earn leave.</p>
+                </div>
+            )}
+        </KitPage>
     )
 }

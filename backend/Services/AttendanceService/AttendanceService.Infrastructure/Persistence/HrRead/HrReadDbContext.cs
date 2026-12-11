@@ -8,6 +8,7 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
     public DbSet<HrEmployeeJobInfoEntity> EmployeeJobInfos => Set<HrEmployeeJobInfoEntity>();
     public DbSet<HrDepartmentEntity> Departments => Set<HrDepartmentEntity>();
     public DbSet<HrDesignationEntity> Designations => Set<HrDesignationEntity>();
+    public DbSet<HrEmployeeSalaryInfoEntity> EmployeeSalaryInfos => Set<HrEmployeeSalaryInfoEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +42,12 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
             entity.ToTable("Designations");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Name).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<HrEmployeeSalaryInfoEntity>(entity =>
+        {
+            entity.ToTable("EmployeeSalaryInfos");
+            entity.HasKey(x => x.Id);
         });
     }
 }
