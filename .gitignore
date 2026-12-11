@@ -113,6 +113,14 @@ hrhub/tmp/
 # Windows deployment output (deploy/windows/build.ps1)
 artifacts/
 
+# Compiled Go binaries and editor backup files
+*.exe
+*.exe~
+*~
+
+# ImportExportService runtime uploads/exports (created at startup)
+backend/Services/ImportExportService/data/
+
 # Certificates and Secrets
 *.pfx
 *.p12
