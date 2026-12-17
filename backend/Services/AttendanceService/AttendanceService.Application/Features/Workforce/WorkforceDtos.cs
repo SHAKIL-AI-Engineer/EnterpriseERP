@@ -24,9 +24,28 @@ public sealed record MonthlySheetRowDto(
     int Leave,
     int Weekend,
     int Holiday,
-    decimal OtHours);
+    decimal OtHours,
+    /// <summary>HR joining date (yyyy-MM-dd); null when HR has no record.</summary>
+    string? JoinDate = null,
+    /// <summary>Last working day of an approved/completed separation; null while employed.</summary>
+    string? SeparationDate = null,
+    string? EmploymentStatus = null,
+    /// <summary>First and last day employed in this month (the days payroll pays for).</summary>
+    string? EmployedFrom = null,
+    string? EmployedTo = null,
+    /// <summary>Calendar days employed in the month.</summary>
+    int EmployedDays = 0,
+    int MissingPunch = 0);
 
-public sealed record MonthlySheetDto(int Year, int Month, IReadOnlyList<string> Dates, IReadOnlyList<MonthlySheetRowDto> Rows);
+/// <param name="Joined">Employees whose joining date falls in the month.</param>
+/// <param name="Separated">Employees whose last working day falls in the month.</param>
+public sealed record MonthlySheetDto(
+    int Year,
+    int Month,
+    IReadOnlyList<string> Dates,
+    IReadOnlyList<MonthlySheetRowDto> Rows,
+    int Joined = 0,
+    int Separated = 0);
 
 // ---- Late / early ------------------------------------------------------------
 

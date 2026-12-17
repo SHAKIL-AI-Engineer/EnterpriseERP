@@ -27,6 +27,7 @@ import { toast } from "sonner"
 import Link from "next/link"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -43,7 +44,7 @@ const MONTHS = [
     { label: "December", value: 12 }
 ]
 
-const YEARS = [2024, 2025, 2026]
+const YEARS = REPORT_YEARS
 
 export default function FestivalBonusBankSheetPage() {
     const [year, setYear] = React.useState(new Date().getFullYear())
@@ -69,7 +70,7 @@ export default function FestivalBonusBankSheetPage() {
         }
     }, [selectedCompanyId])
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         setIsLoading(true)
         try {
             const data = await payrollService.getBonuses({

@@ -7,6 +7,44 @@ namespace AttendanceService.Infrastructure.Services;
 
 public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmployeeQuery
 {
+    /// <summary>Same separation rule as HR's employee list: approved or completed, on or after joining.</summary>
+    private static readonly string[] FinalSeparationStatuses = ["Approved", "Completed"];
+
+    public async Task<IReadOnlyDictionary<Guid, EmployeeEmployment>> GetEmploymentAsync(
+        Guid companyId,
+        IReadOnlyCollection<Guid> employeeIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (employeeIds.Count == 0)
+        {
+            return new Dictionary<Guid, EmployeeEmployment>();
+        }
+
+        var ids = employeeIds.Distinct().ToList();
+        var employees = await db.Employees.AsNoTracking()
+            .Where(e => e.CompanyId == companyId && ids.Contains(e.Id))
+            .Select(e => new { e.Id, e.JoinDate, e.Status })
+            .ToListAsync(cancellationToken);
+
+        var separations = (await db.EmployeeSeparations.AsNoTracking()
+                .Where(s => s.CompanyId == companyId && !s.IsDeleted && FinalSeparationStatuses.Contains(s.Status) && ids.Contains(s.EmployeeId))
+                .Select(s => new { s.EmployeeId, s.LastWorkingDate })
+                .ToListAsync(cancellationToken))
+            .ToLookup(s => s.EmployeeId, s => s.LastWorkingDate);
+
+        return employees.ToDictionary(
+            e => e.Id,
+            e =>
+            {
+                // The latest separation on or after the (re)joining date, as HR reports it.
+                var last = separations[e.Id].Where(d => d >= e.JoinDate).Select(d => (DateTime?)d).Max();
+                return new EmployeeEmployment(
+                    DateOnly.FromDateTime(e.JoinDate),
+                    last is { } d ? DateOnly.FromDateTime(d) : null,
+                    e.Status);
+            });
+    }
+
     public async Task<IReadOnlyDictionary<Guid, AttendanceEmployeeProfile>> GetProfilesAsync(
         AttendanceEmployeeFilter filter,
         CancellationToken cancellationToken = default)

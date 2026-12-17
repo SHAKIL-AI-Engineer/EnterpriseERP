@@ -76,7 +76,7 @@ export function DateRangePicker({
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                     <Calendar
-                        initialFocus
+                        autoFocus
                         mode="range"
                         defaultMonth={defaultMonth ?? date?.from}
                         month={month}
@@ -85,10 +85,8 @@ export function DateRangePicker({
                         onSelect={setDate}
                         numberOfMonths={numberOfMonths}
                         disabled={disabled}
-                        startMonth={fromDate}
-                        endMonth={toDate}
-                        fromYear={fromYear}
-                        toYear={toYear}
+                        startMonth={fromDate ?? new Date(fromYear, 0)}
+                        endMonth={toDate ?? new Date(toYear, 11)}
                         captionLayout="dropdown"
                     />
                 </PopoverContent>

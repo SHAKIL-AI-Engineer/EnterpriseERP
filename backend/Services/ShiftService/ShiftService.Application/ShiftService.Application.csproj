@@ -6,8 +6,8 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Erp.BuildingBlocks.Contracts\Erp.BuildingBlocks.Contracts.csproj" />
     <PackageReference Include="MediatR" Version="14.1.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
-    <PackageReference Include="AutoMapper" Version="15.1.1" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.2" />
+    <PackageReference Include="AutoMapper" Version="16.3.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

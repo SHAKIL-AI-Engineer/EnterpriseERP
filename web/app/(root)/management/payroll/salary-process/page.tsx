@@ -16,6 +16,17 @@ import { payrollMonthKey } from "@/lib/payroll-utils"
 import { ScopedCompanySelect } from "@/components/hr/scoped-company-select"
 import { useAuth } from "@/components/providers/auth-provider"
 import { getHttpErrorMessage } from "@/lib/api-response"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -47,6 +58,8 @@ export default function SalaryProcessPage() {
     const [showReprocess, setShowReprocess] = React.useState(false)
     const [monthStatus, setMonthStatus] = React.useState<string | null>(null)
     const [statusLoading, setStatusLoading] = React.useState(false)
+    const [processedCount, setProcessedCount] = React.useState(0)
+    const [confirmReprocess, setConfirmReprocess] = React.useState(false)
 
     React.useEffect(() => {
         if (!selectedCompanyEntityId) {
@@ -57,28 +70,33 @@ export default function SalaryProcessPage() {
         let cancelled = false
         setStatusLoading(true)
         setPolicyLoading(true)
-        Promise.all([
-            payrollService.getPayrollSummary(selectedCompanyEntityId, year, month),
-            payrollService.getCompanyPayrollPolicy(selectedCompanyEntityId),
-        ])
-            .then(([summary, policy]) => {
-                if (!cancelled) {
-                    setMonthStatus(summary.status)
-                    setShowReprocess(summary.status === "Processed")
-                    setCompanyPolicy(policy)
-                }
+        // Status and policy load separately: a policy error must not hide that the month is already processed.
+        payrollService.getPayrollSummary(selectedCompanyEntityId, year, month)
+            .then((summary) => {
+                if (cancelled) return
+                setMonthStatus(summary.status)
+                setProcessedCount(summary.totalEmployees ?? 0)
+                setShowReprocess(summary.status === "Processed")
             })
             .catch(() => {
                 if (!cancelled) {
                     setMonthStatus(null)
-                    setCompanyPolicy(null)
+                    setProcessedCount(0)
+                    setShowReprocess(false)
                 }
             })
             .finally(() => {
-                if (!cancelled) {
-                    setStatusLoading(false)
-                    setPolicyLoading(false)
-                }
+                if (!cancelled) setStatusLoading(false)
+            })
+        payrollService.getCompanyPayrollPolicy(selectedCompanyEntityId)
+            .then((policy) => {
+                if (!cancelled) setCompanyPolicy(policy)
+            })
+            .catch(() => {
+                if (!cancelled) setCompanyPolicy(null)
+            })
+            .finally(() => {
+                if (!cancelled) setPolicyLoading(false)
             })
         return () => {
             cancelled = true
@@ -123,6 +141,7 @@ export default function SalaryProcessPage() {
             setMessage("Payroll processed successfully")
             toast.success(forceReprocess ? "Payroll reprocessed" : "Payroll processed successfully")
             setMonthStatus("Processed")
+            setProcessedCount(result?.totalEmployees ?? processedCount)
             setShowReprocess(true)
         } catch (error: unknown) {
             setStatus("idle")
@@ -163,7 +182,7 @@ export default function SalaryProcessPage() {
                         <div className="space-y-2">
                             <Label>Year</Label>
                             <NativeSelect value={year} onChange={(e) => setYear(parseInt(e.target.value))}>
-                                {[2024, 2025, 2026, 2027, 2028].map((y) => (
+                                {REPORT_YEARS.map((y) => (
                                     <option key={y} value={y}>
                                         {y}
                                     </option>
@@ -214,33 +233,52 @@ export default function SalaryProcessPage() {
                             {statusLoading
                                 ? "Checking payroll status…"
                                 : monthStatus === "Processed"
-                                  ? "Payroll already processed for this month. Use Reprocess to overwrite."
+                                  ? `Payroll already processed for this month (${processedCount} employees). Use Reprocess to recalculate it with the latest attendance, salaries and employees.`
                                   : "No payroll run for this month yet."}
                         </div>
                     )}
 
                     {status === "idle" && (
                         <div className="flex flex-col gap-2">
-                            <Button
-                                className="w-full gap-2"
-                                size="lg"
-                                onClick={() => runProcess(false)}
-                                disabled={!companyPolicy}
-                            >
-                                <IconPlayerPlay className="size-4" />
-                                Run Processing
-                            </Button>
-                            {showReprocess && (
+                            {showReprocess ? (
                                 <Button
-                                    variant="outline"
                                     className="w-full gap-2"
-                                    onClick={() => runProcess(true)}
-                                    disabled={!companyPolicy}
+                                    size="lg"
+                                    onClick={() => setConfirmReprocess(true)}
+                                    disabled={!companyPolicy || statusLoading}
                                 >
                                     <IconRefresh className="size-4" />
-                                    Reprocess (overwrite existing)
+                                    Reprocess Payroll
+                                </Button>
+                            ) : (
+                                <Button
+                                    className="w-full gap-2"
+                                    size="lg"
+                                    onClick={() => runProcess(false)}
+                                    disabled={!companyPolicy || statusLoading}
+                                >
+                                    <IconPlayerPlay className="size-4" />
+                                    Run Processing
                                 </Button>
                             )}
+                            <AlertDialog open={confirmReprocess} onOpenChange={setConfirmReprocess}>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Reprocess payroll?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This replaces the existing payroll for {processedCount} employees in{" "}
+                                            {new Date(year, month - 1).toLocaleString("en-US", { month: "long", year: "numeric" })} and
+                                            recalculates everyone from the current attendance, salary and employee data.
+                                            Advance installments taken by the old run are released and re-applied. Months that
+                                            are already approved or paid cannot be reprocessed.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={() => void runProcess(true)}>Reprocess</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                         </div>
                     )}
 

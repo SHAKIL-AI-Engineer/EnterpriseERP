@@ -11,6 +11,7 @@ import { payrollService } from "@/lib/services/payroll"
 import { companyService, type Company } from "@/lib/services/company"
 import { companyGuidFromSelection } from "@/lib/payroll-utils"
 import { PayrollStatusBadge } from "@/components/payroll/payroll-status-badge"
+import { headerCompany } from "@/lib/company-filter-scope"
 
 export default function PayrollPage() {
   const nextPayDay = startOfMonth(addMonths(new Date(), 1))
@@ -28,7 +29,7 @@ export default function PayrollPage() {
   React.useEffect(() => {
     companyService.getAll().then(async (list) => {
       setCompanies(list)
-      const first = list[0]
+      const first = headerCompany(list)
       if (!first) return
       const guid = first.entityId
       try {

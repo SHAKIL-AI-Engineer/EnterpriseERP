@@ -1,12 +1,11 @@
 "use client"
 
 import * as React from "react"
+import { cn } from "cn"
 import { Progress as ProgressPrimitive } from "radix-ui"
 
-import { cn } from "@/lib/utils"
-
 interface ProgressProps extends React.ComponentProps<typeof ProgressPrimitive.Root> {
-  indicatorClassName?: string;
+  indicatorClassName?: string
 }
 
 function Progress({
@@ -19,7 +18,7 @@ function Progress({
     <ProgressPrimitive.Root
       data-slot="progress"
       className={cn(
-        "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
+        "relative flex h-3 w-full items-center overflow-x-hidden rounded-4xl bg-muted",
         className
       )}
       {...props}

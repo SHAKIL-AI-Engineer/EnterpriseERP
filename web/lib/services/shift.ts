@@ -156,7 +156,28 @@ function unwrap<T>(response: { data: unknown }): T {
   return unwrapApiData<T>(response.data);
 }
 
+export interface RosterShift { id: string; name: string; startTime: string; endTime: string; isCrossDay: boolean; isDefault: boolean }
+/** source: Temporary, Regular, Default, or null when no shift applies. */
+export interface RosterDay { date: string; shiftId: string | null; shiftName: string | null; source: "Temporary" | "Regular" | "Default" | null; temporaryId: string | null; reason: string | null }
+export interface RosterEmployee { employeeId: string; regularShiftId: string | null; regularShiftName: string | null; days: RosterDay[] }
+export interface ShiftRoster { fromDate: string; toDate: string; shifts: RosterShift[]; employees: RosterEmployee[] }
+/** shiftId null puts the day back on the regular shift. */
+export interface ShiftRosterChange { employeeId: string; date: string; shiftId: string | null }
+export interface SaveShiftRosterResult { created: number; updated: number; removed: number; unchanged: number }
+
 export const shiftService = {
+  /** Each employee's shift per day: temporary, else regular, else the company default. */
+  getShiftRoster: async (body: { companyId: string; fromDate: string; toDate: string; employeeIds: string[] }) => {
+    const response = await api.post('shift-roster/query', body);
+    return unwrap<ShiftRoster>(response);
+  },
+
+  /** Saves day changes as temporary shifts in one request. */
+  saveShiftRoster: async (body: { companyId: string; changes: ShiftRosterChange[]; reason?: string | null }) => {
+    const response = await api.post('shift-roster', body);
+    return unwrap<SaveShiftRosterResult>(response);
+  },
+
   getShifts: async (params?: { companyId?: string }) => {
     const url = params?.companyId ? `shifts?companyId=${params.companyId}` : 'shifts';
     const response = await api.get(url);

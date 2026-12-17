@@ -28,6 +28,8 @@ export interface BillSummaryDto {
 export interface BillResponseDto {
   summary: BillSummaryDto
   records: BillDto[]
+  /** Daily: paid from this sheet. Salary: the payroll policy adds the month's bills to salary. */
+  payMode: "Daily" | "Salary"
 }
 
 function mapRecord(r: BillDto & { tiffinCount?: number | null }): BillDto {
@@ -72,10 +74,12 @@ const createBillService = (endpoint: string) => ({
     const raw = unwrapResponse<{
       summary: BillSummaryDto
       records: BillDto[]
+      payMode?: string | null
     }>(response)
     return {
       summary: raw.summary,
       records: (raw.records ?? []).map(mapRecord),
+      payMode: raw.payMode === "Salary" ? "Salary" : "Daily",
     }
   },
   process: async (data: {

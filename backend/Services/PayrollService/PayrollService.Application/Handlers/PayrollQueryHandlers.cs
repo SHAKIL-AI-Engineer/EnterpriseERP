@@ -17,8 +17,8 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
         GetEmployeePayrollQuery query,
         CancellationToken cancellationToken)
     {
-        var employees = await employeeServiceClient.GetActiveEmployeesAsync(query.CompanyId, cancellationToken);
-        var employeeMap = employees.ToDictionary(x => x.EmployeeId);
+        var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
+        // Period roster: includes employees who left during the month.
 
         var rows = db.EmployeePayrolls
             .Where(x => x.CompanyId == query.CompanyId && x.YearNo == query.YearNo && x.MonthNo == query.MonthNo &&
@@ -51,8 +51,8 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
         GetSalarySheetQuery query,
         CancellationToken cancellationToken)
     {
-        var employees = await employeeServiceClient.GetActiveEmployeesAsync(query.CompanyId, cancellationToken);
-        var employeeMap = employees.ToDictionary(x => x.EmployeeId);
+        var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
+        // Period roster: includes employees who left during the month.
 
         var result = db.EmployeePayrolls
             .Where(x => x.CompanyId == query.CompanyId && x.YearNo == query.YearNo && x.MonthNo == query.MonthNo)
@@ -75,14 +75,25 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
                     query.LineId,
                     query.SearchTerm);
             })
+            .ToList();
+
+        // Earnings lines for the listed payslips in one query, indexed by payslip.
+        var payrollIds = result.Select(x => x.Id).ToList();
+        var earnings = db.PayrollEarnings
+            .Where(e => payrollIds.Contains(e.EmployeePayrollId))
+            .ToList()
+            .GroupBy(e => e.EmployeePayrollId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<PayrollEarning>)g.ToList());
+
+        var rows = result
             .Select(x =>
             {
                 employeeMap.TryGetValue(x.EmployeeId, out var employee);
-                return PayrollEnrichmentHelper.ToSalarySheetRow(x, employee);
+                return PayrollEnrichmentHelper.ToSalarySheetRow(x, employee, earnings.GetValueOrDefault(x.Id));
             })
             .ToList();
 
-        return ApiResponse<IReadOnlyList<SalarySheetRowDto>>.Ok(result);
+        return ApiResponse<IReadOnlyList<SalarySheetRowDto>>.Ok(rows);
     }
 
     public Task<ApiResponse<PayslipDto>> Handle(GetPayslipQuery query, CancellationToken cancellationToken) =>
@@ -95,13 +106,13 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
         GetBankSheetQuery query,
         CancellationToken cancellationToken)
     {
-        var employees = await employeeServiceClient.GetActiveEmployeesAsync(query.CompanyId, cancellationToken);
+        var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
         var result = db.EmployeePayrolls
             .Where(x => x.CompanyId == query.CompanyId && x.YearNo == query.YearNo && x.MonthNo == query.MonthNo)
             .ToList()
             .Select(x =>
             {
-                var employee = employees.FirstOrDefault(e => e.EmployeeId == x.EmployeeId);
+                var employee = employeeMap.GetValueOrDefault(x.EmployeeId);
                 return new BankSheetRowDto(
                     x.EmployeeId,
                     employee?.BankAccountNo ?? string.Empty,
@@ -134,8 +145,8 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
         GetPayrollSummaryBreakdownQuery query,
         CancellationToken cancellationToken)
     {
-        var employees = await employeeServiceClient.GetActiveEmployeesAsync(query.CompanyId, cancellationToken);
-        var employeeMap = employees.ToDictionary(x => x.EmployeeId);
+        var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
+        // Period roster: includes employees who left during the month.
         var payrollRows = db.EmployeePayrolls
             .Where(x => x.CompanyId == query.CompanyId && x.YearNo == query.YearNo && x.MonthNo == query.MonthNo)
             .ToList();

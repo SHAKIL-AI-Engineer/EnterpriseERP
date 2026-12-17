@@ -8,6 +8,8 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
   Rejected: "destructive",
   Locked: "destructive",
   Open: "outline",
+  Running: "default",
+  Closed: "secondary",
 };
 
 export function PayrollStatusBadge({ status }: { status: string }) {

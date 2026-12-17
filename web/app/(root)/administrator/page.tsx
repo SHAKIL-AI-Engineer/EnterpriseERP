@@ -5,193 +5,303 @@ import Link from "next/link";
 import {
   IconActivity,
   IconAlertTriangle,
-  IconArrowUpRight,
+  IconArrowRight,
   IconBug,
   IconClipboardCheck,
   IconDatabase,
   IconFileText,
   IconLock,
+  IconLockOpen,
+  IconReceipt2,
+  IconRefresh,
   IconShieldCheck,
+  IconUserCheck,
+  IconUserPlus,
+  IconUserQuestion,
   IconUsers,
 } from "@tabler/icons-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { authService, type RoleDetails, type User } from "@/lib/services/auth";
-import { administratorService, type AdministratorOverview } from "@/lib/services/administrator";
-import { useAuth } from "@/components/providers/auth-provider";
 
-const adminServices = [
-  {
-    title: "User management",
-    description: "Create accounts, assign roles, manage company access, and review sign-in history.",
-    href: "/administrator/users",
-    icon: IconUsers,
-    label: "Identity",
-    tone: "text-blue-500 bg-blue-500/10",
-  },
-  {
-    title: "Roles & permissions",
-    description: "Configure role membership and the permissions available to each role.",
-    href: "/administrator/permissions",
-    icon: IconLock,
-    label: "Access control",
-    tone: "text-violet-500 bg-violet-500/10",
-  },
-  {
-    title: "Approval system",
-    description: "Review pending approval requests and make decisions with an audit trail.",
-    href: "/administrator/approvals",
-    icon: IconClipboardCheck,
-    label: "Workflow",
-    tone: "text-amber-600 bg-amber-500/10",
-  },
-  {
-    title: "System logs",
-    description: "Search persistent API audit events by level, request path, trace ID, and user.",
-    href: "/administrator/logs",
-    icon: IconFileText,
-    label: "Observability",
-    tone: "text-cyan-600 bg-cyan-500/10",
-  },
-  {
-    title: "Error handling",
-    description: "Investigate failed requests, record resolution notes, and reopen incidents.",
-    href: "/administrator/errors",
-    icon: IconAlertTriangle,
-    label: "Reliability",
-    tone: "text-orange-600 bg-orange-500/10",
-  },
-  {
-    title: "System bugs",
-    description: "Report problems, assign priorities, and track investigation and resolution.",
-    href: "/administrator/bugs",
-    icon: IconBug,
-    label: "Issue tracking",
-    tone: "text-rose-600 bg-rose-500/10",
-  },
-];
+import { Button } from "@/components/ui/button";
+import {
+  AdminPageHeader,
+  AdminPanel,
+  AdminStats,
+  EmptyState,
+  InitialsAvatar,
+  StatusPill,
+  relativeTime,
+  useIsSuperAdmin,
+} from "@/components/administrator/admin-ui";
+import { authService, type RoleDetails, type User } from "@/lib/services/auth";
+import { administratorService, type AdministratorEvent, type AdministratorOverview } from "@/lib/services/administrator";
+import { cn } from "@/lib/utils";
 
 export default function AdministratorDashboardPage() {
-  const { hasAnyRole } = useAuth();
+  const superAdmin = useIsSuperAdmin();
   const [users, setUsers] = React.useState<User[]>([]);
   const [roles, setRoles] = React.useState<RoleDetails[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [loadError, setLoadError] = React.useState(false);
   const [overview, setOverview] = React.useState<AdministratorOverview | null>(null);
+  const [errors, setErrors] = React.useState<AdministratorEvent[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState<string[]>([]);
 
-  React.useEffect(() => {
-    let current = true;
-    Promise.all([authService.getUsers(), authService.getRoles(), administratorService.getOverview()])
-      .then(([userRows, roleRows, operationTotals]) => {
-        if (!current) return;
-        setUsers(userRows);
-        setRoles(roleRows);
-        setOverview(operationTotals);
-      })
-      .catch(() => {
-        if (current) setLoadError(true);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => { current = false; };
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const [u, r, o, e] = await Promise.allSettled([
+      authService.getUsers(),
+      authService.getRoles(),
+      administratorService.getOverview(),
+      administratorService.getLogs({ errorsOnly: true, unresolvedOnly: true, limit: 5 }),
+    ]);
+    setUsers(u.status === "fulfilled" ? u.value : []);
+    setRoles(r.status === "fulfilled" ? r.value : []);
+    setOverview(o.status === "fulfilled" ? o.value : null);
+    setErrors(e.status === "fulfilled" ? e.value : []);
+    setFailed([
+      u.status === "rejected" && "users",
+      r.status === "rejected" && "roles",
+      o.status === "rejected" && "operations",
+    ].filter(Boolean) as string[]);
+    setLoading(false);
   }, []);
 
-  const activeUsers = users.filter((user) => user.isActive).length;
-  const stats = [
-    { title: "Total users", value: users.length, detail: `${activeUsers} active accounts`, icon: IconUsers },
-    { title: "Roles", value: roles.length, detail: "Configured access groups", icon: IconShieldCheck },
-    { title: "Locked accounts", value: users.filter((user) => user.isLocked).length, detail: "Require administrator review", icon: IconLock },
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const active = users.filter((u) => u.isActive && u.status !== 0);
+  const pending = users.filter((u) => u.status === 0);
+  const locked = users.filter((u) => u.isLocked);
+  const twoFactor = users.filter((u) => u.twoFactorEnabled).length;
+  const recent = [...users]
+    .filter((u) => u.lastLoginAt)
+    .sort((a, b) => String(b.lastLoginAt).localeCompare(String(a.lastLoginAt)))
+    .slice(0, 6);
+  const roleRows = [...roles].sort((a, b) => b.userCount - a.userCount);
+  const maxRole = Math.max(1, ...roleRows.map((r) => r.userCount));
+
+  const attention = [
+    pending.length > 0 && {
+      icon: IconUserQuestion,
+      tone: "amber" as const,
+      text: `${pending.length} account${pending.length > 1 ? "s" : ""} waiting for approval`,
+      href: "/administrator/users",
+    },
+    locked.length > 0 && {
+      icon: IconLock,
+      tone: "red" as const,
+      text: `${locked.length} locked account${locked.length > 1 ? "s" : ""}`,
+      href: "/administrator/users",
+    },
+    (overview?.unresolvedErrors ?? 0) > 0 && {
+      icon: IconAlertTriangle,
+      tone: "red" as const,
+      text: `${overview!.unresolvedErrors} unresolved request error${overview!.unresolvedErrors > 1 ? "s" : ""}`,
+      href: "/administrator/errors",
+    },
+    (overview?.openBugs ?? 0) > 0 && {
+      icon: IconBug,
+      tone: "amber" as const,
+      text: `${overview!.openBugs} open bug report${overview!.openBugs > 1 ? "s" : ""}`,
+      href: "/administrator/bugs",
+    },
+  ].filter(Boolean) as { icon: React.ElementType; tone: "amber" | "red"; text: string; href: string }[];
+
+  const shortcuts = [
+    { title: "Add a user", href: "/administrator/users", icon: IconUserPlus },
+    { title: "Roles & permissions", href: "/administrator/permissions", icon: IconLock },
+    { title: "Pending approvals", href: "/administrator/approvals", icon: IconClipboardCheck },
+    { title: "System logs", href: "/administrator/logs", icon: IconFileText },
+    ...(superAdmin
+      ? [
+          { title: "Payroll policies", href: "/administrator/payroll-policies", icon: IconReceipt2 },
+          { title: "Database backups", href: "/administrator/database", icon: IconDatabase },
+        ]
+      : []),
   ];
 
   return (
-    <div className="space-y-7">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Identity overview">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Card key={stat.title}>
-              <CardContent className="flex items-start justify-between p-5">
-                <div>
-                  <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  <p className="mt-2 text-3xl font-semibold tracking-tight">
-                    {loading || loadError ? <span className="text-muted-foreground">—</span> : stat.value.toLocaleString()}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{loadError ? "Totals unavailable" : stat.detail}</p>
-                </div>
-                <span className="rounded-xl bg-blue-500/10 p-3 text-blue-600 dark:text-blue-300"><Icon className="size-5" /></span>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </section>
+    <div className="space-y-5">
+      <AdminPageHeader
+        title="Overview"
+        description="Who can sign in, what needs your attention, and how the system is running."
+        actions={
+          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+            <IconRefresh className={cn("mr-2 size-4", loading && "animate-spin")} />
+            Refresh
+          </Button>
+        }
+      />
 
-      {loadError && (
-        <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
-          User and role totals could not be loaded. Open the relevant section to retry.
+      {failed.length > 0 && !loading && (
+        <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-300">
+          Could not load {failed.join(", ")}. The rest of the page is up to date; use Refresh to retry.
         </div>
       )}
 
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold">Administration services</h2>
-            <p className="text-sm text-muted-foreground">Choose a service to continue.</p>
-          </div>
-          <Badge variant="outline" className="hidden gap-1 sm:inline-flex"><IconActivity className="size-3.5" /> 6 services</Badge>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {adminServices.map((service) => {
-            const Icon = service.icon;
-            return (
-              <Link key={service.href} href={service.href} className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
-                <Card className="h-full transition-colors group-hover:border-primary/40 group-hover:bg-muted/30">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className={`rounded-xl p-2.5 ${service.tone}`}><Icon className="size-5" /></span>
-                      <Badge variant="secondary" className="font-normal">{service.label}</Badge>
-                    </div>
-                    <CardTitle className="flex items-center gap-2 pt-2 text-base">
-                      {service.title}<IconArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                    </CardTitle>
-                    <CardDescription className="min-h-10">{service.description}</CardDescription>
-                  </CardHeader>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      <AdminStats
+        loading={loading}
+        items={[
+          { label: "Active users", value: active.length, hint: `${users.length} accounts in total`, icon: IconUserCheck, tone: "green" },
+          { label: "Waiting for approval", value: pending.length, hint: "New account requests", icon: IconUserQuestion, tone: "amber" },
+          { label: "Locked accounts", value: locked.length, hint: "Too many failed sign-ins", icon: IconLock, tone: "red" },
+          {
+            label: "Two-step sign-in",
+            value: users.length ? `${Math.round((twoFactor / users.length) * 100)}%` : "—",
+            hint: `${twoFactor} of ${users.length} users`,
+            icon: IconShieldCheck,
+            tone: "blue",
+          },
+        ]}
+      />
 
-      <section className="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">System configuration</CardTitle>
-            <CardDescription>Administrator-only configuration tools.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
-            {hasAnyRole(["SuperAdmin"]) && <Link href="/administrator/payroll-policies" className="flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50">
-              <IconShieldCheck className="size-5 text-muted-foreground" />
-              <span className="min-w-0"><span className="block text-sm font-medium">Payroll policies</span><span className="text-xs text-muted-foreground">SuperAdmin access</span></span>
-            </Link>}
-            <Link href="/administrator/database" className="flex items-center gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50">
-              <IconDatabase className="size-5 text-muted-foreground" />
-              <span className="min-w-0"><span className="block text-sm font-medium">Database management</span><span className="text-xs text-muted-foreground">Inspect system data</span></span>
-            </Link>
-          </CardContent>
-        </Card>
-        <Card className="border-primary/20 bg-primary/[0.03]">
-          <CardHeader>
-            <CardTitle className="text-base">Operational status</CardTitle>
-            <CardDescription>Live totals from the Administrator service.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <p className="flex justify-between gap-2"><span>Recorded requests in 24 hours</span><strong>{overview?.requestsLast24Hours.toLocaleString() ?? "—"}</strong></p>
-            <p className="flex justify-between gap-2"><span>Unresolved request errors</span><strong>{overview?.unresolvedErrors.toLocaleString() ?? "—"}</strong></p>
-            <p className="flex justify-between gap-2"><span>Open bug reports</span><strong>{overview?.openBugs.toLocaleString() ?? "—"}</strong></p>
-          </CardContent>
-        </Card>
-      </section>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <AdminPanel title="Needs attention" description="Cleared items disappear from this list.">
+          {loading ? (
+            <p className="p-4 text-sm text-muted-foreground">Checking…</p>
+          ) : attention.length === 0 ? (
+            <EmptyState icon={IconShieldCheck} title="All clear" description="No pending accounts, locked users, open errors or bugs." />
+          ) : (
+            <ul className="divide-y">
+              {attention.map((a) => (
+                <li key={a.text}>
+                  <Link href={a.href} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/40">
+                    <span
+                      className={cn(
+                        "flex size-8 items-center justify-center rounded-lg",
+                        a.tone === "red" ? "bg-rose-500/10 text-rose-600 dark:text-rose-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                      )}
+                    >
+                      <a.icon className="size-4" />
+                    </span>
+                    <span className="flex-1">{a.text}</span>
+                    <IconArrowRight className="size-4 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </AdminPanel>
+
+        <AdminPanel
+          title="Users by role"
+          description={`${roles.length} roles configured`}
+          toolbar={
+            <Button asChild variant="ghost" size="sm" className="h-8">
+              <Link href="/administrator/permissions">Manage</Link>
+            </Button>
+          }
+        >
+          {roleRows.length === 0 ? (
+            <p className="p-4 text-sm text-muted-foreground">{loading ? "Loading…" : "No roles found."}</p>
+          ) : (
+            <ul className="space-y-2.5 p-4">
+              {roleRows.slice(0, 8).map((r) => (
+                <li key={r.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="truncate">{r.name}</span>
+                    <span className="tabular-nums text-muted-foreground">{r.userCount}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary/70" style={{ width: `${(r.userCount / maxRole) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+              {roleRows.length > 8 && <li className="text-xs text-muted-foreground">+{roleRows.length - 8} more roles</li>}
+            </ul>
+          )}
+        </AdminPanel>
+
+        <AdminPanel title="System health" description={overview ? `Source: ${overview.source}` : "Administrator service"}>
+          <ul className="divide-y text-sm">
+            <HealthRow icon={IconActivity} label="Requests in the last 24 hours" value={overview?.requestsLast24Hours} href="/administrator/logs" />
+            <HealthRow icon={IconAlertTriangle} label="Unresolved errors" value={overview?.unresolvedErrors} href="/administrator/errors" warn />
+            <HealthRow icon={IconBug} label="Open bug reports" value={overview?.openBugs} href="/administrator/bugs" warn />
+          </ul>
+          {errors.length > 0 && (
+            <div className="border-t px-4 py-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Latest unresolved errors</p>
+              <ul className="space-y-1.5">
+                {errors.slice(0, 3).map((e) => (
+                  <li key={e.id} className="flex items-center gap-2 text-xs">
+                    <StatusPill tone={e.statusCode >= 500 ? "red" : "amber"}>{e.statusCode}</StatusPill>
+                    <span className="truncate font-mono" title={e.path}>
+                      {e.method} {e.path}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </AdminPanel>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <AdminPanel
+          title="Recent sign-ins"
+          toolbar={
+            <Button asChild variant="ghost" size="sm" className="h-8">
+              <Link href="/administrator/users">All users</Link>
+            </Button>
+          }
+        >
+          {recent.length === 0 ? (
+            <EmptyState icon={IconUsers} title={loading ? "Loading…" : "No sign-ins recorded yet"} />
+          ) : (
+            <ul className="divide-y">
+              {recent.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <InitialsAvatar name={u.fullName || u.username} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{u.fullName || u.username}</p>
+                    <p className="truncate text-xs text-muted-foreground">{u.roles.join(", ") || "No role"}</p>
+                  </div>
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">{relativeTime(u.lastLoginAt)}</span>
+                  {u.isLocked ? (
+                    <StatusPill tone="red">Locked</StatusPill>
+                  ) : u.twoFactorEnabled ? (
+                    <StatusPill tone="green">2-step</StatusPill>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </AdminPanel>
+
+        <AdminPanel title="Shortcuts">
+          <div className="grid grid-cols-2 gap-2 p-3">
+            {shortcuts.map((s) => (
+              <Link
+                key={s.href + s.title}
+                href={s.href}
+                className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-muted/40"
+              >
+                <s.icon className="size-4 text-primary" />
+                <span className="truncate">{s.title}</span>
+              </Link>
+            ))}
+          </div>
+          {!superAdmin && (
+            <p className="flex items-center gap-1.5 border-t px-4 py-2.5 text-xs text-muted-foreground">
+              <IconLockOpen className="size-3.5" />
+              Payroll policies, database tools and Superadmin accounts are managed by Superadmins.
+            </p>
+          )}
+        </AdminPanel>
+      </div>
     </div>
+  );
+}
+
+function HealthRow({ icon: Icon, label, value, href, warn }: { icon: React.ElementType; label: string; value?: number; href: string; warn?: boolean }) {
+  const bad = warn && (value ?? 0) > 0;
+  return (
+    <li>
+      <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40">
+        <Icon className={cn("size-4", bad ? "text-rose-500" : "text-muted-foreground")} />
+        <span className="flex-1">{label}</span>
+        <strong className={cn("tabular-nums", bad && "text-rose-600 dark:text-rose-400")}>{value?.toLocaleString() ?? "—"}</strong>
+      </Link>
+    </li>
   );
 }

@@ -167,7 +167,7 @@ export default function OTDeductionLogPage() {
         }
     ]
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         setIsLoading(true)
         try {
             const params: any = {}

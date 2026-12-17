@@ -9,8 +9,23 @@ import {
     IconDotsVertical,
     IconUserPlus,
     IconLoader,
-    IconUsers
+    IconUsers,
+    IconCrown,
+    IconLock,
+    IconUserCheck,
+    IconUserQuestion,
 } from "@tabler/icons-react"
+import {
+    AdminPageHeader,
+    AdminPanel,
+    AdminStats,
+    InitialsAvatar,
+    PRIVILEGED_ROLES,
+    StatusPill,
+    formatAdminTime,
+    relativeTime,
+    useIsSuperAdmin,
+} from "@/components/administrator/admin-ui"
 import { Button } from "@/components/ui/button"
 import { DataTable } from "@/components/data-table"
 import { ColumnDef } from "@tanstack/react-table"
@@ -55,6 +70,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export default function UsersPage() {
+    const superAdmin = useIsSuperAdmin()
     const [users, setUsers] = React.useState<User[]>([])
     const [isLoading, setIsLoading] = React.useState(true)
     const [isRefreshing, setIsRefreshing] = React.useState(false)
@@ -110,7 +126,6 @@ export default function UsersPage() {
             const [userData, rolesData] = await Promise.all([
                 authService.getUsers(),
                 authService.getRoles(),
-                new Promise(resolve => setTimeout(resolve, 800))
             ])
             setUsers(userData)
             setRoles(rolesData)
@@ -346,57 +361,96 @@ export default function UsersPage() {
         }
     }
 
+    // Superadmin accounts are changed only by a Superadmin (the Auth service refuses it too).
+    const isProtected = (user: User) => !superAdmin && (user.roles ?? []).includes("SuperAdmin")
+    const grantableRoles = roles.filter((r) => superAdmin || !PRIVILEGED_ROLES.includes(r.name))
+
+    const toggleActive = async (user: User) => {
+        const activate = !user.isActive || user.status === 0
+        const result = await authService.updateUserStatus(user.id, { status: activate ? 1 : 2, isActive: activate })
+        if (result.success) {
+            toast.success(activate ? `${user.fullName || user.username} can sign in again` : `${user.fullName || user.username} can no longer sign in`)
+            fetchUsers(true)
+        } else {
+            toast.error(result.message)
+        }
+    }
+
     const columns: ColumnDef<User>[] = [
         {
             accessorKey: "fullName",
-            header: "User Details",
+            header: "User",
             cell: ({ row }) => {
                 const user = row.original
                 return (
                     <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-xs font-medium">
-                            {user.fullName ? user.fullName[0] : user.username[0].toUpperCase()}
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="text-sm font-medium">{user.fullName || user.username}</span>
-                            <span className="text-xs text-muted-foreground">{user.email}</span>
+                        <InitialsAvatar name={user.fullName || user.username} />
+                        <div className="flex min-w-0 flex-col">
+                            <span className="truncate text-sm font-medium">{user.fullName || user.username}</span>
+                            <span className="truncate text-xs text-muted-foreground">
+                                @{user.username}
+                                {user.email ? ` · ${user.email}` : ""}
+                            </span>
                         </div>
                     </div>
                 )
             }
-        },
-        {
-            accessorKey: "username",
-            header: "Username",
         },
         {
             accessorKey: "roles",
             header: "Roles",
             cell: ({ row }) => {
-                const roles = row.getValue("roles") as string[]
+                const userRoles = row.getValue("roles") as string[]
                 return (
                     <div className="flex flex-wrap gap-1">
-                                {roles.length > 0 ? roles.map(role => (
-                                    <Badge key={role} variant="outline" className="text-[10px] py-0">
-                                        {role}
-                                    </Badge>
-                                )) : (
-                                    <span className="text-xs text-muted-foreground">—</span>
+                        {userRoles.length > 0 ? userRoles.map(role => (
+                            <span
+                                key={role}
+                                className={cn(
+                                    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+                                    role === "SuperAdmin"
+                                        ? "bg-amber-500/10 text-amber-700 ring-amber-600/20 dark:text-amber-400"
+                                        : role === "Admin"
+                                            ? "bg-sky-500/10 text-sky-700 ring-sky-600/20 dark:text-sky-400"
+                                            : "bg-muted text-foreground/80 ring-border",
                                 )}
+                            >
+                                {role === "SuperAdmin" && <IconCrown className="size-3" />}
+                                {role}
+                            </span>
+                        )) : (
+                            <span className="text-xs text-muted-foreground">No role</span>
+                        )}
                     </div>
                 )
             }
         },
         {
+            accessorKey: "lastLoginAt",
+            header: "Last sign-in",
+            cell: ({ row }) => (
+                <span className="whitespace-nowrap text-xs text-muted-foreground" title={formatAdminTime(row.original.lastLoginAt)}>
+                    {relativeTime(row.original.lastLoginAt)}
+                </span>
+            ),
+        },
+        {
+            id: "security",
+            header: "Security",
+            cell: ({ row }) => (
+                <div className="flex flex-wrap gap-1">
+                    {row.original.twoFactorEnabled ? <StatusPill tone="green">2-step on</StatusPill> : <StatusPill>2-step off</StatusPill>}
+                    {row.original.isLocked && <StatusPill tone="red">Locked</StatusPill>}
+                </div>
+            ),
+        },
+        {
             accessorKey: "isActive",
             header: "Status",
             cell: ({ row }) => {
-                const isActive = row.getValue("isActive") as boolean
-                return (
-                    <Badge variant={isActive ? "default" : "destructive"} className="text-[10px]">
-                        {isActive ? "Active" : "Inactive"}
-                    </Badge>
-                )
+                const user = row.original
+                if (user.status === 0) return <StatusPill tone="amber" dot>Pending</StatusPill>
+                return user.isActive ? <StatusPill tone="green" dot>Active</StatusPill> : <StatusPill tone="red" dot>Inactive</StatusPill>
             }
         },
         {
@@ -409,46 +463,24 @@ export default function UsersPage() {
         },
         {
             id: "actions",
-            header: "Actions",
+            header: "",
             cell: ({ row }) => {
                 const user = row.original
+                const locked = isProtected(user)
                 return (
                     <div className="text-right">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${user.fullName || user.username}`}>
                                     <IconDotsVertical className="size-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
+                            <DropdownMenuContent align="end" className="w-52">
+                                {locked && (
+                                    <p className="px-2 py-1.5 text-xs text-muted-foreground">Superadmin account: only a Superadmin can change it.</p>
+                                )}
                                 <DropdownMenuItem
-                                    onClick={() => {
-                                        setSelectedUser(user)
-                                        setTargetRole("")
-                                        setIsRoleDialogOpen(true)
-                                    }}
-                                >
-                                    Assign Role
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => openCompanyAssignment(user)}
-                                >
-                                    Branch Access
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => openLoginHistory(user)}
-                                >
-                                    Login History
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => {
-                                    setSelectedUser(user)
-                                    setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
-                                    setPasswordError("")
-                                    setIsPasswordDialogOpen(true)
-                                }}>
-                                    Change Password
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
+                                    disabled={locked}
                                     onClick={() => {
                                         setSelectedUser(user)
                                         setEditForm({
@@ -459,15 +491,39 @@ export default function UsersPage() {
                                         setIsEditDialogOpen(true)
                                     }}
                                 >
-                                    Edit
+                                    Edit details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    disabled={locked}
+                                    onClick={() => {
+                                        setSelectedUser(user)
+                                        setTargetRole("")
+                                        setIsRoleDialogOpen(true)
+                                    }}
+                                >
+                                    Roles
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled={locked} onClick={() => openCompanyAssignment(user)}>
+                                    Company access
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled={locked} onClick={() => {
+                                    setSelectedUser(user)
+                                    setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
+                                    setPasswordError("")
+                                    setIsPasswordDialogOpen(true)
+                                }}>
+                                    Reset password
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => openLoginHistory(user)}>
+                                    Sign-in history
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
-                                    className="text-destructive opacity-50 pointer-events-none"
-                                    disabled
-                                    title="Delete user is not available in Auth API v1"
+                                    disabled={locked}
+                                    className={user.isActive && user.status !== 0 ? "text-destructive focus:text-destructive" : undefined}
+                                    onClick={() => toggleActive(user)}
                                 >
-                                    Delete
+                                    {user.status === 0 ? "Approve and activate" : user.isActive ? "Deactivate" : "Activate"}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -479,61 +535,57 @@ export default function UsersPage() {
 
     const stats = {
         total: users.length,
-        active: users.filter(u => u.isActive).length,
-        inactive: users.filter(u => !u.isActive).length,
+        active: users.filter(u => u.isActive && u.status !== 0).length,
+        inactive: users.filter(u => !u.isActive && u.status !== 0).length,
+        pending: users.filter(u => u.status === 0).length,
+        locked: users.filter(u => u.isLocked).length,
     }
 
     return (
-        <div className="flex flex-col gap-6 p-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold">System Users</h1>
-                    <p className="text-sm text-muted-foreground">Manage user accounts and roles.</p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={() => fetchUsers(true)}
-                        disabled={isLoading || isRefreshing}
-                        size="sm"
-                    >
-                        <IconRefresh className={cn("size-4 mr-2", (isLoading || isRefreshing) && "animate-spin")} />
-                        Reload
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={() => setIsCreateDialogOpen(true)}
-                    >
-                        <IconUserPlus className="size-4 mr-2" />
-                        Add User
-                    </Button>
-                </div>
-            </div>
+        <div className="flex flex-col gap-5">
+            <AdminPageHeader
+                title="Users"
+                description="Create accounts, give them roles and company access, and control who can sign in."
+                actions={
+                    <>
+                        <Button variant="outline" size="sm" onClick={() => fetchUsers(true)} disabled={isLoading || isRefreshing}>
+                            <IconRefresh className={cn("size-4 mr-2", (isLoading || isRefreshing) && "animate-spin")} />
+                            Refresh
+                        </Button>
+                        <Button size="sm" onClick={() => setIsCreateDialogOpen(true)}>
+                            <IconUserPlus className="size-4 mr-2" />
+                            Add user
+                        </Button>
+                    </>
+                }
+            />
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <UserStat label="Total Users" value={stats.total.toString()} />
-                <UserStat label="Active" value={stats.active.toString()} />
-                <UserStat label="Inactive" value={stats.inactive.toString()} />
-                <UserStat label="Pending" value={users.filter(u => u.status === 0).length.toString()} />
-            </div>
+            <AdminStats
+                loading={isLoading}
+                items={[
+                    { label: "All users", value: stats.total, icon: IconUsers, tone: "blue" },
+                    { label: "Active", value: stats.active, hint: "Can sign in", icon: IconUserCheck, tone: "green" },
+                    { label: "Waiting for approval", value: stats.pending, icon: IconUserQuestion, tone: "amber" },
+                    { label: "Inactive or locked", value: stats.inactive + stats.locked, hint: `${stats.locked} locked`, icon: IconLock, tone: "red" },
+                ]}
+            />
 
-            <Card className="rounded-md">
+            <AdminPanel footer={superAdmin ? "Superadmin: you can manage every account, including administrators." : "Superadmin accounts can only be changed by a Superadmin, and only a Superadmin can grant the Admin or Superadmin role."}>
                 <DataTable
                     data={users}
                     columns={columns}
                     searchKey="fullName"
                     filterKey="accessState"
                     showTabs={true}
-                    enableSelection={true}
-                    enableDrag={true}
+                    enableSelection={false}
                     isLoading={isLoading || isRefreshing}
                     tabs={[
-                        { label: "Active List", value: "true" },
-                        { label: "Close List", value: "false" },
-                        { label: "Pending List", value: "pending" },
+                        { label: "Active", value: "true" },
+                        { label: "Inactive", value: "false" },
+                        { label: "Waiting for approval", value: "pending" },
                     ]}
                 />
-            </Card>
+            </AdminPanel>
 
             {/* Create Dialog */}
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
@@ -579,7 +631,7 @@ export default function UsersPage() {
                                 onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
                             >
                                 <option value="">Select a role</option>
-                                {roles.map(role => (
+                                {grantableRoles.map(role => (
                                     <option key={role.id} value={role.name}>{role.name}</option>
                                 ))}
                             </NativeSelect>
@@ -649,7 +701,7 @@ export default function UsersPage() {
                                 onChange={(e) => setTargetRole(e.target.value)}
                             >
                                 <option value="">Select a role</option>
-                                {roles.filter(r => !(selectedUser?.roles ?? []).includes(r.name)).map(role => (
+                                {grantableRoles.filter(r => !(selectedUser?.roles ?? []).includes(r.name)).map(role => (
                                     <option key={role.id} value={role.name}>{role.name}</option>
                                 ))}
                             </NativeSelect>

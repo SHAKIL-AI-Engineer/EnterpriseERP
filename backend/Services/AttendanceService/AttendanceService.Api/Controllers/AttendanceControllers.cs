@@ -19,6 +19,9 @@ namespace AttendanceService.Api.Controllers;
 [Authorize]
 public class AttendanceController(IMediator mediator, ITenantContext tenant) : ControllerBase
 {
+    /// <summary>Compliance users see overtime capped at 2 hours per day at read time.</summary>
+    private bool CapOvertimeAtComplianceLimit => User.IsInRole("Compliance");
+
     [HttpPost("process")]
     [Authorize(Policy = "Permission:attendance.process.write")]
     public async Task<ActionResult<ApiResponse<ProcessDailyAttendanceResult>>> Process(ProcessDailyAttendanceCommand command)
@@ -52,14 +55,14 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
         [FromQuery] AttendanceReportQueryParams q)
     {
         q.CompanyId = TenantCompanyResolver.ResolveCompanyId(tenant, q.CompanyId);
-        var data = await mediator.Send(new GetDailyReportQuery(q.ToFilter()));
+        var data = await mediator.Send(new GetDailyReportQuery(q.ToFilter(CapOvertimeAtComplianceLimit)));
         return Ok(ApiResponse<IReadOnlyList<DailyReportRowDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
     [HttpGet("daily-report/export/csv")]
     public async Task<IActionResult> ExportDailyReportCsv([FromQuery] AttendanceReportQueryParams q)
     {
-        var data = await mediator.Send(new GetDailyReportQuery(q.ToFilter()));
+        var data = await mediator.Send(new GetDailyReportQuery(q.ToFilter(CapOvertimeAtComplianceLimit)));
         var csv = BuildDailyReportCsv(data);
         return File(Encoding.UTF8.GetBytes(csv), "text/csv", $"daily-report-{BusinessTime.Now:yyyyMMdd}.csv");
     }
@@ -96,7 +99,7 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
         [FromQuery] int? employeeCard = null,
         [FromQuery] string? employeeId = null)
     {
-        var data = await mediator.Send(new GetJobCardQuery(q.ToFilter(), employeeCard, employeeId));
+        var data = await mediator.Send(new GetJobCardQuery(q.ToFilter(CapOvertimeAtComplianceLimit), employeeCard, employeeId));
         if (data is null)
         {
             return NotFound(ApiResponse<JobCardReportDto>.Fail(
@@ -111,8 +114,22 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     public async Task<ActionResult<ApiResponse<MissingEntriesReportDto>>> GetMissingEntries(
         [FromQuery] AttendanceReportQueryParams q)
     {
+        if (q.RangeTooLong)
+            return BadRequest(ApiResponse<MissingEntriesReportDto>.Fail($"Choose at most {AttendanceReportQueryParams.MaxListDays} days.", []));
         var data = await mediator.Send(new GetMissingEntriesQuery(q.ToFilter()));
         return Ok(ApiResponse<MissingEntriesReportDto>.Ok(data, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>Recorded days with punch times, for the Custom Attendance editor.</summary>
+    [HttpGet("custom-attendance")]
+    [Authorize(Policy = "Permission:attendance.read")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<CustomAttendanceRowDto>>>> GetCustomAttendance(
+        [FromQuery] AttendanceReportQueryParams q)
+    {
+        if (q.RangeTooLong)
+            return BadRequest(ApiResponse<IReadOnlyList<CustomAttendanceRowDto>>.Fail($"Choose at most {AttendanceReportQueryParams.MaxListDays} days.", []));
+        var data = await mediator.Send(new GetCustomAttendanceQuery(q.ToFilter()));
+        return Ok(ApiResponse<IReadOnlyList<CustomAttendanceRowDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
     [HttpGet("absenteeism-records")]
@@ -127,7 +144,7 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DailyOtSheetRowDto>>>> GetDailyOtSheet(
         [FromQuery] AttendanceReportQueryParams q)
     {
-        var data = await mediator.Send(new GetDailyOtSheetQuery(q.ToFilter()));
+        var data = await mediator.Send(new GetDailyOtSheetQuery(q.ToFilter(CapOvertimeAtComplianceLimit)));
         return Ok(ApiResponse<IReadOnlyList<DailyOtSheetRowDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
@@ -135,11 +152,12 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DailyOtSummaryRowDto>>>> GetDailyOtSummary(
         [FromQuery] AttendanceReportQueryParams q)
     {
-        var data = await mediator.Send(new GetDailyOtSummaryQuery(q.ToFilter()));
+        var data = await mediator.Send(new GetDailyOtSummaryQuery(q.ToFilter(CapOvertimeAtComplianceLimit)));
         return Ok(ApiResponse<IReadOnlyList<DailyOtSummaryRowDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
     [HttpPost("bulk-adjust")]
+    [Authorize(Policy = "Permission:attendance.write")]
     public async Task<ActionResult<ApiResponse<BulkAdjustResult>>> BulkAdjust(BulkAdjustAttendanceCommand command)
     {
         command = command with
@@ -204,6 +222,8 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     [HttpPatch("adjust")]
     public async Task<ActionResult<ApiResponse<bool>>> Adjust(ManualAdjustmentCommand command)
     {
+        // Recorded as the signed-in user, not whoever the request claims to be.
+        command = command with { AdminId = tenant.UserId ?? command.AdminId };
         var success = await mediator.Send(command);
         return Ok(ApiResponse<bool>.Ok(success, HttpContext.TraceIdentifier));
     }
@@ -211,8 +231,54 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     [HttpPatch("{id}/approve")]
     public async Task<ActionResult<ApiResponse<bool>>> Approve(Guid id, [FromQuery] Guid adminId)
     {
-        var success = await mediator.Send(new ApproveAttendanceCommand(id, adminId));
+        var success = await mediator.Send(new ApproveAttendanceCommand(id, tenant.UserId ?? adminId));
         return Ok(ApiResponse<bool>.Ok(success, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>How many of the month's daily records are approved (payroll needs all of them).</summary>
+    [HttpGet("month-approval")]
+    [Authorize(Policy = "Permission:attendance.read")]
+    public async Task<ActionResult<ApiResponse<MonthApprovalStatusDto>>> GetMonthApproval(
+        [FromQuery] Guid companyId,
+        [FromQuery] int year,
+        [FromQuery] int month,
+        CancellationToken ct)
+    {
+        if (!IsValidMonth(year, month)) return BadRequest(ApiResponse<MonthApprovalStatusDto>.Fail("Invalid year or month.", []));
+        var data = await mediator.Send(new GetMonthApprovalStatusQuery(companyId, year, month), ct);
+        return Ok(ApiResponse<MonthApprovalStatusDto>.Ok(data, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>Approves every daily record of the month. Approved days are skipped by Daily Process.</summary>
+    [HttpPost("month-approval/approve")]
+    public async Task<ActionResult<ApiResponse<MonthApprovalResultDto>>> ApproveMonth(ApproveAttendanceMonthCommand command, CancellationToken ct)
+    {
+        if (!IsValidMonth(command.Year, command.Month)) return BadRequest(ApiResponse<MonthApprovalResultDto>.Fail("Invalid year or month.", []));
+        var result = await mediator.Send(command with { ApprovedBy = tenant.UserId }, ct);
+        return Ok(ApiResponse<MonthApprovalResultDto>.Ok(result, HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>Withdraws the month's approval (payroll-locked days stay approved) so attendance can be corrected.</summary>
+    [HttpPost("month-approval/revoke")]
+    public async Task<ActionResult<ApiResponse<MonthApprovalResultDto>>> RevokeMonth(RevokeAttendanceMonthApprovalCommand command, CancellationToken ct)
+    {
+        if (!IsValidMonth(command.Year, command.Month)) return BadRequest(ApiResponse<MonthApprovalResultDto>.Fail("Invalid year or month.", []));
+        var result = await mediator.Send(command, ct);
+        return Ok(ApiResponse<MonthApprovalResultDto>.Ok(result, HttpContext.TraceIdentifier));
+    }
+
+    private static bool IsValidMonth(int year, int month) => year is >= 2000 and <= 2100 && month is >= 1 and <= 12;
+
+    /// <summary>Daily attendance totals for employees active today (management dashboard).</summary>
+    [HttpGet("dashboard")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<AttendanceDashboardDayDto>>>> GetDashboard(
+        [FromQuery] Guid companyId,
+        [FromQuery] DateTime fromDate,
+        [FromQuery] DateTime toDate,
+        CancellationToken ct)
+    {
+        var data = await mediator.Send(new GetAttendanceDashboardQuery(companyId, fromDate, toDate), ct);
+        return Ok(ApiResponse<IReadOnlyList<AttendanceDashboardDayDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
     [HttpGet("summary")]
@@ -297,6 +363,11 @@ public sealed class ManualEntryRequest
 
 public sealed class AttendanceReportQueryParams
 {
+    /// <summary>Longest range the per-day lists (missing punches, custom attendance) load at once.</summary>
+    public const int MaxListDays = 62;
+
+    public bool RangeTooLong => (ToDate.Date - FromDate.Date).TotalDays >= MaxListDays;
+
     public Guid CompanyId { get; set; }
     public DateTime FromDate { get; set; }
     public DateTime ToDate { get; set; }
@@ -310,7 +381,7 @@ public sealed class AttendanceReportQueryParams
     public string? EmployeeID { get; set; }
     public string? SearchTerm { get; set; }
 
-    public AttendanceFilterDto ToFilter()
+    public AttendanceFilterDto ToFilter(bool capOvertimeAtComplianceLimit = false)
     {
         var day = Date?.Date;
         var from = FromDate == default && day.HasValue ? day.Value : FromDate.Date;
@@ -337,7 +408,8 @@ public sealed class AttendanceReportQueryParams
             string.IsNullOrWhiteSpace(AttendanceStatus) ? null : AttendanceStatus.Trim(),
             string.IsNullOrWhiteSpace(EmployeeID) ? null : EmployeeID.Trim(),
             string.IsNullOrWhiteSpace(SearchTerm) ? null : SearchTerm.Trim(),
-            day ?? (from == to ? from : null));
+            day ?? (from == to ? from : null),
+            capOvertimeAtComplianceLimit);
     }
 }
 

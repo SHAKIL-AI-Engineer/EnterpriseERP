@@ -19,6 +19,9 @@ public sealed class WorkforceController(IMediator mediator, ITenantContext tenan
 {
     private Guid Company(Guid requested) => TenantCompanyResolver.ResolveCompanyId(tenant, requested);
 
+    /// <summary>Compliance users see overtime capped at 2 hours per day at read time.</summary>
+    private bool CapOvertimeAtComplianceLimit => User.IsInRole("Compliance");
+
     private ActionResult<ApiResponse<T>> Envelope<T>(T data) => Ok(ApiResponse<T>.Ok(data, HttpContext.TraceIdentifier));
 
     private string? UserName => User.FindFirstValue("name") ?? User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name;
@@ -31,7 +34,8 @@ public sealed class WorkforceController(IMediator mediator, ITenantContext tenan
         [FromQuery] AttendanceReportQueryParams q, [FromQuery] int year, [FromQuery] int month)
     {
         q.CompanyId = Company(q.CompanyId);
-        return Envelope(await mediator.Send(new GetMonthlySheetQuery(q.ToFilter(), year, month)));
+        return Envelope(await mediator.Send(new GetMonthlySheetQuery(
+            q.ToFilter(CapOvertimeAtComplianceLimit), year, month)));
     }
 
     /// <summary>Late arrivals and early departures in the range.</summary>
@@ -66,7 +70,8 @@ public sealed class WorkforceController(IMediator mediator, ITenantContext tenan
     public async Task<ActionResult<ApiResponse<IReadOnlyList<OtSheetRowDto>>>> OtSheet([FromQuery] AttendanceReportQueryParams q)
     {
         q.CompanyId = Company(q.CompanyId);
-        return Envelope(await mediator.Send(new GetOtSheetQuery(q.ToFilter(), PerDay: true)));
+        return Envelope(await mediator.Send(new GetOtSheetQuery(
+            q.ToFilter(CapOvertimeAtComplianceLimit), PerDay: true)));
     }
 
     /// <summary>OT totals per employee for the range (normally a month).</summary>
@@ -74,7 +79,8 @@ public sealed class WorkforceController(IMediator mediator, ITenantContext tenan
     public async Task<ActionResult<ApiResponse<IReadOnlyList<OtSheetRowDto>>>> MonthlyOtSheet([FromQuery] AttendanceReportQueryParams q)
     {
         q.CompanyId = Company(q.CompanyId);
-        return Envelope(await mediator.Send(new GetOtSheetQuery(q.ToFilter(), PerDay: false)));
+        return Envelope(await mediator.Send(new GetOtSheetQuery(
+            q.ToFilter(CapOvertimeAtComplianceLimit), PerDay: false)));
     }
 
     // ---- Extra OT manual ------------------------------------------------------

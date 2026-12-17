@@ -19,11 +19,14 @@ public sealed class AttendanceReportsExportController(
     IReportExportClient exporter,
     ITenantContext tenant) : ControllerBase
 {
+    /// <summary>Compliance users see overtime capped at 2 hours per day at read time.</summary>
+    private bool CapOvertimeAtComplianceLimit => User.IsInRole("Compliance");
+
     [HttpGet("daily-report/export.{format}")]
     public async Task<IActionResult> DailyReport([FromQuery] AttendanceReportQueryParams q, string format, CancellationToken ct)
     {
         q.CompanyId = TenantCompanyResolver.ResolveCompanyId(tenant, q.CompanyId);
-        var data = await mediator.Send(new GetDailyReportQuery(q.ToFilter()), ct);
+        var data = await mediator.Send(new GetDailyReportQuery(q.ToFilter(CapOvertimeAtComplianceLimit)), ct);
         var reportTitle = q.FromDate == q.ToDate
             ? $"Daily Attendance Report — {q.FromDate:yyyy-MM-dd}"
             : $"Daily Attendance Report — {q.FromDate:yyyy-MM-dd} to {q.ToDate:yyyy-MM-dd}";
@@ -66,7 +69,7 @@ public sealed class AttendanceReportsExportController(
         string format,
         CancellationToken ct)
     {
-        var data = await mediator.Send(new GetJobCardQuery(q.ToFilter(), employeeCard, employeeId), ct);
+        var data = await mediator.Send(new GetJobCardQuery(q.ToFilter(CapOvertimeAtComplianceLimit), employeeCard, employeeId), ct);
         if (data is null)
         {
             return NotFound();
@@ -145,7 +148,7 @@ public sealed class AttendanceReportsExportController(
     public Task<IActionResult> DailyOtSheet([FromQuery] AttendanceReportQueryParams q, string format, CancellationToken ct) =>
         ExportAsync("Daily OT Sheet", q, format, ct, async () =>
         {
-            var data = await mediator.Send(new GetDailyOtSheetQuery(q.ToFilter()), ct);
+            var data = await mediator.Send(new GetDailyOtSheetQuery(q.ToFilter(CapOvertimeAtComplianceLimit)), ct);
             return ReportExportMapper.Build(
                 "Daily OT Sheet",
                 ReportExportControllerExtensions.NormalizeFormat(format),
@@ -169,7 +172,7 @@ public sealed class AttendanceReportsExportController(
     public Task<IActionResult> DailyOtSummary([FromQuery] AttendanceReportQueryParams q, string format, CancellationToken ct) =>
         ExportAsync("Daily OT Summary", q, format, ct, async () =>
         {
-            var data = await mediator.Send(new GetDailyOtSummaryQuery(q.ToFilter()), ct);
+            var data = await mediator.Send(new GetDailyOtSummaryQuery(q.ToFilter(CapOvertimeAtComplianceLimit)), ct);
             return ReportExportMapper.Build(
                 "Daily OT Summary",
                 ReportExportControllerExtensions.NormalizeFormat(format),

@@ -270,7 +270,7 @@ export default function JobCardPage() {
                   </div>
                   <Badge
                     variant="outline"
-                    className="border-slate-200 text-slate-700 bg-slate-50"
+                    className="border-slate-200 text-slate-700 bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:bg-slate-800/60"
                   >
                     Processed attendance
                   </Badge>
@@ -293,32 +293,32 @@ export default function JobCardPage() {
                   <StatCard
                     label="Present"
                     value={jobCardData.summary.presentDays}
-                    color="bg-emerald-50 text-emerald-700 border-emerald-100"
+                    color="bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20"
                   />
                   <StatCard
                     label="Absent"
                     value={jobCardData.summary.absentDays}
-                    color="bg-rose-50 text-rose-700 border-rose-100"
+                    color="bg-rose-50 text-rose-700 border-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20"
                   />
                   <StatCard
                     label="Weekend"
                     value={jobCardData.summary.weekendDays}
-                    color="bg-slate-50 text-slate-700 border-slate-100"
+                    color="bg-slate-50 text-slate-700 border-slate-100 dark:bg-slate-500/10 dark:text-slate-300 dark:border-slate-500/20"
                   />
                   <StatCard
                     label="Holiday"
                     value={jobCardData.summary.holidayDays}
-                    color="bg-blue-50 text-blue-700 border-blue-100"
+                    color="bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/20"
                   />
                   <StatCard
                     label="Total OT"
                     value={`${jobCardData.summary.totalOTHours}h`}
-                    color="bg-amber-50 text-amber-700 border-amber-100"
+                    color="bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"
                   />
                   <StatCard
                     label="Late"
                     value={`${jobCardData.summary.totalLateMinutes}m`}
-                    color="bg-orange-50 text-orange-700 border-orange-100"
+                    color="bg-orange-50 text-orange-700 border-orange-100 dark:bg-orange-500/10 dark:text-orange-300 dark:border-orange-500/20"
                   />
                 </div>
 
@@ -344,9 +344,9 @@ export default function JobCardPage() {
                           key={idx}
                           className={cn(
                             "border-b last:border-0 hover:bg-muted/50 transition-colors",
-                            row.isOffDay && "bg-slate-100/80 font-medium",
-                            row.status === "Absent" && !row.isOffDay && "bg-rose-50/30",
-                            row.status === "Holiday" && !row.isOffDay && "bg-blue-50/30",
+                            row.isOffDay && "bg-slate-100/80 font-medium dark:bg-slate-500/10",
+                            row.status === "Absent" && !row.isOffDay && "bg-rose-50/30 dark:bg-rose-500/10",
+                            row.status === "Holiday" && !row.isOffDay && "bg-blue-50/30 dark:bg-blue-500/10",
                           )}
                         >
                           <td className="px-4 py-2.5 font-medium">{row.date}</td>
@@ -356,7 +356,7 @@ export default function JobCardPage() {
                           <td className="px-4 py-2.5 text-center font-mono text-xs">{row.outTime}</td>
                           <td className="px-4 py-2.5 text-center">
                             {row.lateMinutes > 0 ? (
-                              <span className="text-xs font-semibold text-rose-600">
+                              <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
                                 {row.lateMinutes}m
                               </span>
                             ) : (
@@ -365,7 +365,7 @@ export default function JobCardPage() {
                           </td>
                           <td className="px-4 py-2.5 text-center">
                             {row.otHours > 0 ? (
-                              <span className="text-xs font-semibold text-emerald-600">
+                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                 +{row.otHours}h
                               </span>
                             ) : (
@@ -381,17 +381,19 @@ export default function JobCardPage() {
                               className={cn(
                                 "font-normal text-xs",
                                 row.status === "Present" &&
-                                  "bg-emerald-50 text-emerald-700 border-emerald-200",
+                                  "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30",
                                 row.status === "Absent" &&
-                                  "bg-rose-50 text-rose-700 border-rose-200",
+                                  "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30",
                                 row.status === "Weekend" &&
-                                  "bg-slate-100 text-slate-700 border-slate-200",
+                                  "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30",
+                                (row.status === "EarlyOut" || row.status === "Late") &&
+                                  "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30",
                                 row.status === "WeeklyOffPresent" &&
-                                  "bg-amber-50 text-amber-800 border-amber-200",
+                                  "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30",
                                 row.status === "Holiday" &&
-                                  "bg-blue-50 text-blue-700 border-blue-200",
+                                  "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30",
                                 row.status === "HolidayPresent" &&
-                                  "bg-blue-50 text-blue-700 border-blue-200",
+                                  "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30",
                               )}
                             >
                               {row.status}

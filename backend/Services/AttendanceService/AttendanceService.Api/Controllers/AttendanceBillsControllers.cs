@@ -27,6 +27,8 @@ public abstract class AttendanceBillsControllerBase(IAttendanceBillService bills
     [HttpPost("process")]
     public async Task<ActionResult<ApiResponse<int>>> Process([FromBody] ProcessBillsRequest request)
     {
+        if (Math.Abs((request.ToDate.Date - request.FromDate.Date).TotalDays) >= 62)
+            return BadRequest(ApiResponse<int>.Fail("Process at most 62 days at a time.", []));
         var count = await bills.ProcessAsync(billType, request);
         return Ok(ApiResponse<int>.Ok(count, HttpContext.TraceIdentifier));
     }

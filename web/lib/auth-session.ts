@@ -78,6 +78,8 @@ export function clearSessionAndRedirectToLogin() {
     path && path !== "/login" && !path.startsWith("/login")
       ? `?returnUrl=${encodeURIComponent(path)}`
       : "";
+  // Full page load on purpose: drops all in-memory session state after sign-out.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.href = `/login${returnUrl}`;
 }
 

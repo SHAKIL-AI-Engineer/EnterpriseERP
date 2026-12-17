@@ -1,10 +1,6 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
 import { getPublicApiOrigin } from "@/lib/api-base"
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
+export { cn } from "cn"
 
 export function formatCurrency(amount: number | string | undefined | null) {
   const value = typeof amount === 'string' ? parseFloat(amount) : amount;

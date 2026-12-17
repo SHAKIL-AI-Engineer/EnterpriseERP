@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { format, isValid, parse } from "date-fns"
+import { addDays, format, isValid, parse, startOfDay } from "date-fns"
 import { CalendarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -27,6 +27,8 @@ interface DatePickerProps {
     fromYear?: number
     toYear?: number
     captionLayout?: "label" | "dropdown"
+    /** Today / Yesterday / Clear buttons under the calendar. Default true. */
+    showShortcuts?: boolean
 }
 
 const triggerSizeClasses = {
@@ -98,6 +100,7 @@ function DatePickerCalendar({
     fromYear,
     toYear,
     captionLayout,
+    showShortcuts,
     onSelect,
 }: {
     date?: Date
@@ -108,9 +111,18 @@ function DatePickerCalendar({
     fromYear: number
     toYear: number
     captionLayout: "label" | "dropdown"
+    showShortcuts: boolean
     onSelect?: (date?: Date) => void
 }) {
+    const pick = (next?: Date) => {
+        setDate(next)
+        if (next) onMonthChange(next)
+        onSelect?.(next)
+    }
+    const today = startOfDay(new Date())
+    const inRange = (d: Date) => isWithinYearRange(d, fromYear, toYear)
     return (
+        <div>
         <Calendar
             mode="single"
             selected={date}
@@ -121,12 +133,26 @@ function DatePickerCalendar({
                 if (nextDate) onMonthChange(nextDate)
                 onSelect?.(nextDate)
             }}
-            initialFocus
+            autoFocus
             captionLayout={captionLayout}
             startMonth={new Date(fromYear, 0)}
             endMonth={new Date(toYear, 11)}
             className={calendarSizeClasses[size]}
         />
+        {showShortcuts && (
+            <div className="flex items-center gap-1 border-t p-2">
+                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!inRange(today)} onClick={() => pick(today)}>
+                    Today
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!inRange(addDays(today, -1))} onClick={() => pick(addDays(today, -1))}>
+                    Yesterday
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="ml-auto h-7 px-2 text-xs text-muted-foreground" disabled={!date} onClick={() => pick(undefined)}>
+                    Clear
+                </Button>
+            </div>
+        )}
+        </div>
     )
 }
 
@@ -139,11 +165,13 @@ function DatePickerButtonVariant({
     fromYear,
     toYear,
     captionLayout,
+    showShortcuts,
 }: Omit<DatePickerProps, "variant"> & {
     size: "default" | "medium"
     fromYear: number
     toYear: number
     captionLayout: "label" | "dropdown"
+    showShortcuts: boolean
 }) {
     const [calendarMonth, setCalendarMonth] = React.useState<Date>(() => resolveCalendarMonth(date))
 
@@ -181,6 +209,7 @@ function DatePickerButtonVariant({
                     fromYear={fromYear}
                     toYear={toYear}
                     captionLayout={captionLayout}
+                    showShortcuts={showShortcuts}
                 />
             </PopoverContent>
         </Popover>
@@ -196,11 +225,13 @@ function DatePickerInputVariant({
     fromYear,
     toYear,
     captionLayout,
+    showShortcuts,
 }: Omit<DatePickerProps, "variant"> & {
     size: "default" | "medium"
     fromYear: number
     toYear: number
     captionLayout: "label" | "dropdown"
+    showShortcuts: boolean
 }) {
     const [open, setOpen] = React.useState(false)
     const [inputValue, setInputValue] = React.useState("")
@@ -320,6 +351,7 @@ function DatePickerInputVariant({
                         fromYear={fromYear}
                         toYear={toYear}
                         captionLayout={captionLayout}
+                        showShortcuts={showShortcuts}
                         onSelect={() => setOpen(false)}
                     />
                 </PopoverContent>
@@ -336,8 +368,9 @@ export function DatePicker({
     size = "default",
     variant = "button",
     fromYear = 1940,
-    toYear = new Date().getFullYear(),
-    captionLayout = "label",
+    toYear = new Date().getFullYear() + 1,
+    captionLayout = "dropdown",
+    showShortcuts = true,
 }: DatePickerProps) {
     if (variant === "input") {
         return (
@@ -350,6 +383,7 @@ export function DatePicker({
                 fromYear={fromYear}
                 toYear={toYear}
                 captionLayout={captionLayout}
+                showShortcuts={showShortcuts}
             />
         )
     }
@@ -364,6 +398,7 @@ export function DatePicker({
             fromYear={fromYear}
             toYear={toYear}
             captionLayout={captionLayout}
+            showShortcuts={showShortcuts}
         />
     )
 }

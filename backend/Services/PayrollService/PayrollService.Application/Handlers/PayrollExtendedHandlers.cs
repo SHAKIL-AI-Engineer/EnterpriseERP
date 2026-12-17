@@ -6,99 +6,6 @@ using Erp.BuildingBlocks.SharedKernel;
 
 namespace PayrollService.Application.Handlers;
 
-public sealed class SalaryAdvanceExtendedHandlers(IPayrollDbContext db) :
-    IRequestHandler<ListSalaryAdvancesQuery, ApiResponse<IReadOnlyList<SalaryAdvanceDto>>>,
-    IRequestHandler<GetSalaryAdvanceSummaryQuery, ApiResponse<SalaryAdvanceSummaryDto>>,
-    IRequestHandler<BatchCreateSalaryAdvanceCommand, ApiResponse<IReadOnlyList<SalaryAdvanceDto>>>,
-    IRequestHandler<BatchDeleteSalaryAdvanceCommand, ApiResponse<int>>
-{
-    public Task<ApiResponse<IReadOnlyList<SalaryAdvanceDto>>> Handle(ListSalaryAdvancesQuery query, CancellationToken cancellationToken)
-    {
-        var advances = db.SalaryAdvances.Where(x => x.CompanyId == query.CompanyId).AsEnumerable();
-        if (!string.IsNullOrWhiteSpace(query.Status))
-        {
-            advances = advances.Where(x => string.Equals(x.Status, query.Status, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (query.Year.HasValue)
-        {
-            advances = advances.Where(x => x.DeductionStartYear == query.Year || x.AdvanceDate.Year == query.Year);
-        }
-
-        if (query.Month.HasValue)
-        {
-            advances = advances.Where(x => x.DeductionStartMonth == query.Month || x.AdvanceDate.Month == query.Month);
-        }
-
-        var result = advances.OrderByDescending(x => x.AdvanceDate).Select(x => x.ToDto()).ToList();
-        return Task.FromResult(ApiResponse<IReadOnlyList<SalaryAdvanceDto>>.Ok(result));
-    }
-
-    public Task<ApiResponse<SalaryAdvanceSummaryDto>> Handle(GetSalaryAdvanceSummaryQuery query, CancellationToken cancellationToken)
-    {
-        var advances = db.SalaryAdvances.Where(x => x.CompanyId == query.CompanyId).AsEnumerable();
-        if (query.Year.HasValue)
-        {
-            advances = advances.Where(x => x.DeductionStartYear == query.Year || x.AdvanceDate.Year == query.Year);
-        }
-
-        if (query.Month.HasValue)
-        {
-            advances = advances.Where(x => x.DeductionStartMonth == query.Month || x.AdvanceDate.Month == query.Month);
-        }
-
-        var list = advances.ToList();
-        var summary = new SalaryAdvanceSummaryDto(
-            list.Count,
-            list.Sum(x => x.AdvanceAmount),
-            list.Sum(x => x.BalanceAmount),
-            list.Count(x => x.Status == "Approved" || x.Status == "Running"),
-            list.Count(x => x.Status == "Pending"));
-        return Task.FromResult(ApiResponse<SalaryAdvanceSummaryDto>.Ok(summary));
-    }
-
-    public async Task<ApiResponse<IReadOnlyList<SalaryAdvanceDto>>> Handle(BatchCreateSalaryAdvanceCommand command, CancellationToken cancellationToken)
-    {
-        var r = command.Request;
-        var created = new List<SalaryAdvanceDto>();
-        var index = 1;
-        foreach (var employeeId in r.EmployeeIds.Distinct())
-        {
-            var advance = new SalaryAdvance
-            {
-                CompanyId = r.CompanyId,
-                EmployeeId = employeeId,
-                AdvanceNo = $"{r.AdvanceNoPrefix ?? "ADV"}-{BusinessTime.Now:yyyyMMdd}-{index:D4}",
-                AdvanceAmount = r.AdvanceAmount,
-                BalanceAmount = r.AdvanceAmount,
-                AdvanceDate = r.AdvanceDate,
-                DeductionStartMonth = r.DeductionStartMonth,
-                DeductionStartYear = r.DeductionStartYear,
-                InstallmentAmount = r.InstallmentAmount,
-                RequestedBy = r.RequestedBy,
-            };
-            db.Add(advance);
-            created.Add(advance.ToDto());
-            index++;
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        return ApiResponse<IReadOnlyList<SalaryAdvanceDto>>.Ok(created, "Salary advances created.");
-    }
-
-    public async Task<ApiResponse<int>> Handle(BatchDeleteSalaryAdvanceCommand command, CancellationToken cancellationToken)
-    {
-        var advances = db.SalaryAdvances.Where(x => command.Request.Ids.Contains(x.Id) && x.Status == "Pending").ToList();
-        foreach (var advance in advances)
-        {
-            db.Remove(advance);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        return ApiResponse<int>.Ok(advances.Count, "Pending salary advances removed.");
-    }
-}
-
 public sealed class DailyPayrollHandlers(
     IPayrollDbContext db,
     IEmployeeServiceClient employeeServiceClient) :
@@ -174,8 +81,8 @@ public sealed class PayrollBonusHandlers(
             payrollQuery = payrollQuery.Where(x => x.MonthNo == query.MonthNo);
         }
 
-        var employees = await employeeServiceClient.GetActiveEmployeesAsync(query.CompanyId, cancellationToken);
-        var employeeMap = employees.ToDictionary(x => x.EmployeeId);
+        var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
+        // Period roster (whole year when no month): includes employees who left.
         var rows = payrollQuery
             .Where(x => x.FestivalBonusAmount > 0)
             .ToList()
@@ -282,14 +189,14 @@ public sealed class PayrollBonusHandlers(
 
     public async Task<ApiResponse<IReadOnlyList<FestivalBonusBankSheetRowDto>>> Handle(GetFestivalBonusBankSheetQuery query, CancellationToken cancellationToken)
     {
-        var employees = await employeeServiceClient.GetActiveEmployeesAsync(query.CompanyId, cancellationToken);
+        var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
         var rows = db.EmployeePayrolls
             .Where(x => x.CompanyId == query.CompanyId && x.YearNo == query.YearNo && x.MonthNo == query.MonthNo &&
                         x.FestivalBonusAmount > 0)
             .ToList()
             .Select(x =>
             {
-                var employee = employees.FirstOrDefault(e => e.EmployeeId == x.EmployeeId);
+                var employee = employeeMap.GetValueOrDefault(x.EmployeeId);
                 return new FestivalBonusBankSheetRowDto(
                     x.EmployeeId,
                     employee?.EmployeeName,

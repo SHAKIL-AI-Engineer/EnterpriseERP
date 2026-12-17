@@ -371,7 +371,7 @@ export function ShiftManagementHub() {
             <SheetTitle>{editing ? "Edit shift" : "New shift"}</SheetTitle>
           </SheetHeader>
           <div className="space-y-4 py-4">
-            <div>
+            <div className="grid gap-1.5">
               <Label>Category</Label>
               <NativeSelect
                 value={form.shiftCategory || "GeneralDuty"}
@@ -382,7 +382,7 @@ export function ShiftManagementHub() {
                 ))}
               </NativeSelect>
             </div>
-            <div>
+            <div className="grid gap-1.5">
               <Label>Company</Label>
               <NativeSelect
                 value={form.companyId || ""}
@@ -396,16 +396,16 @@ export function ShiftManagementHub() {
             </div>
             <Input placeholder="Shift name" value={form.shiftName || ""} onChange={(e) => setForm((f) => ({ ...f, shiftName: e.target.value }))} />
             <div className="grid grid-cols-2 gap-2">
-              <div>
+              <div className="grid gap-1.5">
                 <Label>Start</Label>
                 <Input type="time" value={formatTimeForInput(form.startTime)} onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} />
               </div>
-              <div>
+              <div className="grid gap-1.5">
                 <Label>End</Label>
                 <Input type="time" value={formatTimeForInput(form.endTime)} onChange={(e) => setForm((f) => ({ ...f, endTime: e.target.value }))} />
               </div>
             </div>
-            <div>
+            <div className="grid gap-1.5">
               <Label>Weekly Off</Label>
               <NativeSelect
                 value={form.weeklyOffDayOfWeek === null || form.weeklyOffDayOfWeek === undefined ? "" : String(form.weeklyOffDayOfWeek)}

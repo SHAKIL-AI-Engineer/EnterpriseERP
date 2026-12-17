@@ -18,7 +18,8 @@ public record DeleteDailyAttendanceCommand(Guid Id, Guid CompanyId) : IRequest<b
 public sealed class BulkAdjustAttendanceHandler(
     IAttendanceDbContext db,
     IMediator mediator,
-    IEmployeeDirectory employeeDirectory) :
+    IEmployeeDirectory employeeDirectory,
+    IPayrollLockQuery? payrollLocks = null) :
     IRequestHandler<BulkAdjustAttendanceCommand, BulkAdjustResult>,
     IRequestHandler<DeleteDailyAttendanceCommand, bool>
 {
@@ -52,6 +53,11 @@ public sealed class BulkAdjustAttendanceHandler(
                     }
 
                     var date = AttendanceDateRange.ToCalendarDate(entry.Date.Value);
+                    if (payrollLocks is not null && await payrollLocks.IsLockedAsync(request.CompanyId, date, cancellationToken))
+                    {
+                        errors.Add($"{entry.EmployeeID} {date:dd MMM yyyy}: salary for {date:MMMM yyyy} is already approved or paid");
+                        continue;
+                    }
                     attendance = await db.DailyAttendances.FirstOrDefaultAsync(
                         a => a.CompanyId == request.CompanyId && a.EmployeeId == employeeId && a.AttendanceDate == date,
                         cancellationToken);
@@ -82,6 +88,13 @@ public sealed class BulkAdjustAttendanceHandler(
                 if (attendance is null)
                 {
                     errors.Add("Entry requires dailyAttendanceId or employeeID+date");
+                    continue;
+                }
+
+                // Same rule as Manual Entry: a day locked by payroll or approved can't be changed.
+                if (attendance.IsPayrollLocked || attendance.IsApproved)
+                {
+                    errors.Add($"{attendance.EmployeeID} {attendance.AttendanceDate:dd MMM yyyy}: locked by payroll or approval");
                     continue;
                 }
 
@@ -120,6 +133,11 @@ public sealed class BulkAdjustAttendanceHandler(
         {
             return false;
         }
+
+        if (attendance.IsPayrollLocked || attendance.IsApproved)
+            throw new BusinessRuleException("ATTENDANCE_LOCKED", "This day is approved or payroll-locked and can't be deleted.");
+        if (payrollLocks is not null)
+            await payrollLocks.EnsureUnlockedAsync(attendance.CompanyId, attendance.AttendanceDate, cancellationToken);
 
         db.DailyAttendances.Remove(attendance);
         await db.SaveChangesAsync(cancellationToken);

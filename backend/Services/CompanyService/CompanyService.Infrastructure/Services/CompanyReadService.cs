@@ -30,7 +30,19 @@ public sealed class CompanyReadService(CompanyDbContext db) : ICompanyReadServic
                 CompanyNameEn = c.CompanyNameEn,
                 Industry = c.Industry,
                 LogoUrl = c.LogoUrl,
-                Status = c.Status
+                Status = c.Status,
+                CompanyNameBn = c.CompanyNameBn,
+                AddressEn = c.AddressEn,
+                AddressBn = c.AddressBn,
+                Email = c.Email,
+                Phone = c.Phone,
+                Website = c.Website,
+                TradeLicenseNo = c.TradeLicenseNo,
+                Bin = c.BIN,
+                Tin = c.TIN,
+                AuthorizeSignatureUrl = c.AuthorizeSignatureUrl,
+                FoundedYear = c.FoundedYear,
+                CreatedAt = c.CreatedAt,
             })
             .ToListAsync(cancellationToken);
 
@@ -81,6 +93,18 @@ public sealed class CompanyReadService(CompanyDbContext db) : ICompanyReadServic
                 Industry = c.Industry,
                 LogoUrl = c.LogoUrl,
                 Status = c.Status,
+                CompanyNameBn = c.CompanyNameBn,
+                AddressEn = c.AddressEn,
+                AddressBn = c.AddressBn,
+                Email = c.Email,
+                Phone = c.Phone,
+                Website = c.Website,
+                TradeLicenseNo = c.TradeLicenseNo,
+                Bin = c.BIN,
+                Tin = c.TIN,
+                AuthorizeSignatureUrl = c.AuthorizeSignatureUrl,
+                FoundedYear = c.FoundedYear,
+                CreatedAt = c.CreatedAt,
             })
             .ToListAsync(cancellationToken);
 

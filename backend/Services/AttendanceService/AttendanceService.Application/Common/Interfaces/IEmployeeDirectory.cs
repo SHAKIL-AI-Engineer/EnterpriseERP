@@ -4,6 +4,9 @@ public sealed record EmployeeDirectoryEntry(Guid Id, int PunchNumber, string Emp
 
 public interface IEmployeeDirectory
 {
+    /// <summary>IDs of employees whose HR status is Active (not deleted).</summary>
+    Task<IReadOnlyList<Guid>> GetActiveEmployeeIdsAsync(Guid companyId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyDictionary<int, Guid>> GetEmployeeIdsByPunchNumberAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyDictionary<Guid, EmployeeDirectoryEntry>> GetEmployeesByIdAsync(Guid companyId, CancellationToken cancellationToken = default);

@@ -59,7 +59,8 @@ public static class SalaryProcessingModeProfiles
                 AllowNightBill: false,
                 AllowAttendanceBonus: false,
                 AllowEarnLeaveEncashment: true,
-                FixedOvertimeRate: fixedOvertimeRate),
+                FixedOvertimeRate: fixedOvertimeRate,
+                ProratePartialMonthByCalendarDays: true),
         };
     }
 

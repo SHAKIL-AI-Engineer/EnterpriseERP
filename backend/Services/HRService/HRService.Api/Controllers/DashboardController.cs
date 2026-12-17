@@ -24,7 +24,7 @@ public sealed class DashboardController(HrDbContext db) : ControllerBase
     [HttpGet("summary")]
     public async Task<ActionResult<ApiResponse<DashboardSummaryDto>>> GetSummary(CancellationToken cancellationToken)
     {
-        var total = await db.Employees.CountAsync(e => !e.IsDeleted, cancellationToken);
+        var total = await db.Employees.CountAsync(e => !e.IsDeleted && e.Status == "Active", cancellationToken);
         var onLeave = await db.Employees.CountAsync(
             e => !e.IsDeleted && (e.Status == "On Leave" || e.Status.Contains("Leave")),
             cancellationToken);
@@ -41,7 +41,7 @@ public sealed class DashboardController(HrDbContext db) : ControllerBase
     public async Task<ActionResult<ApiResponse<IEnumerable<AttendanceStatDto>>>> GetAttendanceStats(
         CancellationToken cancellationToken)
     {
-        var total = await db.Employees.CountAsync(e => !e.IsDeleted, cancellationToken);
+        var total = await db.Employees.CountAsync(e => !e.IsDeleted && e.Status == "Active", cancellationToken);
         var today = BusinessTime.Now.Date;
         var stats = Enumerable.Range(0, 7)
             .Select(i => today.AddDays(-6 + i))
@@ -59,7 +59,7 @@ public sealed class DashboardController(HrDbContext db) : ControllerBase
         var grouped = await db.EmployeeJobInfos.AsNoTracking()
             .Where(j => j.IsCurrent && j.DepartmentId != null)
             .Join(
-                db.Employees.AsNoTracking().Where(e => !e.IsDeleted),
+                db.Employees.AsNoTracking().Where(e => !e.IsDeleted && e.Status == "Active"),
                 j => j.EmployeeId,
                 e => e.Id,
                 (j, _) => j)
@@ -95,7 +95,7 @@ public sealed class DashboardController(HrDbContext db) : ControllerBase
         CancellationToken cancellationToken)
     {
         var hires = await db.Employees.AsNoTracking()
-            .Where(e => !e.IsDeleted)
+            .Where(e => !e.IsDeleted && e.Status == "Active")
             .OrderByDescending(e => e.JoinDate)
             .Take(8)
             .Select(e => new

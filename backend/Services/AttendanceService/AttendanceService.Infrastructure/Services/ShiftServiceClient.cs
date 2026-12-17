@@ -52,6 +52,25 @@ public class ShiftServiceClient(HttpClient httpClient) : IShiftServiceClient
         }
     }
 
+    public async Task<IReadOnlyDictionary<Guid, ShiftDto>> GetShiftsAsync(
+        Guid companyId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await httpClient.GetFromJsonAsync<ShiftApiEnvelope<IReadOnlyList<ShiftDto>>>(
+                $"shifts?companyId={companyId}",
+                cancellationToken);
+            return response?.Success == true && response.Data is not null
+                ? response.Data.ToDictionary(x => x.Id)
+                : new Dictionary<Guid, ShiftDto>();
+        }
+        catch
+        {
+            return new Dictionary<Guid, ShiftDto>();
+        }
+    }
+
     private sealed class ShiftApiEnvelope<T>
     {
         public bool Success { get; set; }

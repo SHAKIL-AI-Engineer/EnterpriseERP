@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog"
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
 import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -51,7 +52,7 @@ const MONTHS = [
     { label: "December", value: 12 },
 ]
 
-const YEARS = [2024, 2025, 2026]
+const YEARS = REPORT_YEARS
 
 const FESTIVAL_TYPES = [
     "Eid-ul-Fitr",
@@ -85,7 +86,7 @@ export default function FestivalBonusPage() {
         handleSearch()
     }, [])
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         setIsLoading(true)
         try {
             const data = await payrollService.getBonuses({

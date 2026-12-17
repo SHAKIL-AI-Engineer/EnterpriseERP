@@ -25,7 +25,8 @@ public sealed class PayrollHrOpsController(IMediator mediator) : ControllerBase
     // ---- Salary sheet & top sheet ----------------------------------------------------
 
     /// <summary>Processed salary rows for a month, with early deduction computed by the given rule.</summary>
-    [HttpGet("salary-sheet")]
+    // Own path: GET api/v1/payroll/salary-sheet belongs to PayrollController (yearNo/monthNo); sharing it made every call a 500.
+    [HttpGet("salary-sheet/detailed")]
     [Authorize(Policy = PayrollPermissions.SalarySheetView)]
     public async Task<IActionResult> SalarySheet(
         [FromQuery] Guid companyId, [FromQuery] int year, [FromQuery] int month,

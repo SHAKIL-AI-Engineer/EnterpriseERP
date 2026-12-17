@@ -66,7 +66,9 @@ export default function PayslipDetailPage() {
         <CardContent className="p-8 space-y-6">
           <div className="text-center">
             <h1 className="text-2xl font-bold">Payslip</h1>
-            <p className="text-muted-foreground text-sm">Employee: {data.employeeId}</p>
+            <p className="text-muted-foreground text-sm">
+              {data.employeeName ? `${data.employeeName} · ` : ""}Employee ID: {data.employeeId}
+            </p>
           </div>
 
           <Separator />

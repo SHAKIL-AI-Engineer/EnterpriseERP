@@ -78,6 +78,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
     const { activeCompanyId } = useCompanyContext()
     const [data, setData] = React.useState<BillDto[]>([])
     const [summary, setSummary] = React.useState<any>(null)
+    const [payMode, setPayMode] = React.useState<"Daily" | "Salary">("Daily")
     const [isLoading, setIsLoading] = React.useState(true)
     const [isProcessing, setIsProcessing] = React.useState(false)
     const [isExporting, setIsExporting] = React.useState(false)
@@ -89,10 +90,6 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
     const [employeeType, setEmployeeType] = React.useState<string>("all")
     const [searchTerm, setSearchTerm] = React.useState("")
     const [departments, setDepartments] = React.useState<{ id: number; nameEn: string }[]>([])
-
-    React.useEffect(() => {
-        fetchDepartments()
-    }, [])
 
     const buildExportParams = React.useCallback(async () => {
         if (!activeCompanyId) return null
@@ -120,7 +117,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
         })
     }, [buildExportParams])
 
-    const fetchDepartments = async () => {
+    async function fetchDepartments() {
         try {
             const depts = await organogramService.getDepartments()
             setDepartments(depts)
@@ -128,6 +125,10 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
             console.error("Failed to fetch departments", error)
         }
     }
+
+    React.useEffect(() => {
+        fetchDepartments()
+    }, [])
 
     const fetchData = React.useCallback(async () => {
         if (!activeCompanyId) {
@@ -162,6 +163,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
             const response = await service.getAll(params)
             setData(response.records)
             setSummary(response.summary)
+            setPayMode(response.payMode ?? "Daily")
         } catch (error) {
             toast.error(`Failed to fetch ${title} data`)
         } finally {
@@ -366,6 +368,16 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                 </Tabs>
             </div>
 
+            {payMode === "Salary" && (
+                <div role="status" className="rounded-lg border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm">
+                    <span className="font-medium">Paid in salary.</span>{" "}
+                    <span className="text-muted-foreground">
+                        The company&rsquo;s payroll policy adds this month&rsquo;s {title.toLowerCase()} amounts to salary, so do not pay them
+                        daily. Process this sheet before processing salary; reprocess salary after any change here.
+                    </span>
+                </div>
+            )}
+
             {/* Stats */}
             <StatCards
                 className="lg:grid-cols-3"
@@ -424,7 +436,7 @@ export function BillReportPage({ title, exportEndpoint, service }: BillReportPag
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
                                 <Calendar
-                                    initialFocus
+                                    autoFocus
                                     mode="single"
                                     selected={selectedDate}
                                     onSelect={setSelectedDate}

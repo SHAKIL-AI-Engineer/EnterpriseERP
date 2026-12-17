@@ -44,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceProcessingService, AttendanceProcessingService>();
         services.AddScoped<IDailyAttendanceProcessOrchestrator, DailyAttendanceProcessOrchestrator>();
         services.AddScoped<IAttendanceBillService, AttendanceBillService>();
+        services.AddScoped<IBillRateProvider, DefaultBillRateProvider>();
+        services.AddScoped<IPayrollLockQuery, NoPayrollLocks>();
         services.AddScoped<IAttendanceDbContext>(provider => provider.GetRequiredService<AttendanceDbContext>());
         services.AddSingleton<IPunchCompanyIdResolver, PunchCompanyIdResolver>();
 

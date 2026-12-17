@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
+import { EmployeeIdMultiSelect } from "@/components/hr/employee-id-multi-select"
 import {
     IconUserCircle,
     IconFilter,
@@ -36,7 +36,7 @@ import { HrReportExportButtons } from "@/components/reports/hr-report-export-but
 import type { HrReportExportParams } from "@/lib/services/hr-report-export"
 
 type EmployeeListFilters = {
-    empIdSearch: string
+    empIdSearch: string[]
     statusFilter: string
     deptFilter: number | "All"
     sectionFilter: number | "All"
@@ -52,7 +52,7 @@ type EmployeeListFilters = {
 }
 
 const defaultEmployeeListFilters = (): EmployeeListFilters => ({
-    empIdSearch: "",
+    empIdSearch: [],
     statusFilter: "Active",
     deptFilter: "All",
     sectionFilter: "All",
@@ -82,7 +82,7 @@ function buildEmployeeQueryParams(filters: EmployeeListFilters): Record<string, 
     if (filters.religionFilter !== "All") params.religion = filters.religionFilter
     if (filters.dateRange.from) params.joinDateFrom = filters.dateRange.from.toISOString()
     if (filters.dateRange.to) params.joinDateTo = filters.dateRange.to.toISOString()
-    if (filters.empIdSearch.trim()) params.employeeId = filters.empIdSearch.trim()
+    if (filters.empIdSearch.length) params.employeeId = filters.empIdSearch.join(",")
     return params
 }
 
@@ -209,7 +209,7 @@ export default function EmployeeInfoPage() {
     ]
 
     // Filter States
-    const [empIdSearch, setEmpIdSearch] = React.useState("")
+    const [empIdSearch, setEmpIdSearch] = React.useState<string[]>([])
     const [statusFilter, setStatusFilter] = React.useState("Active")
     const [deptFilter, setDeptFilter] = React.useState<number | "All">("All")
     const [sectionFilter, setSectionFilter] = React.useState<number | "All">("All")
@@ -463,7 +463,7 @@ export default function EmployeeInfoPage() {
         if (appliedFilters.dateRange.to) {
             params.joinDateTo = appliedFilters.dateRange.to.toISOString().slice(0, 10)
         }
-        if (appliedFilters.empIdSearch.trim()) params.employeeId = appliedFilters.empIdSearch.trim()
+        if (appliedFilters.empIdSearch.length) params.employeeId = appliedFilters.empIdSearch.join(",")
         return params
     }, [appliedFilters, companies, departments, sections, designations])
 
@@ -671,13 +671,13 @@ export default function EmployeeInfoPage() {
                             </HrFilterField>
 
                             <HrFilterField label="Search by Employee ID" htmlFor="id-search">
-                                <Input
+                                <EmployeeIdMultiSelect
                                     id="id-search"
-                                    placeholder="Type Employee ID..."
-                                    className="h-9 bg-background"
                                     value={empIdSearch}
-                                    onChange={(e) => setEmpIdSearch(e.target.value)}
-                                    onKeyDown={(e) => e.key === "Enter" && handleApplyFilters()}
+                                    onChange={setEmpIdSearch}
+                                    companyId={selectedCompanyId === "All" ? undefined : selectedCompanyId}
+                                    status={statusFilter}
+                                    onEnter={handleApplyFilters}
                                 />
                             </HrFilterField>
             </HrFilterCard>

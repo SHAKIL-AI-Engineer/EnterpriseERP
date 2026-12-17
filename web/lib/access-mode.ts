@@ -1,8 +1,6 @@
 export type AccessMode = "Full" | "ReadOnly" | "NoData";
 
 export const ACCESS_MODE_ROLES = [
-  "Audit",
-  "Compliance",
   "Non-Compliance",
   "Buyer",
   "Buyer Auditor",

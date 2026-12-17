@@ -33,6 +33,8 @@ import { format } from "date-fns"
 import { Checkbox } from "@/components/ui/checkbox"
 
 import { DatePicker } from "@/components/ui/date-picker"
+import { headerCompanyLegacyId } from "@/lib/company-filter-scope"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -123,6 +125,10 @@ export default function AdvanceSalaryEntryPage() {
                     organogramService.getFloors()
                 ])
 
+                const initialCompanyId = headerCompanyLegacyId(companies)
+                setFilters((f) => (f.companyId === "all" ? { ...f, companyId: initialCompanyId } : f))
+                handleSearch(initialCompanyId)
+
                 setData({
                     companies,
                     departments,
@@ -135,11 +141,11 @@ export default function AdvanceSalaryEntryPage() {
                 })
             } catch (error) {
                 console.error("Failed to load filter data", error)
+                handleSearch()
             }
         }
 
         loadInitialData()
-        handleSearch()
     }, [])
 
     // Filter Logic Helpers
@@ -190,11 +196,11 @@ export default function AdvanceSalaryEntryPage() {
         return data.floors.filter(f => f.companyId?.toString() === filters.companyId)
     }, [filters.companyId, data.floors])
 
-    const handleSearch = async () => {
+    async function handleSearch(companyId: string = filters.companyId) {
         setIsLoading(true)
         try {
             const results = await employeeService.getEmployeesSimple({
-                companyId: filters.companyId === "all" ? undefined : parseInt(filters.companyId),
+                companyId: companyId === "all" ? undefined : parseInt(companyId),
                 departmentId: filters.departmentId === "all" ? undefined : parseInt(filters.departmentId),
                 sectionId: filters.sectionId === "all" ? undefined : parseInt(filters.sectionId),
                 designationId: filters.designationId === "all" ? undefined : parseInt(filters.designationId),
@@ -218,7 +224,7 @@ export default function AdvanceSalaryEntryPage() {
         setFilters({
             month: new Date().getMonth() + 1,
             year: new Date().getFullYear(),
-            companyId: "all",
+            companyId: headerCompanyLegacyId(data.companies),
             departmentId: "all",
             sectionId: "all",
             lineId: "all",
@@ -314,22 +320,22 @@ export default function AdvanceSalaryEntryPage() {
         {
             accessorKey: "fullNameEn",
             header: "Name",
-            cell: ({ row }) => <span className="font-semibold text-gray-700">{row.original.fullNameEn}</span>
+            cell: ({ row }) => <span className="font-semibold text-foreground/80">{row.original.fullNameEn}</span>
         },
         {
             accessorKey: "departmentName",
             header: "Department",
-            cell: ({ row }) => <span className="text-gray-600">{row.original.departmentName}</span>
+            cell: ({ row }) => <span className="text-muted-foreground">{row.original.departmentName}</span>
         },
         {
             accessorKey: "groupName",
             header: "Group",
-            cell: ({ row }) => <span className="text-gray-600 italic text-[10px]">{row.original.groupName || "Standard"}</span>
+            cell: ({ row }) => <span className="text-muted-foreground italic text-[10px]">{row.original.groupName || "Standard"}</span>
         },
         {
             accessorKey: "designationName",
             header: "Designation",
-            cell: ({ row }) => <span className="text-gray-600 text-xs">{row.original.designationName}</span>
+            cell: ({ row }) => <span className="text-muted-foreground text-xs">{row.original.designationName}</span>
         },
         {
             accessorKey: "status",
@@ -351,7 +357,7 @@ export default function AdvanceSalaryEntryPage() {
                         <IconArrowLeft className="size-5" />
                     </Button>
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight text-gray-900">Advance Salary Entry</h1>
+                        <h1 className="text-xl font-bold tracking-tight text-foreground">Advance Salary Entry</h1>
                         <p className="text-muted-foreground text-xs">Process advance salary requests for employees</p>
                     </div>
                 </div>
@@ -360,24 +366,24 @@ export default function AdvanceSalaryEntryPage() {
             {/* 1. Employee Search Section */}
             <div className="px-6">
                 <Card className="border shadow-sm">
-                    <div className="px-6 py-3 flex items-center justify-between border-b bg-gray-50/50">
+                    <div className="px-6 py-3 flex items-center justify-between border-b bg-muted/30">
                         <div className="flex items-center gap-2">
-                            <IconSearch className="size-4 text-gray-500" />
-                            <h2 className="text-sm font-semibold text-gray-700">Filter Employees</h2>
+                            <IconSearch className="size-4 text-muted-foreground" />
+                            <h2 className="text-sm font-semibold text-foreground/80">Filter Employees</h2>
                         </div>
                         <div className="flex items-center gap-3">
                             <button
                                 onClick={resetFilters}
-                                className="text-xs font-medium text-gray-500 hover:text-blue-600 flex items-center gap-1"
+                                className="text-xs font-medium text-muted-foreground hover:text-blue-600 flex items-center gap-1"
                             >
                                 <IconRotateClockwise className="size-3" />
                                 Reset
                             </button>
                             <button
                                 onClick={() => setIsFilterOpen(!isFilterOpen)}
-                                className="p-1 hover:bg-gray-100 rounded"
+                                className="p-1 hover:bg-muted rounded"
                             >
-                                {isFilterOpen ? <IconChevronUp className="size-4 text-gray-400" /> : <IconChevronDown className="size-4 text-gray-400" />}
+                                {isFilterOpen ? <IconChevronUp className="size-4 text-muted-foreground" /> : <IconChevronDown className="size-4 text-muted-foreground" />}
                             </button>
                         </div>
                     </div>
@@ -385,7 +391,7 @@ export default function AdvanceSalaryEntryPage() {
                     {isFilterOpen && (
                         <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium text-gray-500">Company</Label>
+                                <Label className="text-[11px] font-medium text-muted-foreground">Company</Label>
                                 <NativeSelect
                                     value={filters.companyId}
                                     onChange={(e) => setFilters({ 
@@ -407,7 +413,7 @@ export default function AdvanceSalaryEntryPage() {
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium text-gray-500">Department</Label>
+                                <Label className="text-[11px] font-medium text-muted-foreground">Department</Label>
                                 <NativeSelect
                                     value={filters.departmentId}
                                     onChange={(e) => setFilters({ 
@@ -418,7 +424,7 @@ export default function AdvanceSalaryEntryPage() {
                                         designationId: "all"
                                     })}
                                     disabled={filters.companyId === "all"}
-                                    className="h-9 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                                    className="h-9 text-sm disabled:bg-muted/50 disabled:text-muted-foreground"
                                 >
                                     <option value="all">Every Department</option>
                                     {filteredDepartments.map(d => <option key={d.id} value={d.id.toString()}>{d.nameEn}</option>)}
@@ -426,7 +432,7 @@ export default function AdvanceSalaryEntryPage() {
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium text-gray-500">Section</Label>
+                                <Label className="text-[11px] font-medium text-muted-foreground">Section</Label>
                                 <NativeSelect
                                     value={filters.sectionId}
                                     onChange={(e) => setFilters({ 
@@ -436,7 +442,7 @@ export default function AdvanceSalaryEntryPage() {
                                         designationId: "all"
                                     })}
                                     disabled={filters.departmentId === "all"}
-                                    className="h-9 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                                    className="h-9 text-sm disabled:bg-muted/50 disabled:text-muted-foreground"
                                 >
                                     <option value="all">Every Section</option>
                                     {filteredSections.map(s => <option key={s.id} value={s.id.toString()}>{s.nameEn}</option>)}
@@ -444,7 +450,7 @@ export default function AdvanceSalaryEntryPage() {
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium text-gray-500">Group</Label>
+                                <Label className="text-[11px] font-medium text-muted-foreground">Group</Label>
                                 <NativeSelect
                                     value={filters.groupId}
                                     onChange={(e) => setFilters({ ...filters, groupId: e.target.value })}
@@ -456,7 +462,7 @@ export default function AdvanceSalaryEntryPage() {
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium text-gray-500">Status</Label>
+                                <Label className="text-[11px] font-medium text-muted-foreground">Status</Label>
                                 <NativeSelect
                                     value={filters.status}
                                     onChange={(e) => setFilters({ ...filters, status: e.target.value })}
@@ -469,7 +475,7 @@ export default function AdvanceSalaryEntryPage() {
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium text-gray-500">Quick Search</Label>
+                                <Label className="text-[11px] font-medium text-muted-foreground">Quick Search</Label>
                                 <Input
                                     placeholder="Name or ID..."
                                     value={filters.search}
@@ -481,7 +487,7 @@ export default function AdvanceSalaryEntryPage() {
                             <div className="lg:col-span-4"></div>
                             <div className="flex items-end">
                                 <Button
-                                    onClick={handleSearch}
+                                    onClick={() => handleSearch()}
                                     className="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold gap-2"
                                     disabled={isLoading}
                                 >
@@ -497,8 +503,8 @@ export default function AdvanceSalaryEntryPage() {
             {/* 2. Advance Details Section */}
             <div className="px-6">
                 <Card className="border shadow-sm overflow-hidden">
-                    <div className="px-6 py-3 border-b bg-gray-50/50 flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <div className="px-6 py-3 border-b bg-muted/30 flex items-center justify-between">
+                        <h2 className="text-sm font-semibold text-foreground/80 flex items-center gap-2">
                             <IconCurrencyTaka className="size-4 text-green-600" />
                             Advance Details
                         </h2>
@@ -512,17 +518,17 @@ export default function AdvanceSalaryEntryPage() {
                             
                             <div className="space-y-4">
                                 <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-gray-600">Entry Type</Label>
-                                    <div className="flex bg-gray-100 p-1 rounded-md">
+                                    <Label className="text-xs font-semibold text-muted-foreground">Entry Type</Label>
+                                    <div className="flex bg-muted p-1 rounded-md">
                                         <button
                                             onClick={() => setEntryType("fixed")}
-                                            className={`flex-1 py-1.5 text-xs font-bold rounded ${entryType === "fixed" ? "bg-white text-blue-600 shadow-sm" : "text-gray-500"}`}
+                                            className={`flex-1 py-1.5 text-xs font-bold rounded ${entryType === "fixed" ? "bg-card text-blue-600 shadow-sm" : "text-muted-foreground"}`}
                                         >
                                             Fixed Amount
                                         </button>
                                         <button
                                             onClick={() => setEntryType("range")}
-                                            className={`flex-1 py-1.5 text-xs font-bold rounded ${entryType === "range" ? "bg-white text-blue-600 shadow-sm" : "text-gray-500"}`}
+                                            className={`flex-1 py-1.5 text-xs font-bold rounded ${entryType === "range" ? "bg-card text-blue-600 shadow-sm" : "text-muted-foreground"}`}
                                         >
                                             Date Range
                                         </button>
@@ -531,9 +537,9 @@ export default function AdvanceSalaryEntryPage() {
 
                                 {entryType === "fixed" ? (
                                     <div className="space-y-1">
-                                        <Label className="text-xs font-semibold text-gray-600">Amount</Label>
+                                        <Label className="text-xs font-semibold text-muted-foreground">Amount</Label>
                                         <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">৳</span>
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">৳</span>
                                             <Input
                                                 type="number"
                                                 value={amount}
@@ -546,11 +552,11 @@ export default function AdvanceSalaryEntryPage() {
                                 ) : (
                                     <div className="grid grid-cols-1 gap-3">
                                         <div className="space-y-1">
-                                            <Label className="text-xs text-gray-500">From Date</Label>
+                                            <Label className="text-xs text-muted-foreground">From Date</Label>
                                             <DatePicker date={dateRange.from} setDate={(d) => setDateRange({ ...dateRange, from: d })} />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-xs text-gray-500">To Date</Label>
+                                            <Label className="text-xs text-muted-foreground">To Date</Label>
                                             <DatePicker date={dateRange.to} setDate={(d) => setDateRange({ ...dateRange, to: d })} />
                                         </div>
                                     </div>
@@ -559,7 +565,7 @@ export default function AdvanceSalaryEntryPage() {
 
                             <div className="space-y-4">
                                 <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-gray-600">Repayment Month & Year</Label>
+                                    <Label className="text-xs font-semibold text-muted-foreground">Repayment Month & Year</Label>
                                     <div className="flex gap-2">
                                         <NativeSelect
                                             value={repayment.month}
@@ -573,12 +579,12 @@ export default function AdvanceSalaryEntryPage() {
                                             onChange={(e) => setRepayment({ ...repayment, year: parseInt(e.target.value) })}
                                             className="h-10 text-sm"
                                         >
-                                            {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+                                            {REPORT_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
                                         </NativeSelect>
                                     </div>
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-gray-600">Remarks (Optional)</Label>
+                                    <Label className="text-xs font-semibold text-muted-foreground">Remarks (Optional)</Label>
                                     <Input
                                         value={remarks}
                                         onChange={(e) => setRemarks(e.target.value)}
@@ -610,9 +616,9 @@ export default function AdvanceSalaryEntryPage() {
             {/* 3. Data Table Section */}
             <div className="px-6 mb-20">
                 <Card className="border shadow-sm">
-                    <div className="px-6 py-3 border-b bg-gray-50/50 flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                            <IconUsers className="size-4 text-gray-500" />
+                    <div className="px-6 py-3 border-b bg-muted/30 flex items-center justify-between">
+                        <h2 className="text-sm font-semibold text-foreground/80 flex items-center gap-2">
+                            <IconUsers className="size-4 text-muted-foreground" />
                             Employee List
                         </h2>
                     </div>

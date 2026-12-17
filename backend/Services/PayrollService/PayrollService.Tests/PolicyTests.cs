@@ -120,8 +120,12 @@ internal sealed class FakePayrollDbContext : IPayrollDbContext
     public IQueryable<AllowanceBill> AllowanceBills => Array.Empty<AllowanceBill>().AsQueryable();
     public IQueryable<FinalSettlement> FinalSettlements => Array.Empty<FinalSettlement>().AsQueryable();
     public IQueryable<PayrollDeductionEntry> PayrollDeductionEntries => Array.Empty<PayrollDeductionEntry>().AsQueryable();
+    public IQueryable<Punishment> Punishments => Array.Empty<Punishment>().AsQueryable();
     public IQueryable<PayrollPolicyTemplate> PayrollPolicyTemplates => Array.Empty<PayrollPolicyTemplate>().AsQueryable();
     public IQueryable<CompanyPayrollPolicyAssignment> CompanyPayrollPolicyAssignments => Array.Empty<CompanyPayrollPolicyAssignment>().AsQueryable();
+    public IQueryable<PayrollPolicyTemplateHistory> PayrollPolicyTemplateHistory => Array.Empty<PayrollPolicyTemplateHistory>().AsQueryable();
+    public IQueryable<PayrollAllowanceScale> PayrollAllowanceScales => Array.Empty<PayrollAllowanceScale>().AsQueryable();
+    public IQueryable<PayrollAllowanceScaleHistory> PayrollAllowanceScaleHistory => Array.Empty<PayrollAllowanceScaleHistory>().AsQueryable();
     public IQueryable<PayrollAuditLog> PayrollAuditLogs => Array.Empty<PayrollAuditLog>().AsQueryable();
     public IQueryable<SalaryPayment> SalaryPayments => Array.Empty<SalaryPayment>().AsQueryable();
     public IQueryable<MaternityBill> MaternityBills => Array.Empty<MaternityBill>().AsQueryable();

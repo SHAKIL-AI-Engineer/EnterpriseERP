@@ -25,8 +25,20 @@ public sealed record AttendanceEmployeeFilter(
     string? SearchTerm = null,
     string? EmployeeID = null);
 
+/// <summary>HR employment dates: joining date, last working day of an approved/completed separation, status.</summary>
+public sealed record EmployeeEmployment(DateOnly JoinDate, DateOnly? SeparationDate, string Status)
+{
+    public bool IsActive => string.Equals(Status, "Active", StringComparison.OrdinalIgnoreCase);
+}
+
 public interface IAttendanceEmployeeQuery
 {
+    /// <summary>Employment dates for the given employees of a company, keyed by employee.</summary>
+    Task<IReadOnlyDictionary<Guid, EmployeeEmployment>> GetEmploymentAsync(
+        Guid companyId,
+        IReadOnlyCollection<Guid> employeeIds,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyDictionary<Guid, AttendanceEmployeeProfile>> GetProfilesAsync(
         AttendanceEmployeeFilter filter,
         CancellationToken cancellationToken = default);

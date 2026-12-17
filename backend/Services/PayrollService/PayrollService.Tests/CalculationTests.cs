@@ -62,9 +62,11 @@ public sealed class CalculationTests
         Assert.Equal(300, result.OvertimeAmount);
         Assert.Equal(100, result.TiffinBillAmount);
         Assert.Equal(100, result.NightBillAmount);
-        Assert.Equal(29980, result.TotalEarnings);
+        // Earnings: full gross + OT + bills; the absence is deducted once.
+        Assert.Equal(30500, result.TotalEarnings);
         Assert.Equal(520, result.TotalDeduction);
-        Assert.Equal(29460, result.NetSalary);
+        Assert.Equal(29980, result.NetSalary);
+        Assert.Equal(result.TotalEarnings - result.TotalDeduction, result.NetSalary);
     }
 
     [Fact]
@@ -95,6 +97,55 @@ public sealed class CalculationTests
         var result = service.Calculate(settings, salary, attendance, new PayrollCalculationInputs(), "Daily");
 
         Assert.Equal(20000, result.PayableSalary);
+        Assert.Equal(20000, result.NetSalary);
+    }
+
+    [Theory]
+    [InlineData(31, 31, 725)] // employed the whole month: bonus
+    [InlineData(12, 31, 0)]   // joined 20 Jan (the PIN009958 payslip): no bonus
+    [InlineData(30, 31, 0)]   // left on the 30th: no bonus
+    public void Attendance_bonus_is_paid_only_for_a_full_month_of_employment(int employedDays, int monthDays, decimal expected)
+    {
+        var service = new PayrollCalculationService(new OvertimeCalculationService(), new BonusCalculationService());
+        var settings = FullComplianceSettings() with { AllowAttendanceBonus = true, AllowOvertime = false };
+        var salary = new EmployeeSalary { GrossSalary = 12500, BasicSalary = 6700 };
+        // Perfect attendance inside the employment window.
+        var attendance = new AttendanceSummary(Guid.NewGuid(), Guid.NewGuid(), 2026, 1, true, 31, 11, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+        var result = service.Calculate(settings, salary, attendance,
+            new PayrollCalculationInputs(AttendanceBonusAmount: 725, PayableCalendarDays: employedDays, PeriodCalendarDays: monthDays));
+
+        Assert.Equal(expected, result.AttendanceBonusAmount);
+    }
+
+    [Fact]
+    public void Absent_days_are_deducted_once_not_twice()
+    {
+        // The payslip case: gross 12,500, 2 absent days (446.66), OT 4,638.24.
+        var service = new PayrollCalculationService(new OvertimeCalculationService(), new BonusCalculationService());
+        var settings = FullComplianceSettings() with { AllowAbsentDeduction = true, AllowOvertime = false };
+        var salary = new EmployeeSalary { GrossSalary = 12500, BasicSalary = 6700 };
+        var attendance = new AttendanceSummary(Guid.NewGuid(), Guid.NewGuid(), 2026, 1, true, 31, 27, 25, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+        var result = service.Calculate(settings, salary, attendance, new PayrollCalculationInputs());
+
+        Assert.Equal(12500, result.TotalEarnings);
+        Assert.Equal(result.AbsentDeduction, result.TotalDeduction);
+        Assert.True(result.AbsentDeduction > 0);
+        Assert.Equal(12500 - result.AbsentDeduction, result.NetSalary);
+    }
+
+    [Fact]
+    public void Daily_salary_does_not_deduct_unpaid_leave_twice()
+    {
+        var service = new PayrollCalculationService(new OvertimeCalculationService(), new BonusCalculationService());
+        var settings = SalaryProcessingModeProfiles.ForMode(SalaryProcessingMode.MultiSalaryOt);
+        var salary = new EmployeeSalary { GrossSalary = 30000, BasicSalary = 15600, SalaryCalculationType = "Daily" };
+        // 20 present, 2 LWP: only the 20 present days are earned.
+        var attendance = new AttendanceSummary(Guid.NewGuid(), Guid.NewGuid(), 2026, 5, true, 30, 26, 20, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0);
+
+        var result = service.Calculate(settings, salary, attendance, new PayrollCalculationInputs(), "Daily");
+
         Assert.Equal(20000, result.NetSalary);
     }
 
@@ -237,7 +288,6 @@ public sealed class PayrollProcessIntegrationTests
             new PolicyResolver(db),
             new SalaryStructureCalculator(),
             new PayrollCalculationService(new OvertimeCalculationService(), new BonusCalculationService()),
-            new SalaryAdvanceService(db),
             employeeClient,
             attendanceClient,
             leaveClient,
@@ -247,6 +297,9 @@ public sealed class PayrollProcessIntegrationTests
     {
         public Task<IReadOnlyList<EmployeeSnapshot>> GetActiveEmployeesAsync(Guid companyId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<EmployeeSnapshot>>([new EmployeeSnapshot(employeeId, configuredCompanyId, new DateOnly(2025, 1, 1), true, "001", "ERP Bank")]);
+
+        public Task<IReadOnlyList<EmployeeSnapshot>> GetEmployeesEmployedBetweenAsync(Guid companyId, DateOnly periodStart, DateOnly periodEnd, CancellationToken cancellationToken = default) =>
+            GetActiveEmployeesAsync(companyId, cancellationToken);
 
         public Task<EmployeeSnapshot?> GetEmployeeByIdAsync(Guid companyId, Guid employeeId, CancellationToken cancellationToken = default) =>
             Task.FromResult<EmployeeSnapshot?>(new EmployeeSnapshot(employeeId, companyId, new DateOnly(2025, 1, 1), true));
@@ -268,7 +321,7 @@ public sealed class PayrollProcessIntegrationTests
 
     private sealed class FakeAttendanceClient(Guid configuredCompanyId, Guid configuredEmployeeId, bool monthlyApproved = true) : IAttendanceServiceClient
     {
-        public Task<AttendanceSummary?> GetApprovedMonthlySummaryAsync(Guid companyId, Guid employeeId, int year, int month, CancellationToken cancellationToken = default) =>
+        public Task<AttendanceSummary?> GetApprovedMonthlySummaryAsync(Guid companyId, Guid employeeId, int year, int month, CancellationToken cancellationToken = default, DateOnly? from = null, DateOnly? to = null) =>
             Task.FromResult<AttendanceSummary?>(new AttendanceSummary(configuredCompanyId, configuredEmployeeId, year, month, true, 31, 26, 26, 0, 0, 0, 0, 0, 0, 120, 2, 2, 1, 0));
 
         public Task<bool> IsMonthlyAttendanceApprovedAsync(Guid companyId, int year, int month, CancellationToken cancellationToken = default) =>

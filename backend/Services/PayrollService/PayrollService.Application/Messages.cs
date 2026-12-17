@@ -16,14 +16,14 @@ public sealed record ProcessPayrollCommand(ProcessPayrollRequest Request) : IReq
 public sealed record ReprocessPayrollCommand(ProcessPayrollRequest Request) : IRequest<ApiResponse<PayrollSummaryDto>>;
 
 public sealed record CreateSalaryAdvanceCommand(SalaryAdvanceRequest Request) : IRequest<ApiResponse<SalaryAdvanceDto>>;
-public sealed record ApproveSalaryAdvanceCommand(Guid Id, Guid ApprovedBy) : IRequest<ApiResponse<SalaryAdvanceDto>>;
-public sealed record RejectSalaryAdvanceCommand(Guid Id, Guid RejectedBy, string? Remarks) : IRequest<ApiResponse<SalaryAdvanceDto>>;
+public sealed record ApproveSalaryAdvanceCommand(Guid Id, Guid? ApprovedBy) : IRequest<ApiResponse<SalaryAdvanceDto>>;
+public sealed record RejectSalaryAdvanceCommand(Guid Id, Guid? RejectedBy, string? Remarks) : IRequest<ApiResponse<SalaryAdvanceDto>>;
 
-public sealed record CreateAllowanceBillCommand(AllowanceBillRequest Request) : IRequest<ApiResponse<AllowanceBillDto>>;
-public sealed record ApproveAllowanceBillCommand(Guid Id, Guid ApprovedBy) : IRequest<ApiResponse<AllowanceBillDto>>;
-public sealed record RejectAllowanceBillCommand(Guid Id, Guid RejectedBy, string? Remarks) : IRequest<ApiResponse<AllowanceBillDto>>;
+public sealed record CreateAllowanceBillCommand(AllowanceBillRequest Request, Guid? UserId = null) : IRequest<ApiResponse<AllowanceBillDto>>;
+public sealed record ApproveAllowanceBillCommand(Guid Id, Guid? ApprovedBy) : IRequest<ApiResponse<AllowanceBillDto>>;
+public sealed record RejectAllowanceBillCommand(Guid Id, Guid? RejectedBy, string? Remarks) : IRequest<ApiResponse<AllowanceBillDto>>;
 
-public sealed record CreateDeductionCommand(CreateDeductionRequest Request) : IRequest<ApiResponse<DeductionDto>>;
+public sealed record CreateDeductionCommand(CreateDeductionRequest Request, Guid? UserId = null) : IRequest<ApiResponse<DeductionDto>>;
 public sealed record GeneratePayslipCommand(Guid CompanyId, int YearNo, int MonthNo, Guid EmployeeId) : IRequest<ApiResponse<PayslipDto>>;
 public sealed record GenerateFinalSettlementCommand(FinalSettlementRequest Request) : IRequest<ApiResponse<FinalSettlementDto>>;
 public sealed record ApproveFinalSettlementCommand(Guid Id, Guid ApprovedBy) : IRequest<ApiResponse<FinalSettlementDto>>;
@@ -79,7 +79,20 @@ public sealed record ProcessFestivalBonusCommand(ProcessFestivalBonusRequest Req
 public sealed record DeletePayrollBonusCommand(Guid EmployeePayrollId) : IRequest<ApiResponse<bool>>;
 public sealed record GetFestivalBonusBankSheetQuery(Guid CompanyId, int YearNo, int MonthNo) : IRequest<ApiResponse<IReadOnlyList<FestivalBonusBankSheetRowDto>>>;
 
-public sealed record GetPayrollPolicyTemplatesQuery() : IRequest<ApiResponse<IReadOnlyList<PayrollPolicyTemplateDto>>>;
+public sealed record GetPayrollPolicyTemplatesQuery(bool IncludeInactive = false) : IRequest<ApiResponse<IReadOnlyList<PayrollPolicyTemplateDto>>>;
+public sealed record CreatePayrollPolicyTemplateCommand(UpsertPayrollPolicyTemplateRequest Request, Guid? UserId) : IRequest<ApiResponse<PayrollPolicyTemplateDto>>;
+public sealed record UpdatePayrollPolicyTemplateCommand(Guid Id, UpsertPayrollPolicyTemplateRequest Request, Guid? UserId) : IRequest<ApiResponse<PayrollPolicyTemplateDto>>;
+/// <summary>Updates only the attendance bonus, night bill and holiday bill settings, in the current version.</summary>
+public sealed record UpdatePayrollPolicyBonusCommand(Guid Id, UpsertPayrollPolicyTemplateRequest Request, Guid? UserId) : IRequest<ApiResponse<PayrollPolicyTemplateDto>>;
+public sealed record SetPayrollPolicyTemplateStatusCommand(Guid Id, string Status, Guid? UserId) : IRequest<ApiResponse<PayrollPolicyTemplateDto>>;
+public sealed record GetPayrollPolicyTemplateHistoryQuery(Guid Id) : IRequest<ApiResponse<IReadOnlyList<PayrollPolicyHistoryDto>>>;
+public sealed record PreviewPayrollPolicyCalculationQuery(PolicyPreviewRequest Request) : IRequest<ApiResponse<PolicyPreviewResultDto>>;
+public sealed record GetAllowanceScalesQuery(Guid? CompanyId, bool IncludeInactive = true) : IRequest<ApiResponse<IReadOnlyList<AllowanceScaleDto>>>;
+public sealed record CreateAllowanceScaleCommand(UpsertAllowanceScaleRequest Request, Guid? UserId) : IRequest<ApiResponse<AllowanceScaleDto>>;
+public sealed record UpdateAllowanceScaleCommand(Guid Id, UpsertAllowanceScaleRequest Request, Guid? UserId) : IRequest<ApiResponse<AllowanceScaleDto>>;
+public sealed record SetAllowanceScaleStatusCommand(Guid Id, string Status, Guid? UserId) : IRequest<ApiResponse<AllowanceScaleDto>>;
+public sealed record GetAllowanceScaleHistoryQuery(Guid Id) : IRequest<ApiResponse<IReadOnlyList<AllowanceScaleHistoryDto>>>;
+public sealed record ResolveAllowanceScaleQuery(Guid? CompanyId, DateOnly Date, decimal GrossSalary) : IRequest<ApiResponse<AllowanceBreakupDto>>;
 public sealed record GetAdminCompanyPayrollPolicyQuery(Guid CompanyId) : IRequest<ApiResponse<CompanyPayrollPolicyAssignmentDto?>>;
 public sealed record GetCompanyPayrollPolicySummaryQuery(Guid CompanyId) : IRequest<ApiResponse<CompanyPayrollPolicySummaryDto?>>;
 public sealed record AssignCompanyPayrollPolicyCommand(AssignCompanyPayrollPolicyRequest Request) : IRequest<ApiResponse<CompanyPayrollPolicyAssignmentDto>>;

@@ -20,6 +20,7 @@ import {
 import { useRouter } from "next/navigation"
 
 import {
+    Command,
     CommandDialog,
     CommandEmpty,
     CommandGroup,
@@ -164,6 +165,8 @@ export function CommandMenu() {
 
     return (
         <CommandDialog open={open} onOpenChange={setOpen}>
+            {/* CommandDialog no longer wraps its children in <Command> (shadcn upgrade); cmdk needs it for its store. */}
+            <Command className="rounded-none bg-transparent">
             <div className="flex flex-col">
                 <div className="px-4 py-3 border-b bg-muted/30">
                     <p className="text-[10px] font-black uppercase text-muted-foreground/60 tracking-widest flex items-center gap-2">
@@ -253,6 +256,7 @@ export function CommandMenu() {
                     </CommandItem>
                 </CommandGroup>
             </CommandList>
+            </Command>
         </CommandDialog>
     )
 }

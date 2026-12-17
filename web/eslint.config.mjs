@@ -18,6 +18,11 @@ const eslintConfig = defineConfig([
       "react/no-unescaped-entities": "off",
       "react-hooks/exhaustive-deps": "off",
       "react-hooks/incompatible-library": "off",
+      // React Compiler advisory rules. The app loads data with setState inside
+      // useEffect on most pages; that pattern is valid React and works without
+      // the compiler, which this project does not enable.
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/preserve-manual-memoization": "off",
     },
   },
   // Override default ignores of eslint-config-next.

@@ -109,8 +109,10 @@ public sealed class PayrollCalculationService(
             case "DAILY":
                 perDaySalary = totalDays > 0 ? salary.GrossSalary / totalDays : salary.GrossSalary;
                 payableSalary = perDaySalary * attendance.PresentDays;
+                // Only present days are earned, so absent and LWP days are already unpaid: deducting them
+                // again would take them off twice.
                 absentDeduction = 0;
-                lwpDeduction = perDaySalary * attendance.LeaveWithoutPayDays;
+                lwpDeduction = 0;
                 lateDeduction = settings.AllowLateDeduction ? perDaySalary * attendance.LateDays : 0;
                 break;
 
@@ -132,14 +134,22 @@ public sealed class PayrollCalculationService(
                 lwpDeduction = absentPerDay * attendance.LeaveWithoutPayDays;
                 lateDeduction = settings.AllowLateDeduction ? absentPerDay * attendance.LateDays : 0;
                 perDaySalary = absentPerDay;
-                payableSalary = salary.GrossSalary - absentDeduction - lwpDeduction;
+                // Earnings are the gross earned for the days employed; absent and LWP days are shown and taken
+                // off once, as deductions. (Subtracting them here as well deducted every absence twice.)
+                payableSalary = EarnedMonthlyGross(settings, salary.GrossSalary, inputs);
                 break;
         }
 
         var tiffin = settings.AllowTiffinBill ? attendance.ApprovedTiffinDays * inputs.TiffinRate : 0;
         var night = settings.AllowNightBill ? attendance.ApprovedNightDutyDays * inputs.NightBillRate : 0;
-        var attendanceBonus = bonusCalculationService.CalculateAttendanceBonus(
-            settings, attendance, inputs.AttendanceBonusAmount, inputs.AllowedLateLimit);
+        // Attendance bonus is for a full month's work only: someone who joined or left during the month
+        // (employed fewer days than the month has) does not get it.
+        var employedFullMonth = inputs.PayableCalendarDays is not { } employedDays ||
+                                inputs.PeriodCalendarDays is not { } monthDays ||
+                                employedDays >= monthDays;
+        var attendanceBonus = employedFullMonth
+            ? bonusCalculationService.CalculateAttendanceBonus(settings, attendance, inputs.AttendanceBonusAmount, inputs.AllowedLateLimit)
+            : 0;
         var earnLeave = settings.AllowEarnLeaveEncashment ? inputs.EarnLeaveEncashmentAmount : 0;
 
         var attendanceDeduction = absentDeduction + lwpDeduction;
@@ -164,6 +174,32 @@ public sealed class PayrollCalculationService(
             decimal.Round(totalEarnings, 2, MidpointRounding.AwayFromZero),
             decimal.Round(totalDeduction, 2, MidpointRounding.AwayFromZero),
             decimal.Round(netSalary, 2, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>
+    /// Monthly gross earned for the days employed. Full month: the whole gross. Joined/separated mid-month:
+    /// gross / month-days x payable calendar days, never more than the full gross. Full Compliance policies use the
+    /// month's calendar days (31 in January, 28 in February), so pay is in proportion to the period worked as the
+    /// Bangladesh Labour Act requires; a fixed 30 would overpay in 31-day months and underpay in February. Other
+    /// policies follow their month-days setting (fixed days, e.g. 30, or calendar days). Absences inside the employment window are
+    /// still deducted separately; days outside it are simply not earned.
+    /// </summary>
+    public static decimal EarnedMonthlyGross(PayrollCalculationSettings settings, decimal grossSalary, PayrollCalculationInputs inputs)
+    {
+        if (inputs.PayableCalendarDays is not { } payable || inputs.PeriodCalendarDays is not { } period || payable >= period)
+        {
+            return grossSalary;
+        }
+
+        decimal monthDays = settings.ProratePartialMonthByCalendarDays || settings.MonthDayCalculationType != "FixedDays"
+            ? period
+            : settings.FixedMonthDays ?? 30;
+        if (monthDays <= 0 || payable <= 0)
+        {
+            return payable <= 0 ? 0 : grossSalary;
+        }
+
+        return Math.Min(grossSalary, decimal.Round(grossSalary / monthDays * payable, 2, MidpointRounding.AwayFromZero));
     }
 
     private static decimal ResolveTotalDays(PayrollCalculationSettings settings, AttendanceSummary attendance)

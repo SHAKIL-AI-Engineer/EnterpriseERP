@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using ShiftService.Api.Models;
@@ -13,6 +14,7 @@ namespace ShiftService.Api.Controllers;
 public class EmployeeShiftsController(IMediator mediator) : ControllerBase
 {
     [HttpPost("assign")]
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<Guid>>> Assign(AssignEmployeeShiftCommand command)
     {
         var id = await mediator.Send(command);
@@ -40,6 +42,7 @@ public class EmployeeShiftsController(IMediator mediator) : ControllerBase
 public class TemporaryShiftsController(IMediator mediator) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<Guid>>> Assign(AssignTemporaryShiftCommand command)
     {
         var id = await mediator.Send(command);
@@ -76,14 +79,25 @@ public class TemporaryShiftsController(IMediator mediator) : ControllerBase
     }
 
     [HttpPut("{id}")]
+
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<bool>>> Update(Guid id, UpdateTemporaryShiftCommand command)
     {
         if (id != command.Id) return BadRequest(ApiResponse<bool>.Fail(["Route id and command id do not match"], HttpContext.TraceIdentifier));
-        var success = await mediator.Send(command);
-        return Ok(ApiResponse<bool>.Ok(success, HttpContext.TraceIdentifier));
+        try
+        {
+            var success = await mediator.Send(command);
+            return Ok(ApiResponse<bool>.Ok(success, HttpContext.TraceIdentifier));
+        }
+        catch (ShiftService.Application.Features.Shifts.ShiftRosterValidationException ex)
+        {
+            return BadRequest(ApiResponse<bool>.Fail([ex.Message], HttpContext.TraceIdentifier));
+        }
     }
 
     [HttpDelete("{id}")]
+
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<bool>>> Delete(Guid id)
     {
         var success = await mediator.Send(new DeleteTemporaryShiftCommand(id));
@@ -96,6 +110,7 @@ public class TemporaryShiftsController(IMediator mediator) : ControllerBase
 public class ShiftCalendarsController(IMediator mediator) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<Guid>>> Create(CreateShiftCalendarCommand command)
     {
         var id = await mediator.Send(command);

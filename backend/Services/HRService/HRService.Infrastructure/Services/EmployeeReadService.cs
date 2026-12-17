@@ -125,8 +125,21 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
 
         if (!string.IsNullOrWhiteSpace(query.EmployeeId))
         {
-            var id = query.EmployeeId.Trim();
-            q = q.Where(e => e.EmployeeID == id || e.EmployeeID.StartsWith(id));
+            // One ID matches by prefix; a comma-separated list (multi-select) matches those IDs exactly.
+            var ids = query.EmployeeId
+                .Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(1000)
+                .ToList();
+            if (ids.Count == 1)
+            {
+                var id = ids[0];
+                q = q.Where(e => e.EmployeeID == id || e.EmployeeID.StartsWith(id));
+            }
+            else if (ids.Count > 1)
+            {
+                q = q.Where(e => ids.Contains(e.EmployeeID));
+            }
         }
 
         return q;
@@ -194,10 +207,19 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
             db.Employees.AsNoTracking().Where(e => !e.IsDeleted),
             query);
 
+        if (query.EmployedFrom.HasValue && query.EmployedTo.HasValue)
+        {
+            q = ApplyEmploymentPeriodFilter(q, query.EmployedFrom.Value.Date, query.EmployedTo.Value.Date);
+        }
+
         q = ApplyEmployeeListSort(q, query);
 
+        var separations = FinalSeparations();
         var projected = q.Select(e => new EmployeeListItemDto
         {
+            SeparationDate = separations
+                .Where(s => s.EmployeeId == e.Id && s.LastWorkingDate >= e.JoinDate)
+                .Max(s => (DateTime?)s.LastWorkingDate),
             Id = e.Id,
             PunchNumber = e.PunchNumber,
             EmployeeID = e.EmployeeID,
@@ -220,6 +242,34 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
         });
 
         return await projected.ToPaginatedListAsync(query, cancellationToken);
+    }
+
+    private static readonly string[] FinalSeparationStatuses = [SeparationStatuses.Approved, SeparationStatuses.Completed];
+
+    /// <summary>Statuses of people who never started work: never on a payroll, whatever their dates say.</summary>
+    private static readonly string[] NeverEmployedStatuses = ["DidNotJoin"];
+
+    /// <summary>
+    /// Approved/completed separations. Callers keep only those on or after the employee's join date: a separation
+    /// before a re-join belongs to the earlier employment.
+    /// </summary>
+    private IQueryable<EmployeeSeparation> FinalSeparations() =>
+        db.EmployeeSeparations.Where(s => !s.IsDeleted && FinalSeparationStatuses.Contains(s.Status));
+
+    /// <summary>
+    /// Employment overlaps [from, to]: JoinDate &lt;= to AND (no separation OR separation &gt;= from).
+    /// A non-Active employee with no separation date has no known end, so they are left out rather than paid
+    /// for a period they may not have worked. "DidNotJoin" employees are never included.
+    /// </summary>
+    private IQueryable<Employee> ApplyEmploymentPeriodFilter(IQueryable<Employee> q, DateTime from, DateTime to)
+    {
+        var separations = FinalSeparations();
+        return q.Where(e => !NeverEmployedStatuses.Contains(e.Status)
+                            && e.JoinDate <= to
+                            && (separations.Any(s => s.EmployeeId == e.Id && s.LastWorkingDate >= e.JoinDate)
+                                ? separations.Where(s => s.EmployeeId == e.Id && s.LastWorkingDate >= e.JoinDate)
+                                      .Max(s => s.LastWorkingDate) >= from
+                                : e.Status == "Active"));
     }
 
     public async Task<EmployeeDetailsDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

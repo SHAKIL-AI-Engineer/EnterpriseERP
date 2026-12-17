@@ -33,10 +33,14 @@ export function ScopedCompanySelect({
   const effectiveValue = React.useMemo(() => {
     if (isCompanyLocked && lockedCompany) return lockedCompany.entityId;
     if (value) return entityIdFromFilterValue(value, companies) || value;
+    // With an "All" option, an empty value means All: never show a company the parent has not selected.
+    if (showAllOption) return "";
     return defaultCompany?.entityId ?? "";
-  }, [isCompanyLocked, lockedCompany, value, companies, defaultCompany]);
+  }, [isCompanyLocked, lockedCompany, value, companies, defaultCompany, showAllOption]);
 
   const didInitRef = React.useRef(false);
+  /** Header company last applied to the parent; when the header changes, the filter follows it. */
+  const appliedDefaultRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     if (loading || isLoading || didInitRef.current) return;
@@ -45,8 +49,10 @@ export function ScopedCompanySelect({
       onChange(lockedCompany.entityId, lockedCompany.id);
       return;
     }
-    if (!value && defaultCompany && !showAllOption) {
+    // First load: select the default company in the parent too, so what is shown is what is filtered.
+    if (!value && defaultCompany) {
       didInitRef.current = true;
+      appliedDefaultRef.current = defaultCompany.entityId;
       onChange(defaultCompany.entityId, defaultCompany.id);
     }
   }, [
@@ -60,6 +66,19 @@ export function ScopedCompanySelect({
     showAllOption,
     onChange,
   ]);
+
+  // Header company changed after the first load: select it here too.
+  React.useEffect(() => {
+    if (loading || isLoading || isCompanyLocked || !defaultCompany) return;
+    if (appliedDefaultRef.current === null) {
+      appliedDefaultRef.current = defaultCompany.entityId;
+      return;
+    }
+    if (appliedDefaultRef.current === defaultCompany.entityId) return;
+    appliedDefaultRef.current = defaultCompany.entityId;
+    didInitRef.current = true;
+    onChange(defaultCompany.entityId, defaultCompany.id);
+  }, [loading, isLoading, isCompanyLocked, defaultCompany, onChange]);
 
   const selectDisabled = disabled || isLoading || loading || isCompanyLocked;
 

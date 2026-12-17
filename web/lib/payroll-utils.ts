@@ -38,7 +38,14 @@ export function payrollMonthKey(companyGuid: string, year: number, month: number
 }
 
 export function parsePayrollMonthKey(key: string): { companyId: string; year: number; month: number } | null {
-  const parts = key.split(":");
+  // Route params keep ':' URL-encoded (%3A), e.g. /payroll/payslip/<company>%3A2026%3A10/<employee>.
+  let decoded = key;
+  try {
+    decoded = decodeURIComponent(key);
+  } catch {
+    // Malformed escape: fall through with the raw key.
+  }
+  const parts = decoded.split(":");
   if (parts.length !== 3) return null;
   const year = parseInt(parts[1], 10);
   const month = parseInt(parts[2], 10);
@@ -84,6 +91,30 @@ export interface MonthlySalarySheet {
   companyName?: string;
   joinedDate?: string;
   bankAccountNo?: string;
+  bankName?: string;
+  section?: string;
+  line?: string;
+  workingDays?: number;
+  lateDays?: number;
+  tiffinBill?: number;
+  nightBill?: number;
+  festivalBonus?: number;
+  leaveEncashment?: number;
+  lateDeduction?: number;
+  advanceDeduction?: number;
+  loanDeduction?: number;
+  taxDeduction?: number;
+  providentFund?: number;
+  otherDeduction?: number;
+  holidayBill?: number;
+  /** Amounts paid for the days employed; differ from the monthly rates for joiners and leavers. */
+  earned?: { basic: number; houseRent: number; medical: number; food: number; conveyance: number };
+  /** Calendar days in the month. */
+  periodDays?: number;
+  /** Calendar days employed in the month (paid days). */
+  paidDays?: number;
+  employmentStart?: string;
+  employmentEnd?: string;
 }
 
 export function mapSalarySheetRow(
@@ -105,26 +136,58 @@ export function mapSalarySheetRow(
     monthName: monthName(month),
     grossSalary: row.grossSalary,
     basicSalary: row.basicSalary,
-    houseRent: 0,
-    medicalAllowance: 0,
-    foodAllowance: 0,
-    conveyance: 0,
+    houseRent: row.houseRent ?? 0,
+    medicalAllowance: row.medicalAllowance ?? 0,
+    foodAllowance: row.foodAllowance ?? 0,
+    conveyance: row.conveyanceAllowance ?? 0,
     totalDays: row.totalDays,
     presentDays: row.presentDays,
     absentDays: row.absentDays,
-    leaveDays: 0,
-    holidays: 0,
-    weekendDays: 0,
+    leaveDays: row.leaveDays ?? 0,
+    holidays: row.holidayPresentDays ?? 0,
+    weekendDays: row.weeklyOffPresentDays ?? 0,
     otHours: row.overtimeHours,
-    otRate: 0,
+    otRate: row.overtimeRate ?? 0,
     otAmount: row.overtimeAmount,
-    attendanceBonus: 0,
+    attendanceBonus: row.attendanceBonusAmount ?? 0,
     otherAllowances: 0,
     totalEarning: row.totalEarnings,
-    absentDeduction: 0,
+    absentDeduction: row.absentDeduction ?? 0,
     totalDeduction: row.totalDeduction,
     netPayable: row.netSalary,
     status: row.status,
+    joinedDate: row.joinDate ?? undefined,
+    bankAccountNo: row.bankAccountNo ?? undefined,
+    bankName: row.bankName ?? undefined,
+    section: row.sectionName ?? undefined,
+    line: row.lineName ?? undefined,
+    workingDays: row.workingDays,
+    lateDays: row.lateDays,
+    tiffinBill: row.tiffinBillAmount,
+    nightBill: row.nightBillAmount,
+    festivalBonus: row.festivalBonusAmount,
+    leaveEncashment: row.earnLeaveEncashmentAmount,
+    lateDeduction: row.lateDeduction,
+    advanceDeduction: row.advanceDeduction,
+    loanDeduction: row.loanDeduction,
+    taxDeduction: row.taxDeduction,
+    providentFund: row.providentFundDeduction,
+    otherDeduction: row.otherDeduction,
+    holidayBill: row.holidayBillAmount ?? 0,
+    earned:
+      row.earnedBasic == null
+        ? undefined
+        : {
+            basic: row.earnedBasic ?? 0,
+            houseRent: row.earnedHouseRent ?? 0,
+            medical: row.earnedMedical ?? 0,
+            food: row.earnedFood ?? 0,
+            conveyance: row.earnedConveyance ?? 0,
+          },
+    periodDays: row.periodCalendarDays || undefined,
+    paidDays: row.payableCalendarDays ?? undefined,
+    employmentStart: row.employmentStartDate ?? undefined,
+    employmentEnd: row.employmentEndDate ?? undefined,
   };
 }
 

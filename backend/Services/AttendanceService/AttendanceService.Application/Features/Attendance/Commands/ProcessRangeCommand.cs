@@ -74,17 +74,21 @@ public sealed class ProcessDailyAttendanceRangeHandler(
                 skippedLockedCount += result.SkippedLockedCount;
                 batch.ProcessedEmployees += result.RecordsProcessed;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                // The day's rejected changes would otherwise stay queued in the shared context,
+                // so every later day and the final batch save would fail on the same rows.
+                DiscardPendingChanges(batch);
+                var message = DescribeFailure(ex);
                 failedDays++;
-                errors.Add(new ProcessRangeDayError(day.ToString("yyyy-MM-dd"), ex.Message));
+                errors.Add(new ProcessRangeDayError(day.ToString("yyyy-MM-dd"), message));
                 db.AttendanceProcessErrors.Add(new AttendanceProcessError
                 {
                     Id = Guid.NewGuid(),
                     BatchId = batch.Id,
                     CompanyId = request.CompanyId,
                     AttendanceDate = day,
-                    ErrorMessage = ex.Message,
+                    ErrorMessage = message,
                     CreatedAt = BusinessTime.Now,
                 });
             }
@@ -116,5 +120,43 @@ public sealed class ProcessDailyAttendanceRangeHandler(
             skippedLockedCount,
             batch.Id,
             errors);
+    }
+
+    /// <summary>Drops the failed day's unsaved inserts, edits and deletes; keeps the batch and earlier error rows.</summary>
+    private void DiscardPendingChanges(AttendanceProcessBatch batch)
+    {
+        if (db is not DbContext ef)
+        {
+            return;
+        }
+
+        foreach (var entry in ef.ChangeTracker.Entries().ToList())
+        {
+            if (ReferenceEquals(entry.Entity, batch) || entry.Entity is AttendanceProcessError)
+            {
+                continue;
+            }
+
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    entry.State = EntityState.Detached;
+                    break;
+                case EntityState.Modified:
+                case EntityState.Deleted:
+                    entry.CurrentValues.SetValues(entry.OriginalValues);
+                    entry.State = EntityState.Unchanged;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Keeps the database's own reason (e.g. which unique index and key) instead of EF's generic wrapper text.</summary>
+    private static string DescribeFailure(Exception ex)
+    {
+        var root = ex.GetBaseException();
+        return ReferenceEquals(root, ex) || string.IsNullOrWhiteSpace(root.Message)
+            ? ex.Message
+            : $"{ex.Message} {root.Message}";
     }
 }

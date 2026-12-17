@@ -2,5 +2,7 @@
   <ItemGroup>
     <!-- Override the vulnerable version pulled transitively by the SQL client. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+    <!-- Override the vulnerable 10.0.2 pulled transitively by Microsoft.IdentityModel.Tokens (JWT auth). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 </Project>

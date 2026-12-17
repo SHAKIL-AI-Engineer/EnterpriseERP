@@ -74,6 +74,59 @@ public sealed class PayrollPolicyTemplateConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.BasicDivisor).HasPrecision(18, 4);
         b.Property(x => x.OtDivisor).HasPrecision(18, 2);
         b.Property(x => x.OtMultiplier).HasPrecision(18, 2);
+        b.Property(x => x.Description).HasMaxLength(500);
+        b.Property(x => x.AttendanceBonusAmount).HasPrecision(18, 2);
+        b.Property(x => x.AllowedLateDaysForBonus).HasPrecision(18, 2);
+        b.Property(x => x.TiffinRatePerDay).HasPrecision(18, 2);
+        b.Property(x => x.NightBillRatePerDay).HasPrecision(18, 2);
+        b.Property(x => x.HolidayBillRatePerDay).HasPrecision(18, 2).HasDefaultValue(150m);
+        b.Property(x => x.NightBillPayMode).HasMaxLength(20).HasDefaultValue("Daily");
+        b.Property(x => x.HolidayBillPayMode).HasMaxLength(20).HasDefaultValue("Daily");
+        b.Property(x => x.DesignationRatesJson).HasColumnType("nvarchar(max)").HasDefaultValue("[]");
+    }
+}
+
+public sealed class PayrollPolicyTemplateHistoryConfiguration : IEntityTypeConfiguration<PayrollPolicyTemplateHistory>
+{
+    public void Configure(EntityTypeBuilder<PayrollPolicyTemplateHistory> b)
+    {
+        b.ToTable("PayrollPolicyTemplateHistory");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.PolicyCode).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Action).HasMaxLength(30).IsRequired();
+        b.HasIndex(x => new { x.PolicyTemplateId, x.Version });
+    }
+}
+
+public sealed class PayrollAllowanceScaleConfiguration : IEntityTypeConfiguration<PayrollAllowanceScale>
+{
+    public void Configure(EntityTypeBuilder<PayrollAllowanceScale> b)
+    {
+        b.ToTable("PayrollAllowanceScales");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        b.Property(x => x.Status).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.Property(x => x.MedicalAllowance).HasPrecision(18, 2);
+        b.Property(x => x.ConveyanceAllowance).HasPrecision(18, 2);
+        b.Property(x => x.FoodAllowance).HasPrecision(18, 2);
+        b.Property(x => x.BasicDivisor).HasPrecision(9, 4);
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.HasIndex(x => new { x.CompanyId, x.EffectiveFrom });
+    }
+}
+
+public sealed class PayrollAllowanceScaleHistoryConfiguration : IEntityTypeConfiguration<PayrollAllowanceScaleHistory>
+{
+    public void Configure(EntityTypeBuilder<PayrollAllowanceScaleHistory> b)
+    {
+        b.ToTable("PayrollAllowanceScaleHistory");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Action).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Summary).HasMaxLength(300);
+        b.HasIndex(x => new { x.ScaleId, x.ChangedAt });
     }
 }
 
@@ -114,6 +167,7 @@ public sealed class EmployeePayrollConfiguration : IEntityTypeConfiguration<Empl
         b.ToTable("EmployeePayrolls");
         b.HasKey(x => x.Id);
         b.HasIndex(x => new { x.CompanyId, x.EmployeeId, x.YearNo, x.MonthNo }).IsUnique();
+        b.Property(x => x.EmployeeStatus).HasMaxLength(50);
         b.Property(x => x.ProcessingMode).HasMaxLength(50).IsRequired();
         b.Property(x => x.SalaryCalculationType).HasMaxLength(50).IsRequired();
         b.Property(x => x.OvertimeCalculationType).HasMaxLength(50);
@@ -162,6 +216,7 @@ public sealed class RemainingPayrollConfigurations :
     IEntityTypeConfiguration<AllowanceBill>,
     IEntityTypeConfiguration<FinalSettlement>,
     IEntityTypeConfiguration<PayrollDeductionEntry>,
+    IEntityTypeConfiguration<Punishment>,
     IEntityTypeConfiguration<PayrollAuditLog>
 {
     public void Configure(EntityTypeBuilder<SalaryIncrementRequestEntity> b)
@@ -180,6 +235,9 @@ public sealed class RemainingPayrollConfigurations :
         b.HasIndex(x => new { x.CompanyId, x.AdvanceNo }).IsUnique();
         b.Property(x => x.AdvanceNo).HasMaxLength(100).IsRequired();
         b.Property(x => x.Status).HasMaxLength(50).HasDefaultValue("Pending");
+        b.Property(x => x.Remarks).HasMaxLength(300);
+        b.Property(x => x.ReviewRemarks).HasMaxLength(300);
+        b.HasIndex(x => new { x.CompanyId, x.EmployeeId });
         Money(b, nameof(SalaryAdvance.AdvanceAmount), nameof(SalaryAdvance.PaidAmount), nameof(SalaryAdvance.BalanceAmount), nameof(SalaryAdvance.InstallmentAmount));
         b.HasMany(x => x.Installments).WithOne().HasForeignKey(x => x.SalaryAdvanceId).OnDelete(DeleteBehavior.Cascade);
     }
@@ -200,6 +258,8 @@ public sealed class RemainingPayrollConfigurations :
         b.Property(x => x.AllowanceType).HasMaxLength(50).IsRequired();
         b.Property(x => x.Status).HasMaxLength(50).HasDefaultValue("Pending");
         b.Property(x => x.Remarks).HasMaxLength(300);
+        b.Property(x => x.ReviewRemarks).HasMaxLength(300);
+        b.HasIndex(x => new { x.CompanyId, x.BillDate });
         Money(b, nameof(AllowanceBill.Quantity), nameof(AllowanceBill.Rate), nameof(AllowanceBill.Amount));
     }
 
@@ -218,7 +278,26 @@ public sealed class RemainingPayrollConfigurations :
         b.Property(x => x.DeductionType).HasMaxLength(50).IsRequired();
         b.Property(x => x.Status).HasMaxLength(50).HasDefaultValue("Approved");
         b.Property(x => x.Remarks).HasMaxLength(300);
+        b.HasIndex(x => new { x.CompanyId, x.YearNo, x.MonthNo });
         Money(b, nameof(PayrollDeductionEntry.Amount));
+        b.Property(x => x.Quantity).HasPrecision(18, 2);
+        b.Property(x => x.Rate).HasPrecision(18, 2);
+    }
+
+    public void Configure(EntityTypeBuilder<Punishment> b)
+    {
+        b.ToTable("Punishments");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.CompanyId, x.PunishmentNo }).IsUnique();
+        b.HasIndex(x => new { x.CompanyId, x.EmployeeId });
+        b.HasIndex(x => new { x.CompanyId, x.DeductYear, x.DeductMonth });
+        b.Property(x => x.PunishmentNo).HasMaxLength(40).IsRequired();
+        b.Property(x => x.PunishmentType).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+        b.Property(x => x.Details).HasMaxLength(2000);
+        b.Property(x => x.Status).HasMaxLength(30).HasDefaultValue("Pending").IsConcurrencyToken();
+        b.Property(x => x.ReviewRemarks).HasMaxLength(300);
+        Money(b, nameof(Punishment.FineAmount));
     }
 
     public void Configure(EntityTypeBuilder<PayrollAuditLog> b)

@@ -148,7 +148,7 @@ export function LeaveAdvancedFilter({
 
   return (
     <Card className={cn("border-none shadow-sm bg-muted/20 overflow-hidden", className)}>
-      <CardHeader className="pb-4 border-b bg-white/50 backdrop-blur-sm">
+      <CardHeader className="pb-4 border-b bg-muted/40 backdrop-blur-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold">
             <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">

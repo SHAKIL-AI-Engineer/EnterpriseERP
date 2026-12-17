@@ -23,6 +23,7 @@ import {
 import { attendanceService, type PunchLogUploadItem } from "@/lib/services/attendance"
 import { companyService, type Company } from "@/lib/services/company"
 import { toast } from "sonner"
+import { headerCompany } from "@/lib/company-filter-scope"
 
 const today = new Date().toISOString().slice(0, 10)
 
@@ -130,7 +131,7 @@ export default function AttendanceLogsPage() {
             try {
                 const data = await companyService.getAll()
                 setCompanies(data)
-                setSelectedCompanyId((current) => current || data[0]?.entityId || "")
+                setSelectedCompanyId((current) => current || headerCompany(data)?.entityId || "")
             } catch (error) {
                 console.error("Failed to load companies", error)
                 toast.error("Failed to load companies")

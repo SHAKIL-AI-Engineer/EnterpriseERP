@@ -100,19 +100,27 @@ function buildSummary(rows: AttendanceRecord[]): ReportSummary {
   };
 }
 
+/** Status badge tones: light tint + dark text in light mode, translucent tint + light text in dark mode. */
+const STATUS_TONES = {
+  present: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25",
+  late: "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/25",
+  early: "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-400/25",
+  absent: "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/25",
+  leave: "bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/25",
+  holiday: "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25",
+  off: "bg-slate-100 text-slate-700 ring-slate-500/20 dark:bg-slate-500/15 dark:text-slate-300 dark:ring-slate-400/25",
+} as const;
+
 function statusClass(status: string): string {
   const normalized = status.toLowerCase();
-  if (normalized.includes("present"))
-    return "bg-primary/10 text-primary hover:bg-primary/20";
-  if (normalized.includes("late"))
-    return "bg-amber-100 text-amber-700 hover:bg-amber-200";
-  if (normalized.includes("absent"))
-    return "bg-destructive/10 text-destructive hover:bg-destructive/20";
-  if (normalized.includes("leave"))
-    return "bg-blue-100 text-blue-700 hover:bg-blue-200";
-  if (normalized.includes("holiday"))
-    return "bg-blue-600/10 text-blue-600 hover:bg-blue-600/20";
-  return "bg-muted text-muted-foreground";
+  if (normalized.includes("holiday")) return STATUS_TONES.holiday;
+  if (normalized.includes("weekly") || normalized.includes("weekend") || normalized === "off") return STATUS_TONES.off;
+  if (normalized.includes("late")) return STATUS_TONES.late;
+  if (normalized.includes("early")) return STATUS_TONES.early;
+  if (normalized.includes("absent")) return STATUS_TONES.absent;
+  if (normalized.includes("leave")) return STATUS_TONES.leave;
+  if (normalized.includes("present")) return STATUS_TONES.present;
+  return "bg-muted text-muted-foreground ring-border";
 }
 
 export default function DailyAttendanceReportPage() {
@@ -217,9 +225,9 @@ export default function DailyAttendanceReportPage() {
   const columns: ColumnDef<AttendanceRow>[] = [
     {
       accessorKey: "sequence",
-      header: "SL",
+      header: () => <div className="text-center">SL</div>,
       cell: ({ row }) => (
-        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+        <span className="block text-center text-xs font-medium text-muted-foreground tabular-nums">
           {row.original.sequence.toString().padStart(2, "0")}
         </span>
       ),
@@ -275,7 +283,7 @@ export default function DailyAttendanceReportPage() {
         <span
           className={cn(
             "text-xs font-bold tabular-nums",
-            !row.original.inTime && "text-destructive",
+            !row.original.inTime && "text-rose-600 dark:text-rose-400",
           )}
         >
           {row.original.inTime
@@ -302,7 +310,7 @@ export default function DailyAttendanceReportPage() {
         <span
           className={cn(
             "text-xs font-bold tabular-nums",
-            row.original.otHours > 0 ? "text-primary" : "text-muted-foreground opacity-50",
+            row.original.otHours > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
           )}
         >
           {row.original.otHours}
@@ -316,7 +324,7 @@ export default function DailyAttendanceReportPage() {
         <Badge
           variant="outline"
           className={cn(
-            "font-bold text-[10px] uppercase h-6 px-2.5 rounded-full border-none shadow-sm",
+            "h-6 rounded-full border-none px-2.5 text-[10px] font-semibold uppercase ring-1 ring-inset",
             statusClass(row.original.status),
           )}
         >
@@ -389,6 +397,7 @@ export default function DailyAttendanceReportPage() {
           value={displaySummary?.totalHeadcount ?? 0}
           subtitle={hasSearched ? "Employees in result" : "Apply filters to load"}
           icon={IconUsers}
+          tone="primary"
         />
         <StatCard
           title="Present"
@@ -399,7 +408,7 @@ export default function DailyAttendanceReportPage() {
               : "—"
           }
           icon={IconUserCheck}
-          className="text-primary"
+          tone="emerald"
         />
         <StatCard
           title="Away"
@@ -408,14 +417,14 @@ export default function DailyAttendanceReportPage() {
             hasSearched ? `${displaySummary?.leaveCount ?? 0} on leave` : "—"
           }
           icon={IconUserX}
-          className="text-destructive"
+          tone="rose"
         />
         <StatCard
           title="Delayed"
           value={displaySummary?.lateCount ?? 0}
           subtitle={hasSearched ? "Late status" : "—"}
           icon={IconClock}
-          className="text-amber-600"
+          tone="amber"
         />
       </div>
 
@@ -429,7 +438,7 @@ export default function DailyAttendanceReportPage() {
       </div>
 
       <div className="px-6">
-        <Card className="border-none shadow-sm overflow-hidden">
+        <Card className="overflow-hidden shadow-none">
           <CardHeader className="pb-4 border-b">
             <CardTitle className="text-base font-bold">Detailed Logs</CardTitle>
           </CardHeader>
@@ -469,34 +478,40 @@ function IconFilterPlaceholder() {
   );
 }
 
+const STAT_TONES = {
+  primary: { value: "text-foreground", chip: "bg-primary/10 text-primary", dot: "bg-primary" },
+  emerald: { value: "text-emerald-600 dark:text-emerald-400", chip: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400", dot: "bg-emerald-500" },
+  rose: { value: "text-rose-600 dark:text-rose-400", chip: "bg-rose-500/10 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400", dot: "bg-rose-500" },
+  amber: { value: "text-amber-600 dark:text-amber-400", chip: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400", dot: "bg-amber-500" },
+} as const;
+
 function StatCard({
   title,
   value,
   subtitle,
   icon: Icon,
-  className,
+  tone = "primary",
 }: {
   title: string;
   value: number;
   subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
-  className?: string;
+  tone?: keyof typeof STAT_TONES;
 }) {
+  const t = STAT_TONES[tone];
   return (
-    <Card className="border-none shadow-sm group hover:shadow-md transition-all duration-300">
-      <CardContent className="p-6 flex items-start justify-between">
+    <Card className="shadow-none transition-colors hover:bg-muted/30">
+      <CardContent className="flex items-start justify-between p-5">
         <div>
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-            {title}
-          </p>
-          <h3 className={cn("text-3xl font-black mt-2 tracking-tight", className)}>{value}</h3>
-          <p className="text-[10px] font-semibold text-muted-foreground mt-1 flex items-center gap-1">
-            <span className="h-1 w-1 rounded-full bg-primary/40" />
+          <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{title}</p>
+          <h3 className={cn("mt-2 text-3xl font-bold tracking-tight tabular-nums", t.value)}>{value}</h3>
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className={cn("size-1.5 rounded-full", t.dot)} />
             {subtitle}
           </p>
         </div>
-        <div className="p-3 bg-muted/50 rounded-2xl group-hover:bg-primary/10 group-hover:text-primary transition-colors duration-300">
-          <Icon className="size-6 text-muted-foreground group-hover:text-primary" />
+        <div className={cn("rounded-xl p-2.5", t.chip)}>
+          <Icon className="size-5" />
         </div>
       </CardContent>
     </Card>

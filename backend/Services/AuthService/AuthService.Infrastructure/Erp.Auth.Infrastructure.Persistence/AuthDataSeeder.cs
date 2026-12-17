@@ -12,7 +12,10 @@ namespace AuthService.Infrastructure.Persistence;
 public static class AuthDataSeeder
 {
 	/// <summary>Roles that can open the Management module but must never change data.</summary>
-	private static readonly string[] ReadOnlyRoleSeeds = ["Audit", "Compliance", "Non-Compliance", "Buyer", "Buyer Auditor"];
+	private static readonly string[] ReadOnlyRoleSeeds = ["Non-Compliance", "Buyer", "Buyer Auditor"];
+
+	/// <summary>Audit and Compliance users work in the Management module with the same full access as HR.</summary>
+	private static readonly string[] FullAccessAuditRoleSeeds = ["Audit", "Compliance"];
 
 	private static readonly string[] ReadOnlyRolePermissions =
 	[
@@ -171,6 +174,7 @@ public static class AuthDataSeeder
 			"Store", "StoreKeeper", "Cutting", "Merchandising", "Merchandiser",
 			"SecurityManager", "SecurityOfficer", "GateOfficer",
 			.. ReadOnlyRoleSeeds,
+			.. FullAccessAuditRoleSeeds,
 		];
 
 		foreach (var roleName in roleSeeds)
@@ -263,6 +267,20 @@ public static class AuthDataSeeder
 		}
 		// The legacy Buyer Auditor account must be able to open the Management module read-only.
 		await EnsurePermissionsForRoleAsync(db, roles, "Buyer Auditor", ReadOnlyRolePermissions, cancellationToken);
+
+		// Audit and Compliance get the same Management permissions as HR (create, edit, approve).
+		string[] fullAuditPermissions =
+		[
+			"hr.employees.read", "hr.employees.write", "hr.dashboard.read",
+			"attendance.read", "attendance.write", "attendance.reports.read",
+			"dataprocess.read", "company.read",
+			.. hrLeavePermissions,
+			.. payrollRoutePermissions,
+		];
+		foreach (var auditRole in FullAccessAuditRoleSeeds)
+		{
+			await EnsurePermissionsForRoleAsync(db, roles, auditRole, fullAuditPermissions, cancellationToken);
+		}
 
 		var merchandisingPermissions = new[]
 		{

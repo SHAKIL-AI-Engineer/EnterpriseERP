@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { format } from "date-fns"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
+import { headerCompanyLegacyId } from "@/lib/company-filter-scope"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -25,6 +26,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -84,7 +86,9 @@ export default function AdvanceSalaryReportPage() {
             try {
                 const cmp = await companyService.getAll()
                 setCompanies(cmp)
-                handleSearch()
+                const initialCompanyId = headerCompanyLegacyId(cmp)
+                setFilters((f) => (f.companyId === "all" ? { ...f, companyId: initialCompanyId } : f))
+                handleSearch(initialCompanyId)
             } catch (error) {
                 console.error("Failed to load generic data", error)
             }
@@ -92,11 +96,11 @@ export default function AdvanceSalaryReportPage() {
         loadInitialData()
     }, [])
 
-    const handleSearch = async () => {
+    async function handleSearch(companyId: string = filters.companyId) {
         setIsLoading(true)
         try {
             const results = await payrollService.getAdvanceSalaries({
-                companyId: filters.companyId === "all" ? undefined : parseInt(filters.companyId),
+                companyId: companyId === "all" ? undefined : parseInt(companyId),
                 month: filters.month,
                 year: filters.year
             })
@@ -111,7 +115,7 @@ export default function AdvanceSalaryReportPage() {
 
     const resetFilters = () => {
         setFilters({
-            companyId: "all",
+            companyId: headerCompanyLegacyId(companies),
             month: new Date().getMonth() + 1,
             year: new Date().getFullYear()
         })
@@ -177,7 +181,7 @@ export default function AdvanceSalaryReportPage() {
         {
             accessorKey: "employeeId",
             header: "Employee ID",
-            cell: ({ row }) => <span className="font-medium text-gray-700">{row.original.employeeId}</span>
+            cell: ({ row }) => <span className="font-medium text-foreground/80">{row.original.employeeId}</span>
         },
         {
             accessorKey: "employeeName",
@@ -187,19 +191,19 @@ export default function AdvanceSalaryReportPage() {
         {
             accessorKey: "amount",
             header: "Advance Amount",
-            cell: ({ row }) => <span className="font-bold text-gray-900">৳{row.original.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            cell: ({ row }) => <span className="font-bold text-foreground">৳{row.original.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         },
         {
             accessorKey: "requestDate",
             header: "Processed Date",
-            cell: ({ row }) => <span className="text-gray-600">{format(new Date(row.original.requestDate), "dd MMM yyyy")}</span>
+            cell: ({ row }) => <span className="text-muted-foreground">{format(new Date(row.original.requestDate), "dd MMM yyyy")}</span>
         },
         {
             id: "repaymentPeriod",
             header: "Repayment Period",
             cell: ({ row }) => {
                 const monthName = MONTHS.find(m => m.value === row.original.repaymentMonth)?.label || row.original.repaymentMonth
-                return <span className="text-gray-600">{monthName} {row.original.repaymentYear}</span>
+                return <span className="text-muted-foreground">{monthName} {row.original.repaymentYear}</span>
             }
         },
         {
@@ -214,7 +218,7 @@ export default function AdvanceSalaryReportPage() {
         {
             accessorKey: "remarks",
             header: "Remarks",
-            cell: ({ row }) => <span className="text-xs text-gray-500 truncate max-w-[200px] inline-block" title={row.original.remarks}>{row.original.remarks || "-"}</span>
+            cell: ({ row }) => <span className="text-xs text-muted-foreground truncate max-w-[200px] inline-block" title={row.original.remarks}>{row.original.remarks || "-"}</span>
         }
     ]
 
@@ -227,7 +231,7 @@ export default function AdvanceSalaryReportPage() {
                         <IconArrowLeft className="size-5" />
                     </Button>
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight text-gray-900">Advance Salary Report</h1>
+                        <h1 className="text-xl font-bold tracking-tight text-foreground">Advance Salary Report</h1>
                         <p className="text-muted-foreground text-xs">Detailed listing of all processed advance salaries</p>
                     </div>
                 </div>
@@ -239,14 +243,14 @@ export default function AdvanceSalaryReportPage() {
 
             {/* Advance Filters */}
             <Card className="border shadow-sm">
-                <div className="px-6 py-3 flex items-center justify-between border-b bg-gray-50/50">
+                <div className="px-6 py-3 flex items-center justify-between border-b bg-muted/30">
                     <div className="flex items-center gap-2">
-                        <IconSearch className="size-4 text-gray-500" />
-                        <h2 className="text-sm font-semibold text-gray-700">Filter Records</h2>
+                        <IconSearch className="size-4 text-muted-foreground" />
+                        <h2 className="text-sm font-semibold text-foreground/80">Filter Records</h2>
                     </div>
                      <button
                         onClick={resetFilters}
-                        className="text-xs font-medium text-gray-500 hover:text-blue-600 flex items-center gap-1"
+                        className="text-xs font-medium text-muted-foreground hover:text-blue-600 flex items-center gap-1"
                     >
                         <IconRotateClockwise className="size-3" />
                         Reset
@@ -254,7 +258,7 @@ export default function AdvanceSalaryReportPage() {
                 </div>
                 <div className="p-4 grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="space-y-1">
-                        <Label className="text-[11px] font-medium text-gray-500">Company</Label>
+                        <Label className="text-[11px] font-medium text-muted-foreground">Company</Label>
                         <NativeSelect
                             value={filters.companyId}
                             onChange={(e) => setFilters({ ...filters, companyId: e.target.value })}
@@ -266,7 +270,7 @@ export default function AdvanceSalaryReportPage() {
                     </div>
 
                     <div className="space-y-1">
-                        <Label className="text-[11px] font-medium text-gray-500">Repayment Month</Label>
+                        <Label className="text-[11px] font-medium text-muted-foreground">Repayment Month</Label>
                         <NativeSelect
                             value={filters.month.toString()}
                             onChange={(e) => setFilters({ ...filters, month: parseInt(e.target.value) })}
@@ -277,22 +281,19 @@ export default function AdvanceSalaryReportPage() {
                     </div>
 
                     <div className="space-y-1">
-                        <Label className="text-[11px] font-medium text-gray-500">Repayment Year</Label>
+                        <Label className="text-[11px] font-medium text-muted-foreground">Repayment Year</Label>
                         <NativeSelect
                             value={filters.year.toString()}
                             onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
                             className="h-9 text-sm"
                         >
-                            {Array.from({ length: 5 }).map((_, i) => {
-                                const yr = new Date().getFullYear() - 2 + i;
-                                return <option key={yr} value={yr.toString()}>{yr}</option>;
-                            })}
+                            {REPORT_YEARS.map((yr) => <option key={yr} value={yr.toString()}>{yr}</option>)}
                         </NativeSelect>
                     </div>
 
                     <div className="flex items-end">
                         <Button
-                            onClick={handleSearch}
+                            onClick={() => handleSearch()}
                             className="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold gap-2"
                             disabled={isLoading}
                         >
@@ -305,9 +306,9 @@ export default function AdvanceSalaryReportPage() {
 
             {/* Data Table */}
             <Card className="shadow-sm border overflow-hidden">
-                <div className="px-6 py-3 border-b bg-gray-50/50 flex items-center justify-between">
-                    <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                        <IconFileReport className="size-4 text-gray-500" />
+                <div className="px-6 py-3 border-b bg-muted/30 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-foreground/80 flex items-center gap-2">
+                        <IconFileReport className="size-4 text-muted-foreground" />
                         Advance Salary Details
                     </h2>
                     <div className="flex items-center gap-3">
@@ -323,7 +324,7 @@ export default function AdvanceSalaryReportPage() {
                                 Delete Selected ({selectedIds.size})
                             </Button>
                         )}
-                        <span className="text-xs font-medium text-gray-500 bg-gray-200 px-2 py-1 rounded-full">
+                        <span className="text-xs font-medium text-muted-foreground bg-gray-200 px-2 py-1 rounded-full">
                              {records.length} records found
                         </span>
                     </div>

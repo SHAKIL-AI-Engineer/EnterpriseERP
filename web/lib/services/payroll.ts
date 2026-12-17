@@ -15,6 +15,17 @@ import type {
   SalaryIncrementDto,
   AllowanceBillDto,
   DeductionDto,
+  AllowanceBillListDto,
+  BulkReviewResult,
+  DeductionListDto,
+  PayrollEmployeeFilter,
+  PunishmentDto,
+  PunishmentListDto,
+  PunishmentRequest,
+  SalaryAdvanceListQuery,
+  SalaryAdvanceListDto,
+  SalaryAdvanceInstallmentDto,
+  SalaryAdvanceRequest,
   FinalSettlementDto,
   DailySalarySheetRowDto,
   PayrollBonusRowDto,
@@ -24,6 +35,14 @@ import type {
   CompanyPayrollPolicyAssignmentDto,
   CompanyPayrollPolicySummaryDto,
   AssignCompanyPayrollPolicyRequest,
+  UpsertPayrollPolicyTemplateRequest,
+  PayrollPolicyHistoryDto,
+  PolicyPreviewRequest,
+  PolicyPreviewResultDto,
+  AllowanceScaleDto,
+  UpsertAllowanceScaleRequest,
+  AllowanceScaleHistoryDto,
+  AllowanceBreakupDto,
 } from "./payroll-types";
 
 export type {
@@ -259,16 +278,55 @@ export const payrollService = {
     api.get(platformApiUrl("/api/v1/payroll/company-policy"), { params: { companyId } }).then((r) => unwrapResponse<CompanyPayrollPolicySummaryDto | null>(r)),
 
   // SuperAdmin policy admin
-  getPayrollPolicyTemplates: () =>
-    api.get(platformApiUrl("/api/v1/admin/payroll/policy-templates")).then((r) => unwrapResponse<PayrollPolicyTemplateDto[]>(r)),
+  getPayrollPolicyTemplates: (includeInactive = false) =>
+    api.get(platformApiUrl("/api/v1/admin/payroll/policy-templates"), { params: includeInactive ? { includeInactive } : undefined }).then((r) => unwrapResponse<PayrollPolicyTemplateDto[]>(r)),
+  createPayrollPolicyTemplate: (data: UpsertPayrollPolicyTemplateRequest) =>
+    api.post(platformApiUrl("/api/v1/admin/payroll/policy-templates"), data).then((r) => unwrapResponse<PayrollPolicyTemplateDto>(r)),
+  updatePayrollPolicyTemplate: (id: string, data: UpsertPayrollPolicyTemplateRequest) =>
+    api.put(platformApiUrl(`/api/v1/admin/payroll/policy-templates/${encodeURIComponent(id)}`), data).then((r) => unwrapResponse<PayrollPolicyTemplateDto>(r)),
+  /** Attendance bonus, night bill and holiday bill only: updated in place, the policy version does not change. */
+  updatePayrollPolicyBonus: (id: string, data: UpsertPayrollPolicyTemplateRequest) =>
+    api.put(platformApiUrl(`/api/v1/admin/payroll/policy-templates/${encodeURIComponent(id)}/attendance-bonus`), data).then((r) => unwrapResponse<PayrollPolicyTemplateDto>(r)),
+  setPayrollPolicyTemplateStatus: (id: string, status: "Active" | "Inactive") =>
+    api.post(platformApiUrl(`/api/v1/admin/payroll/policy-templates/${encodeURIComponent(id)}/status`), { status }).then((r) => unwrapResponse<PayrollPolicyTemplateDto>(r)),
+  getPayrollPolicyTemplateHistory: (id: string) =>
+    api.get(platformApiUrl(`/api/v1/admin/payroll/policy-templates/${encodeURIComponent(id)}/history`)).then((r) => unwrapResponse<PayrollPolicyHistoryDto[]>(r)),
+  previewPayrollPolicy: (data: PolicyPreviewRequest) =>
+    api.post(platformApiUrl("/api/v1/admin/payroll/policy-templates/preview"), data).then((r) => unwrapResponse<PolicyPreviewResultDto>(r)),
+  getAllowanceScales: (companyId?: string | null, includeInactive = true) =>
+    api
+      .get(platformApiUrl("/api/v1/admin/payroll/allowance-scales"), { params: { companyId: companyId || undefined, includeInactive } })
+      .then((r) => unwrapResponse<AllowanceScaleDto[]>(r)),
+  createAllowanceScale: (data: UpsertAllowanceScaleRequest) =>
+    api.post(platformApiUrl("/api/v1/admin/payroll/allowance-scales"), data).then((r) => unwrapResponse<AllowanceScaleDto>(r)),
+  updateAllowanceScale: (id: string, data: UpsertAllowanceScaleRequest) =>
+    api.put(platformApiUrl(`/api/v1/admin/payroll/allowance-scales/${encodeURIComponent(id)}`), data).then((r) => unwrapResponse<AllowanceScaleDto>(r)),
+  setAllowanceScaleStatus: (id: string, status: "Active" | "Inactive") =>
+    api.post(platformApiUrl(`/api/v1/admin/payroll/allowance-scales/${encodeURIComponent(id)}/status`), { status }).then((r) => unwrapResponse<AllowanceScaleDto>(r)),
+  getAllowanceScaleHistory: (id: string) =>
+    api.get(platformApiUrl(`/api/v1/admin/payroll/allowance-scales/${encodeURIComponent(id)}/history`)).then((r) => unwrapResponse<AllowanceScaleHistoryDto[]>(r)),
+  resolveAllowanceScale: (params: { companyId?: string | null; date?: string; gross?: number }) =>
+    api
+      .get(platformApiUrl("/api/v1/payroll/allowance-scales/resolve"), {
+        params: { companyId: params.companyId || undefined, date: params.date, gross: params.gross ?? 0 },
+      })
+      .then((r) => unwrapResponse<AllowanceBreakupDto>(r)),
   getAdminCompanyPayrollPolicy: (companyId: string) =>
     api.get(platformApiUrl(`/api/v1/admin/payroll/company-policy/${encodeURIComponent(companyId)}`)).then((r) => unwrapResponse<CompanyPayrollPolicyAssignmentDto | null>(r)),
   assignCompanyPayrollPolicy: (data: AssignCompanyPayrollPolicyRequest) =>
     api.post(platformApiUrl("/api/v1/admin/payroll/company-policy/assign"), data).then((r) => unwrapResponse<CompanyPayrollPolicyAssignmentDto>(r)),
 
   // Advances
-  createSalaryAdvance: (data: Record<string, unknown>) =>
+  createSalaryAdvance: (data: SalaryAdvanceRequest | Record<string, unknown>) =>
     api.post(platformApiUrl("/api/v1/salary-advances"), data).then((r) => unwrapResponse<SalaryAdvanceDto>(r)),
+  updateSalaryAdvance: (id: string, data: Omit<SalaryAdvanceRequest, "employeeId" | "advanceNo">) =>
+    api.put(platformApiUrl(`/api/v1/salary-advances/${encodeURIComponent(id)}`), data).then((r) => unwrapResponse<SalaryAdvanceDto>(r)),
+  searchSalaryAdvances: (query: SalaryAdvanceListQuery) =>
+    api.post(platformApiUrl("/api/v1/salary-advances/search"), query).then((r) => unwrapResponse<SalaryAdvanceListDto>(r)),
+  getSalaryAdvanceInstallments: (id: string) =>
+    api.get(platformApiUrl(`/api/v1/salary-advances/${encodeURIComponent(id)}/installments`)).then((r) => unwrapResponse<SalaryAdvanceInstallmentDto[]>(r)),
+  reviewSalaryAdvances: (data: { ids: string[]; approve: boolean; remarks?: string | null }) =>
+    api.post(platformApiUrl("/api/v1/salary-advances/review"), data).then((r) => unwrapResponse<BulkReviewResult>(r)),
   listSalaryAdvances: (params: { companyId: string; status?: string; year?: number; month?: number }) =>
     api.get(platformApiUrl("/api/v1/salary-advances/list"), { params }).then((r) => unwrapResponse<SalaryAdvanceDto[]>(r)),
   getSalaryAdvanceSummary: (params: { companyId: string; year?: number; month?: number }) =>
@@ -307,6 +365,36 @@ export const payrollService = {
     api.post(platformApiUrl("/api/v1/deductions"), data).then((r) => unwrapResponse<DeductionDto>(r)),
   getDeductions: (params: { companyId: string; employeeId?: string }) =>
     api.get(platformApiUrl("/api/v1/deductions"), { params }).then((r) => unwrapResponse<DeductionDto[]>(r)),
+
+  // Allowance bills: filtered list, edit, delete, bulk review.
+  searchAllowanceBills: (q: { companyId: string; fromDate?: string; toDate?: string; allowanceType?: string | null; status?: string | null; employee?: PayrollEmployeeFilter | null }) =>
+    api.post(platformApiUrl("/api/v1/allowance-bills/search"), q).then((r) => unwrapResponse<AllowanceBillListDto>(r)),
+  updateAllowanceBill: (id: string, data: Record<string, unknown>) =>
+    api.put(platformApiUrl(`/api/v1/allowance-bills/${encodeURIComponent(id)}`), data).then((r) => unwrapResponse<AllowanceBillDto>(r)),
+  deleteAllowanceBill: (id: string) =>
+    api.delete(platformApiUrl(`/api/v1/allowance-bills/${encodeURIComponent(id)}`)).then((r) => unwrapResponse<boolean>(r)),
+  reviewAllowanceBills: (data: { ids: string[]; approve: boolean; remarks?: string | null }) =>
+    api.post(platformApiUrl("/api/v1/allowance-bills/review"), data).then((r) => unwrapResponse<BulkReviewResult>(r)),
+
+  // Deductions: filtered list, edit, delete. OT and Absent take quantity (hours / days).
+  searchDeductions: (q: { companyId: string; yearNo?: number; monthNo?: number | null; deductionType?: string | null; status?: string | null; employee?: PayrollEmployeeFilter | null }) =>
+    api.post(platformApiUrl("/api/v1/deductions/search"), q).then((r) => unwrapResponse<DeductionListDto>(r)),
+  updateDeduction: (id: string, data: Record<string, unknown>) =>
+    api.put(platformApiUrl(`/api/v1/deductions/${encodeURIComponent(id)}`), data).then((r) => unwrapResponse<DeductionDto>(r)),
+  deleteDeduction: (id: string) =>
+    api.delete(platformApiUrl(`/api/v1/deductions/${encodeURIComponent(id)}`)).then((r) => unwrapResponse<boolean>(r)),
+
+  // Punishments.
+  searchPunishments: (q: { companyId: string; fromDate?: string; toDate?: string; punishmentType?: string | null; status?: string | null; employee?: PayrollEmployeeFilter | null }) =>
+    api.post(platformApiUrl("/api/v1/punishments/search"), q).then((r) => unwrapResponse<PunishmentListDto>(r)),
+  createPunishment: (data: PunishmentRequest) =>
+    api.post(platformApiUrl("/api/v1/punishments"), data).then((r) => unwrapResponse<PunishmentDto>(r)),
+  updatePunishment: (id: string, data: PunishmentRequest) =>
+    api.put(platformApiUrl(`/api/v1/punishments/${encodeURIComponent(id)}`), data).then((r) => unwrapResponse<PunishmentDto>(r)),
+  deletePunishment: (id: string) =>
+    api.delete(platformApiUrl(`/api/v1/punishments/${encodeURIComponent(id)}`)).then((r) => unwrapResponse<boolean>(r)),
+  reviewPunishments: (data: { ids: string[]; approve: boolean; remarks?: string | null }) =>
+    api.post(platformApiUrl("/api/v1/punishments/review"), data).then((r) => unwrapResponse<BulkReviewResult>(r)),
 
   // Final settlement
   createFinalSettlement: (data: Record<string, unknown>) =>
@@ -474,13 +562,19 @@ export const payrollService = {
     const { parsePayrollMonthKey } = await import("@/lib/payroll-utils");
     const parsed = parsePayrollMonthKey(periodId);
     if (!parsed) throw new Error("Invalid payroll month key");
-    const dto = await payrollService.getPayslip(parsed.companyId, parsed.year, parsed.month, employeeId);
+    const { employeeService } = await import("@/lib/services/employee");
+    const [dto, hr] = await Promise.all([
+      payrollService.getPayslip(parsed.companyId, parsed.year, parsed.month, employeeId),
+      // Payslip DTO has no employee details; HR lookup is best-effort so the payslip still opens without it.
+      employeeService.getEmployeeDetails(employeeId).catch(() => null),
+    ]);
     const p = dto.payroll;
+    const bank = hr?.bankAccounts?.find((b) => b.isPrimary) ?? hr?.bankAccounts?.[0];
     return {
       periodId,
       employeeGuid: p.employeeId,
-      employeeId: p.employeeId,
-      employeeName: "",
+      employeeId: hr?.employeeID || p.employeeId,
+      employeeName: hr?.fullName ?? "",
       department: "",
       designation: "",
       year: parsed.year,
@@ -497,8 +591,8 @@ export const payrollService = {
       totalEarning: p.totalEarnings,
       totalDeduction: p.totalDeduction,
       netPayable: p.netSalary,
-      joinedDate: "",
-      bankAccountNo: "",
+      joinedDate: hr?.joinDate ?? "",
+      bankAccountNo: bank?.accountNo ?? bank?.mobileBankingNo ?? "",
       paymentMethod: "Bank",
       earnings: p.earnings.map((e) => ({ name: e.earningName, amount: e.amount })),
       deductions: p.deductions.map((d) => ({ name: d.deductionName, amount: d.amount })),
@@ -514,8 +608,16 @@ export const payrollService = {
       guid = companyGuidFromSelection(companies, String(params.companyId));
     }
     if (!guid) return [];
-    const rows = await payrollService.listSalaryAdvances({ companyId: guid, year: params.year, month: params.month });
-    return rows.map(mapAdvance);
+    // The search endpoint carries employee name, designation and the repayment start; keep the old period rule:
+    // an advance belongs to the month it was given in or the month its repayment starts.
+    const { items } = await payrollService.searchSalaryAdvances({ companyId: guid });
+    const inPeriod = (y: number, m: number) => (!params.year || y === params.year) && (!params.month || m === params.month);
+    return items
+      .filter((r) => {
+        const [gy, gm] = r.advanceDate.slice(0, 7).split("-").map(Number);
+        return inPeriod(gy, gm) || inPeriod(r.deductionStartYear ?? 0, r.deductionStartMonth ?? 0);
+      })
+      .map(mapAdvance);
   },
 
   createAdvanceSalary: (data: Record<string, unknown>) => payrollService.createSalaryAdvance(data),
@@ -542,6 +644,7 @@ export const payrollService = {
       deductionStartMonth: data.repaymentMonth,
       deductionStartYear: data.repaymentYear,
       installmentAmount: data.amount,
+      remarks: data.remarks || null,
     });
   },
 
@@ -642,8 +745,9 @@ export const payrollService = {
         lineId: params.lineId,
         searchTerm: params.searchTerm,
         status: params.status,
+        exportType: params.exportType,
       },
-      `monthly-sheet-${params.month}-${params.year}`,
+      `${params.exportType === "master" ? "master-salary-sheet" : "salary-sheet"}-${params.year}-${String(params.month).padStart(2, "0")}`,
       "xlsx",
     );
   },
@@ -858,9 +962,12 @@ function mapAdvance(r: SalaryAdvanceDto): AdvanceSalary {
     employeeId: r.employeeId,
     companyId: r.companyId,
     amount: r.advanceAmount,
+    employeeName: [r.employeeCode, r.employeeName].filter(Boolean).join(" · ") || undefined,
+    designation: r.designationName ?? undefined,
+    remarks: r.remarks ?? undefined,
     requestDate: r.advanceDate,
-    repaymentMonth: 0,
-    repaymentYear: 0,
+    repaymentMonth: r.deductionStartMonth ?? 0,
+    repaymentYear: r.deductionStartYear ?? 0,
     status: r.status,
     advanceNo: r.advanceNo,
     balanceAmount: r.balanceAmount,

@@ -10,22 +10,67 @@ namespace EnterpriseERP.Platform.Host.Integration;
 /// </summary>
 public sealed class PayrollInProcessEmployeeClient(IEmployeeReadService employees) : IEmployeeServiceClient
 {
+    /// <summary>HR caps a page at 100 rows.</summary>
+    private const int PageSize = 100;
+
+    /// <summary>Safety stop: far above any company's headcount.</summary>
+    private const int MaxPages = 1000;
+
     public async Task<IReadOnlyList<EmployeeSnapshot>> GetActiveEmployeesAsync(
         Guid companyId,
         CancellationToken cancellationToken = default)
     {
-        var result = await employees.ListAsync(new EmployeeListQuery
-        {
-            CompanyId = companyId,
-            Status = "Active",
-            Page = 1,
-            PageSize = 200,
-        }, cancellationToken);
-
-        return result.Data
+        var rows = await ListAllAsync(new EmployeeListQuery { CompanyId = companyId, Status = "Active" }, cancellationToken);
+        return rows
             .Where(x => string.Equals(x.Status, "Active", StringComparison.OrdinalIgnoreCase))
             .Select(MapListItem)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<EmployeeSnapshot>> GetEmployeesEmployedBetweenAsync(
+        Guid companyId,
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await ListAllAsync(new EmployeeListQuery
+        {
+            CompanyId = companyId,
+            Status = "all",
+            EmployedFrom = periodStart.ToDateTime(TimeOnly.MinValue),
+            EmployedTo = periodEnd.ToDateTime(TimeOnly.MinValue),
+        }, cancellationToken);
+
+        // HR filters by period; payroll re-applies the same rule so it never depends on HR alone.
+        return rows
+            .Select(MapListItem)
+            .Where(e => EmploymentPeriod.IsEligible(e, periodStart, periodEnd))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Every matching employee, not just the first page (a single 200-row request was silently capped at 100).
+    /// Ordered by employee code: the default order (created-at) has ties from bulk imports, so pages overlapped
+    /// and each call returned a different "first 100".
+    /// </summary>
+    private async Task<List<EmployeeListItemDto>> ListAllAsync(EmployeeListQuery query, CancellationToken cancellationToken)
+    {
+        query.SortBy = "employeeid";
+        query.SortDescending = false;
+        query.PageSize = PageSize;
+        var all = new List<EmployeeListItemDto>();
+        for (var page = 1; page <= MaxPages; page++)
+        {
+            query.Page = page;
+            var result = await employees.ListAsync(query, cancellationToken);
+            all.AddRange(result.Data);
+            if (result.Data.Count < PageSize || page >= result.Pagination.TotalPages)
+            {
+                break;
+            }
+        }
+
+        return all.GroupBy(x => x.Id).Select(g => g.First()).ToList();
     }
 
     public async Task<EmployeeSnapshot?> GetEmployeeByIdAsync(
@@ -98,13 +143,16 @@ public sealed class PayrollInProcessEmployeeClient(IEmployeeReadService employee
         new(
             item.Id,
             item.CompanyId,
-            DateOnly.FromDateTime(BusinessTime.Now),
+            // Real joining date (this used to be "today", which made every employee look newly joined).
+            DateOnly.FromDateTime(item.JoinDate),
             string.Equals(item.Status, "Active", StringComparison.OrdinalIgnoreCase),
             EmployeeCode: item.EmployeeID,
             EmployeeName: item.FullName,
             DepartmentName: item.DepartmentName,
             DesignationName: item.DesignationName,
-            IsOtEnabled: item.IsOtEnabled);
+            IsOtEnabled: item.IsOtEnabled,
+            SeparationDate: item.SeparationDate is { } separated ? DateOnly.FromDateTime(separated) : null,
+            Status: item.Status);
 
     private static EmployeeSnapshot MapDetails(EmployeeDetailsDto details)
     {

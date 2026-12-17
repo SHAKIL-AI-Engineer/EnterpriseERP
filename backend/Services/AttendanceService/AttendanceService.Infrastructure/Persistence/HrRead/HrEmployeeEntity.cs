@@ -9,6 +9,19 @@ public sealed class HrEmployeeEntity
     public string FullName { get; set; } = string.Empty;
     public bool IsOtEnabled { get; set; }
     public bool IsDeleted { get; set; }
+    public string Status { get; set; } = "Active";
+    public DateTime JoinDate { get; set; }
+}
+
+/// <summary>Read-only view of HR's EmployeeSeparations.</summary>
+public sealed class HrEmployeeSeparationEntity
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public DateTime LastWorkingDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public bool IsDeleted { get; set; }
 }
 
 public sealed class HrEmployeeJobInfoEntity

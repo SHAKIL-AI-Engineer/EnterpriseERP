@@ -28,6 +28,7 @@ import Link from "next/link"
 import { Label } from "@/components/ui/label"
 
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -44,7 +45,7 @@ const MONTHS = [
     { label: "December", value: 12 }
 ]
 
-const YEARS = [2024, 2025, 2026]
+const YEARS = REPORT_YEARS
 
 export default function MonthlySalarySheetPage() {
     const [year, setYear] = React.useState(new Date().getFullYear())
@@ -72,7 +73,7 @@ export default function MonthlySalarySheetPage() {
         }
     }, [selectedCompanyId])
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         setIsLoading(true)
         try {
             const data = await payrollService.getMonthlySheet({
@@ -194,7 +195,7 @@ export default function MonthlySalarySheetPage() {
                     "Processed": "bg-blue-100 text-blue-700 border-blue-200",
                     "Approved": "bg-purple-100 text-purple-700 border-purple-200",
                     "Paid": "bg-emerald-100 text-emerald-700 border-emerald-200",
-                    "Draft": "bg-gray-100 text-gray-700 border-gray-200"
+                    "Draft": "bg-muted text-foreground/80 border-border"
                 }
                 return (
                     <Badge variant="outline" className={`${colors[row.original.status] || colors.Draft} border font-normal`}>

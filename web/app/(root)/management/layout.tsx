@@ -1,6 +1,7 @@
 "use client"
 
 import { RouteGuard } from "@/components/auth/route-guard"
+import { MANAGEMENT_ROLES } from "@/components/layout/data/sidebar-data"
 
 export default function ManagementLayout({
   children,
@@ -8,7 +9,7 @@ export default function ManagementLayout({
   children: React.ReactNode
 }) {
   return (
-    <RouteGuard requiredRoles={["SuperAdmin", "Admin", "HR", "Management", "IT Officer", "HR Officer"]}>
+    <RouteGuard requiredRoles={[...MANAGEMENT_ROLES, "IT Officer"]}>
       {children}
     </RouteGuard>
   )

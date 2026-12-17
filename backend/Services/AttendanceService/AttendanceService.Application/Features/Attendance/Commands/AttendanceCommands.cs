@@ -38,7 +38,9 @@ public class AttendanceCommandHandlers(
 
     IEmployeeDirectory employeeDirectory,
 
-    IDailyAttendanceProcessOrchestrator processOrchestrator) :
+    IDailyAttendanceProcessOrchestrator processOrchestrator,
+
+    IPayrollLockQuery? payrollLocks = null) :
 
     IRequestHandler<ProcessDailyAttendanceCommand, ProcessDailyAttendanceResult>,
 
@@ -75,6 +77,12 @@ public class AttendanceCommandHandlers(
         var attendance = await db.DailyAttendances.FindAsync([request.Id], cancellationToken);
 
         if (attendance == null) return false;
+
+        // Same rule as Manual Entry and bulk adjust: approved days and months with final salary can't change.
+        if (attendance.IsPayrollLocked || attendance.IsApproved)
+            throw new BusinessRuleException("ATTENDANCE_LOCKED", $"{attendance.EmployeeID} {attendance.AttendanceDate:dd MMM yyyy} is approved or payroll-locked and can't be changed.");
+        if (payrollLocks is not null)
+            await payrollLocks.EnsureUnlockedAsync(attendance.CompanyId, attendance.AttendanceDate, cancellationToken);
 
 
 

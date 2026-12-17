@@ -39,6 +39,8 @@ export function RouteAccessGuard({ children }: { children: React.ReactNode }) {
         "Management",
         "HR Officer",
         "IT Officer",
+        "Audit",
+        "Compliance",
         "SuperAdmin",
         "Admin",
       ];

@@ -12,7 +12,8 @@ public sealed record AttendanceFilterDto(
     string? AttendanceStatus = null,
     string? EmployeeID = null,
     string? SearchTerm = null,
-    DateTime? Date = null);
+    DateTime? Date = null,
+    bool CapOvertimeAtComplianceLimit = false);
 
 public sealed record DailyReportRowDto(
     int Id,
@@ -132,7 +133,14 @@ public sealed record MissingEntryRowDto(
     string? InTime,
     string? OutTime,
     string MissingType,
-    string Status);
+    string Status,
+    Guid? AttendanceId = null,
+    string? Section = null,
+    /// <summary>Payroll-locked or approved: the punch can't be fixed from here.</summary>
+    bool IsLocked = false,
+    string? Remarks = null,
+    /// <summary>The out punch is on the day after the attendance date (night shift).</summary>
+    bool OutNextDay = false);
 
 public sealed record MissingEntrySummaryDto(
     int TotalMissing,
@@ -213,3 +221,26 @@ public sealed record BulkAdjustEntryDto(
     string? Remarks);
 
 public sealed record BulkAdjustResult(int SuccessCount, int FailedCount, IReadOnlyList<string> Errors);
+
+/// <summary>One recorded attendance day with punch times, for the Custom Attendance editor.</summary>
+public sealed record CustomAttendanceRowDto(
+    Guid AttendanceId,
+    string Date,
+    string EmployeeId,
+    int EmployeeCard,
+    string EmployeeName,
+    string Department,
+    string Section,
+    string Designation,
+    string? Shift,
+    string? InTime,
+    string? OutTime,
+    bool OutNextDay,
+    string Status,
+    int LateMinutes,
+    int EarlyOutMinutes,
+    int WorkingMinutes,
+    int OtMinutes,
+    bool IsManual,
+    bool IsLocked,
+    string? Remarks);

@@ -1,3 +1,4 @@
+using Erp.BuildingBlocks.SharedKernel;
 using AttendanceService.Application.Common;
 using AttendanceService.Application.Common.Interfaces;
 using AttendanceService.Application.DTOs;
@@ -30,7 +31,8 @@ public sealed class WorkforceValidationException(string code, string message)
 internal static class Workforce
 {
     /// <summary>Compliance OT cap per day; hours above it are reported as extra OT.</summary>
-    public const decimal ComplianceOtHoursPerDay = 2m;
+    public const decimal ComplianceOtHoursPerDay =
+        Erp.BuildingBlocks.SharedKernel.OvertimeHourRules.ComplianceMaximumOvertimeMinutesPerDay / 60m;
 
     public static EmployeeRefDto Ref(Guid employeeId, AttendanceEmployeeProfile? p, int punch = 0, string? code = null) =>
         new(
@@ -87,8 +89,15 @@ public sealed record GetMonthlySheetQuery(AttendanceFilterDto Filter, int Year, 
 public sealed class GetMonthlySheetQueryHandler(
     IAttendanceDbContext db,
     IAttendanceEmployeeQuery employeeQuery,
-    IEmployeeDirectory directory) : IRequestHandler<GetMonthlySheetQuery, MonthlySheetDto>
+    IEmployeeDirectory directory,
+    IShiftServiceClient shiftClient) : IRequestHandler<GetMonthlySheetQuery, MonthlySheetDto>
 {
+    /// <summary>Day before the joining date: not yet employed, never an absence.</summary>
+    public const string NotJoinedCode = "NJ";
+
+    /// <summary>Day after the last working day: separated, never an absence.</summary>
+    public const string SeparatedCode = "SP";
+
     public async Task<MonthlySheetDto> Handle(GetMonthlySheetQuery request, CancellationToken ct)
     {
         var (start, end) = Workforce.Month(request.Year, request.Month);
@@ -96,50 +105,92 @@ public sealed class GetMonthlySheetQueryHandler(
         var profiles = await employeeQuery.GetProfilesAsync(AttendanceReportHelper.ToEmployeeFilter(filter), ct);
         var employees = await directory.GetEmployeesByIdAsync(filter.CompanyId, ct);
         var rows = await AttendanceReportHelper.LoadAttendancesAsync(db, filter, employeeQuery, ct);
+        var complianceShifts = filter.CapOvertimeAtComplianceLimit
+            ? await shiftClient.GetShiftsAsync(filter.CompanyId, ct)
+            : null;
         var byEmployee = rows.GroupBy(r => r.EmployeeId).ToDictionary(g => g.Key, g => g.ToDictionary(r => r.AttendanceDate.Date));
 
         var dates = Enumerable.Range(0, (end - start).Days).Select(i => start.AddDays(i)).ToList();
+        var monthStart = DateOnly.FromDateTime(start);
+        var monthEnd = DateOnly.FromDateTime(end.AddDays(-1));
         var ids = profiles.Keys.Union(byEmployee.Keys).ToList();
+        var employment = await employeeQuery.GetEmploymentAsync(filter.CompanyId, ids, ct);
+
+        // Same rule as salary processing (EmploymentWindowRules): only people employed at some point in the month.
+        // Someone HR has no dates for is kept when they have attendance, as before.
+        var windows = new Dictionary<Guid, (DateOnly Start, DateOnly End)?>();
+        foreach (var id in ids)
+        {
+            windows[id] = employment.TryGetValue(id, out var job)
+                ? EmploymentWindowRules.Resolve(job.JoinDate, job.SeparationDate, job.IsActive, job.Status, monthStart, monthEnd)
+                : byEmployee.ContainsKey(id) ? (monthStart, monthEnd) : null;
+        }
 
         var result = ids
+            .Where(id => windows[id] is not null)
             .Select(id =>
             {
+                var window = windows[id]!.Value;
+                employment.TryGetValue(id, out var job);
                 profiles.TryGetValue(id, out var profile);
                 byEmployee.TryGetValue(id, out var days);
                 var otEnabled = employees.TryGetValue(id, out var e) && e.IsOtEnabled;
-                int present = 0, late = 0, absent = 0, leave = 0, weekend = 0, holiday = 0;
+                int present = 0, late = 0, absent = 0, leave = 0, weekend = 0, holiday = 0, missing = 0;
                 decimal ot = 0;
                 var cells = dates.Select(d =>
                 {
+                    var day = DateOnly.FromDateTime(d);
+                    // Outside the employment window: daily processing may have written Absent here, but these
+                    // are not the employee's days, so they are marked and never counted (payroll does the same).
+                    if (day < window.Start)
+                        return new MonthlySheetDayDto(AttendanceReportHelper.FormatDate(d), NotJoinedCode, null, null);
+                    if (day > window.End)
+                        return new MonthlySheetDayDto(AttendanceReportHelper.FormatDate(d), SeparatedCode, null, null);
                     if (days is null || !days.TryGetValue(d, out var a))
                         return new MonthlySheetDayDto(AttendanceReportHelper.FormatDate(d), "", null, null);
                     var code = Workforce.DayCode(a);
+                    var displayOutTime = AttendanceReportHelper.ResolveDisplayOutTime(a, otEnabled, complianceShifts);
                     switch (code)
                     {
-                        case "P" or "E" or "M": present++; break;
+                        case "P" or "E": present++; break;
+                        case "M": present++; missing++; break;
                         case "L": late++; break;
                         case "A": absent++; break;
                         case "LV": leave++; break;
                         case "W": weekend++; break;
                         case "H": holiday++; break;
                     }
-                    ot += AttendanceReportHelper.ResolveOtHours(a.OvertimeMinutes, otEnabled);
+                    ot += AttendanceReportHelper.ResolveOtHours(
+                        a.OvertimeMinutes,
+                        otEnabled,
+                        filter.CapOvertimeAtComplianceLimit);
                     return new MonthlySheetDayDto(
                         AttendanceReportHelper.FormatDate(d),
                         code,
                         a.InTime.HasValue ? AttendanceReportHelper.FormatTime(a.InTime) : null,
-                        a.OutTime.HasValue ? AttendanceReportHelper.FormatTime(a.OutTime) : null);
+                        displayOutTime.HasValue ? AttendanceReportHelper.FormatTime(displayOutTime) : null);
                 }).ToList();
                 var first = days?.Values.FirstOrDefault();
                 return new MonthlySheetRowDto(
                     Workforce.Ref(id, profile, first?.PunchNumber ?? 0, first?.EmployeeID),
-                    cells, present, late, absent, leave, weekend, holiday, ot);
+                    cells, present, late, absent, leave, weekend, holiday, ot,
+                    job is null ? null : Iso(job.JoinDate),
+                    job?.SeparationDate is { } sep ? Iso(sep) : null,
+                    job?.Status,
+                    Iso(window.Start),
+                    Iso(window.End),
+                    window.End.DayNumber - window.Start.DayNumber + 1,
+                    missing);
             })
             .OrderBy(r => r.Employee.EmployeeCode, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new MonthlySheetDto(request.Year, request.Month, dates.Select(AttendanceReportHelper.FormatDate).ToList(), result);
+        var joined = result.Count(r => r.JoinDate is { } j && string.CompareOrdinal(j, Iso(monthStart)) >= 0 && string.CompareOrdinal(j, Iso(monthEnd)) <= 0);
+        var separated = result.Count(r => r.SeparationDate is { } x && string.CompareOrdinal(x, Iso(monthStart)) >= 0 && string.CompareOrdinal(x, Iso(monthEnd)) <= 0);
+        return new MonthlySheetDto(request.Year, request.Month, dates.Select(AttendanceReportHelper.FormatDate).ToList(), result, joined, separated);
     }
+
+    private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 // =============================================================================
@@ -272,7 +323,8 @@ public sealed class GetOtSheetQueryHandler(
     IAttendanceDbContext db,
     IAttendanceEmployeeQuery employeeQuery,
     IEmployeeDirectory directory,
-    IEmployeeOtRateProvider rates) : IRequestHandler<GetOtSheetQuery, IReadOnlyList<OtSheetRowDto>>
+    IEmployeeOtRateProvider rates,
+    IShiftServiceClient shiftClient) : IRequestHandler<GetOtSheetQuery, IReadOnlyList<OtSheetRowDto>>
 {
     public async Task<IReadOnlyList<OtSheetRowDto>> Handle(GetOtSheetQuery request, CancellationToken ct)
     {
@@ -286,12 +338,27 @@ public sealed class GetOtSheetQueryHandler(
         var profiles = await employeeQuery.GetProfilesAsync(AttendanceReportHelper.ToEmployeeFilter(f), ct);
         var employees = await directory.GetEmployeesByIdAsync(f.CompanyId, ct);
         var rateMap = await rates.GetOtRatesAsync(f.CompanyId, ct);
+        var complianceShifts = f.CapOvertimeAtComplianceLimit
+            ? await shiftClient.GetShiftsAsync(f.CompanyId, ct)
+            : null;
 
         // One line per employee-day that has machine OT or manual extra OT.
-        var lines = rows.Select(a => new
+        var lines = rows.Select(a =>
             {
-                a.EmployeeId, Date = a.AttendanceDate.Date, a.InTime, a.OutTime, a.PunchNumber, a.EmployeeID,
-                Ot = AttendanceReportHelper.ResolveOtHours(a.OvertimeMinutes, employees.TryGetValue(a.EmployeeId, out var e) && e.IsOtEnabled),
+                var isOtEnabled = employees.TryGetValue(a.EmployeeId, out var e) && e.IsOtEnabled;
+                return new
+                {
+                    a.EmployeeId,
+                    Date = a.AttendanceDate.Date,
+                    a.InTime,
+                    OutTime = AttendanceReportHelper.ResolveDisplayOutTime(a, isOtEnabled, complianceShifts),
+                    a.PunchNumber,
+                    a.EmployeeID,
+                    Ot = AttendanceReportHelper.ResolveOtHours(
+                        a.OvertimeMinutes,
+                        isOtEnabled,
+                        f.CapOvertimeAtComplianceLimit),
+                };
             })
             .ToList();
         var seen = lines.Select(l => (l.EmployeeId, l.Date)).ToHashSet();
@@ -370,7 +437,7 @@ public sealed class GetExtraOtEntriesQueryHandler(IAttendanceDbContext db, IAtte
 
 public sealed record CreateExtraOtCommand(CreateExtraOtRequest Request, string? EnteredBy) : IRequest<ExtraOtEntryDto>;
 
-public sealed class CreateExtraOtCommandHandler(IAttendanceDbContext db, IAttendanceEmployeeQuery employeeQuery)
+public sealed class CreateExtraOtCommandHandler(IAttendanceDbContext db, IAttendanceEmployeeQuery employeeQuery, IPayrollLockQuery? payrollLocks = null)
     : IRequestHandler<CreateExtraOtCommand, ExtraOtEntryDto>
 {
     public async Task<ExtraOtEntryDto> Handle(CreateExtraOtCommand command, CancellationToken ct)
@@ -390,6 +457,8 @@ public sealed class CreateExtraOtCommandHandler(IAttendanceDbContext db, IAttend
             throw new WorkforceValidationException("DUPLICATE", "Extra OT for this employee and date already exists.");
         if (await db.DailyAttendances.AnyAsync(a => a.CompanyId == r.CompanyId && a.EmployeeId == r.EmployeeId && a.AttendanceDate == date && a.IsPayrollLocked, ct))
             throw new WorkforceValidationException("PAYROLL_LOCKED", "That day is locked by payroll.");
+        if (payrollLocks is not null && await payrollLocks.IsLockedAsync(r.CompanyId, date, ct))
+            throw new WorkforceValidationException("PAYROLL_LOCKED", $"Salary for {date:MMMM yyyy} is already approved or paid.");
 
         var entry = new ExtraOtEntry
         {
@@ -412,12 +481,14 @@ public sealed class CreateExtraOtCommandHandler(IAttendanceDbContext db, IAttend
 
 public sealed record DeleteExtraOtCommand(Guid CompanyId, Guid Id) : IRequest<bool>;
 
-public sealed class DeleteExtraOtCommandHandler(IAttendanceDbContext db) : IRequestHandler<DeleteExtraOtCommand, bool>
+public sealed class DeleteExtraOtCommandHandler(IAttendanceDbContext db, IPayrollLockQuery? payrollLocks = null) : IRequestHandler<DeleteExtraOtCommand, bool>
 {
     public async Task<bool> Handle(DeleteExtraOtCommand command, CancellationToken ct)
     {
         var entry = await db.ExtraOtEntries.FirstOrDefaultAsync(x => x.Id == command.Id && x.CompanyId == command.CompanyId, ct);
         if (entry is null) return false;
+        if (payrollLocks is not null && await payrollLocks.IsLockedAsync(command.CompanyId, entry.WorkDate, ct))
+            throw new WorkforceValidationException("PAYROLL_LOCKED", $"Salary for {entry.WorkDate:MMMM yyyy} is already approved or paid.");
         entry.IsDeleted = true;
         entry.DeletedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);

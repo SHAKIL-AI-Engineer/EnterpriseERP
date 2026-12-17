@@ -28,7 +28,7 @@ function CreateOrderContent({ companyId }: { companyId: string }) {
     const [loading, setLoading] = React.useState(true);
     const [submitting, setSubmitting] = React.useState(false);
 
-    const [orderNumber, setOrderNumber] = React.useState(`ORD-${Date.now().toString().slice(-6)}`);
+    const [orderNumber, setOrderNumber] = React.useState(() => `ORD-${Date.now().toString().slice(-6)}`);
     const [buyerId, setBuyerId] = React.useState("");
     const [orderDate, setOrderDate] = React.useState(new Date().toISOString().split('T')[0]);
     const [lines, setLines] = React.useState<Partial<CreateStoreOrderLineRequest>[]>([]);

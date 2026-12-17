@@ -34,7 +34,7 @@ function StockOutContent({ companyId }: { companyId: string }) {
     const [loading, setLoading] = React.useState(true);
     const [submitting, setSubmitting] = React.useState(false);
 
-    const [issueNumber, setIssueNumber] = React.useState(`ISS-${Math.floor(Math.random() * 90000) + 10000}`);
+    const [issueNumber, setIssueNumber] = React.useState(() => `ISS-${Math.floor(Math.random() * 90000) + 10000}`);
     const [department, setDepartment] = React.useState("");
     const [reqNo, setReqNo] = React.useState("");
     const [date, setDate] = React.useState(new Date().toISOString().split('T')[0]);

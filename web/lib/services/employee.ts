@@ -1008,6 +1008,8 @@ export type ManpowerFilterParams = {
   joinDateTo?: string;
   gender?: string;
   religion?: string;
+  /** One Employee ID, or several joined by commas (exact match). */
+  employeeId?: string;
 };
 
 function mapSummaryBucket(row: HrManpowerSummary["departmentSummary"][number]): SummaryItem {
@@ -1048,6 +1050,10 @@ async function buildManpowerQueryParams(
 
   if (params?.searchTerm?.trim()) {
     query.search = params.searchTerm.trim();
+  }
+
+  if (params?.employeeId?.trim()) {
+    query.employeeId = params.employeeId.trim();
   }
 
   if (params?.status && params.status.toLowerCase() !== "all") {

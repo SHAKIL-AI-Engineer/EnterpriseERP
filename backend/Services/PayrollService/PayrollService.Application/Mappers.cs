@@ -20,7 +20,7 @@ public static class Mappers
 
     public static SalaryIncrementDto ToDto(this SalaryIncrementRequestEntity x) => new(
         x.Id, x.CompanyId, x.EmployeeId, x.OldGrossSalary, x.NewGrossSalary, x.IncrementAmount, x.IncrementPercentage,
-        x.EffectiveFrom, x.Status);
+        x.EffectiveFrom, x.Status, x.OldBasicSalary, x.NewBasicSalary, x.Reason, x.RequestedAt, x.ApprovedAt);
 
     public static EmployeePayrollDto ToDto(
         this EmployeePayroll x,
@@ -36,13 +36,19 @@ public static class Mappers
 
     public static SalaryAdvanceDto ToDto(this SalaryAdvance x) => new(
         x.Id, x.CompanyId, x.EmployeeId, x.AdvanceNo, x.AdvanceAmount, x.PaidAmount, x.BalanceAmount, x.AdvanceDate,
-        x.InstallmentAmount, x.Status);
+        x.InstallmentAmount, x.Status, x.DeductionStartYear, x.DeductionStartMonth, x.Remarks, x.ReviewRemarks, x.ApprovedAt);
 
     public static AllowanceBillDto ToDto(this AllowanceBill x) => new(
-        x.Id, x.CompanyId, x.EmployeeId, x.AllowanceType, x.BillDate, x.Quantity, x.Rate, x.Amount, x.Status, x.Remarks);
+        x.Id, x.CompanyId, x.EmployeeId, x.AllowanceType, x.BillDate, x.Quantity, x.Rate, x.Amount, x.Status, x.Remarks,
+        ReviewRemarks: x.ReviewRemarks);
 
     public static DeductionDto ToDto(this PayrollDeductionEntry x) => new(
-        x.Id, x.CompanyId, x.EmployeeId, x.DeductionType, x.Amount, x.YearNo, x.MonthNo, x.Status, x.Remarks);
+        x.Id, x.CompanyId, x.EmployeeId, x.DeductionType, x.Amount, x.YearNo, x.MonthNo, x.Status, x.Remarks,
+        Quantity: x.Quantity, Rate: x.Rate, CreatedAt: x.CreatedAt);
+
+    public static PunishmentDto ToDto(this Punishment x) => new(
+        x.Id, x.CompanyId, x.EmployeeId, x.PunishmentNo, x.IncidentDate, x.PunishmentType, x.Reason, x.Details, x.FineAmount,
+        x.DeductYear, x.DeductMonth, x.SuspensionFrom, x.SuspensionTo, x.Status, x.CreatedAt, x.ReviewedAt, x.ReviewRemarks);
 
     public static FinalSettlementDto ToDto(this FinalSettlement x) => new(
         x.Id, x.CompanyId, x.EmployeeId, x.SettlementDate, x.LastWorkingDate, x.NetPayable, x.Status);

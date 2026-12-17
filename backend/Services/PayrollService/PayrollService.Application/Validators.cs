@@ -61,6 +61,8 @@ public sealed class CreateAllowanceBillCommandValidator : AbstractValidator<Crea
     {
         RuleFor(x => x.Request.EmployeeId).NotEmpty();
         RuleFor(x => x.Request.AllowanceType).NotEmpty();
-        RuleFor(x => x.Request.Amount).GreaterThan(0);
+        // The amount is quantity x rate, worked out by the handler.
+        RuleFor(x => x.Request.Quantity).GreaterThan(0);
+        RuleFor(x => x.Request.Rate).GreaterThan(0);
     }
 }

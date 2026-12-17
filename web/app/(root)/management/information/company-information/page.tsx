@@ -55,15 +55,6 @@ const companyColumns: ColumnDef<Company>[] = [
         ),
     },
     {
-        accessorKey: "registrationNo",
-        header: "Company No.",
-        cell: ({ row }) => (
-            <span className="font-mono text-xs font-semibold">
-                {row.original.registrationNo || "—"}
-            </span>
-        ),
-    },
-    {
         accessorKey: "companyNameEn",
         header: "Company Name",
         cell: ({ row }) => <span className="font-medium">{row.original.companyNameEn}</span>,

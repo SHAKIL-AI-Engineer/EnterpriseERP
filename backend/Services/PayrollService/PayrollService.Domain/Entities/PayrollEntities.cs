@@ -104,7 +104,72 @@ public sealed class PayrollPolicyTemplate : Entity
     public bool AllowAttendanceBonus { get; set; }
     public bool AllowEarnLeaveEncashment { get; set; } = true;
     public bool AllowFestivalBonus { get; set; } = true;
+    public string? Description { get; set; }
+    // Rates the payroll run uses when the matching facility is enabled.
+    public decimal AttendanceBonusAmount { get; set; } = 500;
+    public decimal AllowedLateDaysForBonus { get; set; }
+    public decimal TiffinRatePerDay { get; set; } = 50;
+    public decimal NightBillRatePerDay { get; set; } = 100;
+    public decimal HolidayBillRatePerDay { get; set; } = 150;
+    /// <summary>Daily: night bill is paid day by day from the bill sheet. Salary: the month's night bills are added to salary.</summary>
+    public string NightBillPayMode { get; set; } = "Daily";
+    /// <summary>Daily: holiday bill is paid day by day from the bill sheet. Salary: the month's holiday bills are added to salary.</summary>
+    public string HolidayBillPayMode { get; set; } = "Daily";
+    /// <summary>JSON list of per-designation rates (attendance bonus, night and holiday bill); blank fields use the policy defaults.</summary>
+    public string DesignationRatesJson { get; set; } = "[]";
     public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+    public Guid? CreatedBy { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>Every saved version of a payroll policy template, so past payroll runs stay traceable.</summary>
+public sealed class PayrollPolicyTemplateHistory : Entity
+{
+    public Guid PolicyTemplateId { get; set; }
+    public string PolicyCode { get; set; } = string.Empty;
+    public int Version { get; set; }
+    public string Action { get; set; } = "Updated";
+    public string SnapshotJson { get; set; } = "{}";
+    public Guid? ChangedBy { get; set; }
+    public DateTime ChangedAt { get; set; } = BusinessTime.Now;
+}
+
+/// <summary>
+/// Fixed allowances (medical, transport, food) and basic divisor valid for a span of payroll months.
+/// CompanyId null = every company. EffectiveTo ("salary in last") is recalculated from the next scale's start.
+/// </summary>
+public sealed class PayrollAllowanceScale : Entity
+{
+    public Guid? CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public decimal MedicalAllowance { get; set; }
+    public decimal ConveyanceAllowance { get; set; }
+    public decimal FoodAllowance { get; set; }
+    public decimal BasicDivisor { get; set; } = 1.5m;
+    public string Status { get; set; } = "Active";
+    public string? Notes { get; set; }
+    public int Version { get; set; } = 1;
+    public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+    public Guid? CreatedBy { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>Every change to an allowance scale, including automatic closes when a newer scale starts.</summary>
+public sealed class PayrollAllowanceScaleHistory : Entity
+{
+    public Guid ScaleId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public int Version { get; set; }
+    public string Action { get; set; } = "Updated";
+    public string? Summary { get; set; }
+    public string SnapshotJson { get; set; } = "{}";
+    public Guid? ChangedBy { get; set; }
+    public DateTime ChangedAt { get; set; } = BusinessTime.Now;
 }
 
 public sealed class CompanyPayrollPolicyAssignment : Entity, ICompanyScoped
@@ -148,6 +213,19 @@ public sealed class EmployeePayroll : Entity, ICompanyScoped
     public int MonthNo { get; set; }
     public Guid PayrollRunId { get; set; }
     public Guid EmployeeId { get; set; }
+
+    /// <summary>First day paid in this period: MAX(joining date, period start). Null on rows from before this was recorded.</summary>
+    public DateOnly? EmploymentStartDate { get; set; }
+
+    /// <summary>Last day paid in this period: MIN(separation date, period end).</summary>
+    public DateOnly? EmploymentEndDate { get; set; }
+
+    /// <summary>Calendar days employed within the period (EmploymentEndDate - EmploymentStartDate + 1).</summary>
+    public int? PayableCalendarDays { get; set; }
+
+    /// <summary>Employee status in HR when this payroll was processed (audit only; eligibility uses dates).</summary>
+    public string? EmployeeStatus { get; set; }
+
     public string ProcessingMode { get; set; } = "FullCompliance";
     public string SalaryCalculationType { get; set; } = "Monthly";
     public string? OvertimeCalculationType { get; set; }
@@ -175,6 +253,7 @@ public sealed class EmployeePayroll : Entity, ICompanyScoped
     public decimal OvertimeAmount { get; set; }
     public decimal TiffinBillAmount { get; set; }
     public decimal NightBillAmount { get; set; }
+    public decimal HolidayBillAmount { get; set; }
     public decimal AttendanceBonusAmount { get; set; }
     public decimal FestivalBonusAmount { get; set; }
     public decimal EarnLeaveEncashmentAmount { get; set; }
@@ -228,11 +307,16 @@ public sealed class SalaryAdvance : Entity, ICompanyScoped
     public int DeductionStartMonth { get; set; }
     public int DeductionStartYear { get; set; }
     public decimal InstallmentAmount { get; set; }
+    /// <summary>Pending → Approved (schedule made) → Running (part repaid) → Closed (fully repaid); or Rejected.</summary>
     public string Status { get; set; } = "Pending";
     public Guid? RequestedBy { get; set; }
     public Guid? ApprovedBy { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+    /// <summary>Purpose of the advance.</summary>
+    public string? Remarks { get; set; }
+    /// <summary>Why it was rejected.</summary>
+    public string? ReviewRemarks { get; set; }
     public ICollection<SalaryAdvanceInstallment> Installments { get; set; } = new List<SalaryAdvanceInstallment>();
 }
 
@@ -262,6 +346,10 @@ public sealed class AllowanceBill : Entity, ICompanyScoped
     public Guid? ApprovedBy { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public string? Remarks { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTime? CreatedAt { get; set; }
+    /// <summary>Why it was rejected.</summary>
+    public string? ReviewRemarks { get; set; }
 }
 
 public sealed class FinalSettlement : Entity, ICompanyScoped
@@ -287,12 +375,44 @@ public sealed class PayrollDeductionEntry : Entity, ICompanyScoped
     public Guid CompanyId { get; set; }
     public Guid EmployeeId { get; set; }
     public string DeductionType { get; set; } = string.Empty;
+    /// <summary>The amount to deduct. For OT and Absent entries it is calculated at salary processing from Quantity.</summary>
     public decimal Amount { get; set; }
+    /// <summary>OT: hours. Absent: days. Null for amount-based types.</summary>
+    public decimal? Quantity { get; set; }
+    /// <summary>Rate used at the last salary processing (OT rate per hour, or salary per day).</summary>
+    public decimal? Rate { get; set; }
     public int YearNo { get; set; }
     public int MonthNo { get; set; }
     public string Status { get; set; } = "Approved";
     public string? Remarks { get; set; }
+    public Guid? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+}
+
+/// <summary>
+/// A disciplinary action against an employee (warning, show cause, fine, suspension, ...). An approved punishment
+/// with a fine is deducted in the salary of DeductYear/DeductMonth.
+/// </summary>
+public sealed class Punishment : Entity, ICompanyScoped
+{
+    public Guid CompanyId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public string PunishmentNo { get; set; } = string.Empty;
+    public DateOnly IncidentDate { get; set; }
+    public string PunishmentType { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string? Details { get; set; }
+    public decimal FineAmount { get; set; }
+    public int? DeductYear { get; set; }
+    public int? DeductMonth { get; set; }
+    public DateOnly? SuspensionFrom { get; set; }
+    public DateOnly? SuspensionTo { get; set; }
+    public string Status { get; set; } = "Pending";
+    public Guid? CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = BusinessTime.Now;
+    public Guid? ReviewedBy { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewRemarks { get; set; }
 }
 
 public sealed class PayrollAuditLog : Entity, ICompanyScoped

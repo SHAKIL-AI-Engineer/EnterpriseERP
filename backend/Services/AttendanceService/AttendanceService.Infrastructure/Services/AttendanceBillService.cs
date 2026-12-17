@@ -9,17 +9,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AttendanceService.Infrastructure.Services;
 
-public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEmployeeQuery employeeQuery) : IAttendanceBillService
+/// <summary>
+/// Daily bill sheets. Night and holiday bill amounts come from the company's payroll policy, by designation
+/// (IBillRateProvider); tiffin and ifter keep their fixed amounts.
+/// </summary>
+public sealed class AttendanceBillService(
+    IAttendanceDbContext db,
+    IAttendanceEmployeeQuery employeeQuery,
+    IBillRateProvider? rateProvider = null,
+    IPayrollLockQuery? payrollLocks = null) : IAttendanceBillService
 {
-    private const decimal DefaultNightAmount = 100m;
+    /// <summary>Night bill: out punch at or after this time on the attendance day (an out after midnight also counts).</summary>
+    public static readonly TimeSpan NightBillCutoff = new(20, 0, 0);
+
+    private static readonly string[] MonthlyBillTypes = ["Night", "Holiday"];
+
     private const decimal DefaultTiffinAmount = 30m;
     private const decimal DefaultIfterAmount = 50m;
-    private const decimal DefaultHolidayAmount = 150m;
 
     public async Task<BillResponseDto> GetAsync(string billType, BillQuery query, CancellationToken cancellationToken = default)
     {
         var records = await QueryRecords(billType, query, cancellationToken);
-        return ToResponse(records);
+        var card = await RatesAsync(query.CompanyId, query.FromDate, cancellationToken);
+        return ToResponse(records) with { PayMode = card.PayModeFor(NormalizeType(billType)) };
     }
 
     public async Task<int> ProcessAsync(string billType, ProcessBillsRequest request, CancellationToken cancellationToken = default)
@@ -34,8 +46,15 @@ public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEm
             request.DepartmentId,
             SearchTerm: request.SearchTerm);
 
+        // Salary already approved or paid for a month in the range: its bills must stay as paid.
+        await EnsureUnlockedAsync(request.CompanyId, type, from, to, cancellationToken);
+
         var profiles = await employeeQuery.GetProfilesAsync(filter, cancellationToken);
-        var employeeIds = profiles.Keys.ToHashSet();
+        // Only the employees this run covers (department, search and employee type): other employees' bills are kept.
+        var employeeIds = profiles.Values
+            .Where(p => ShouldInclude(p, request.EmployeeType))
+            .Select(p => p.Id)
+            .ToHashSet();
 
         var attendances = await db.DailyAttendances
             .AsNoTracking()
@@ -50,16 +69,34 @@ public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEm
             .Where(b => b.CompanyId == request.CompanyId && b.BillType == type && b.BillDate >= from && b.BillDate <= to)
             .ToListAsync(cancellationToken);
 
-        db.AttendanceBillRecords.RemoveRange(existing);
+        db.AttendanceBillRecords.RemoveRange(existing.Where(b => employeeIds.Contains(b.EmployeeId)));
+
+        // The rate card in force for each month of the range (a policy change mid-range applies from its month).
+        var cards = new Dictionary<(int, int), BillRateCard>();
+        async Task<BillRateCard> CardFor(DateTime day)
+        {
+            var key = (day.Year, day.Month);
+            if (!cards.TryGetValue(key, out var card))
+            {
+                card = await RatesAsync(request.CompanyId, new DateTime(day.Year, day.Month, 1), cancellationToken);
+                cards[key] = card;
+            }
+            return card;
+        }
 
         var created = 0;
         foreach (var row in attendances)
         {
-            if (!profiles.TryGetValue(row.EmployeeId, out var profile)) continue;
-            if (!ShouldInclude(profile, request.EmployeeType)) continue;
+            if (!employeeIds.Contains(row.EmployeeId) || !profiles.TryGetValue(row.EmployeeId, out var profile)) continue;
 
             var (include, amount, tiffinCount) = EvaluateRow(type, row);
-            if (!include || amount <= 0) continue;
+            if (!include) continue;
+            if (type is "Night" or "Holiday")
+            {
+                var card = await CardFor(row.AttendanceDate);
+                amount = type == "Night" ? card.NightRateFor(profile.DesignationName) : card.HolidayRateFor(profile.DesignationName);
+            }
+            if (amount <= 0) continue;
 
             db.AttendanceBillRecords.Add(new AttendanceBillRecord
             {
@@ -78,20 +115,87 @@ public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEm
                 ShiftName = row.ShiftName,
                 InTime = row.InTime?.ToString("HH:mm"),
                 OutTime = row.OutTime?.ToString("HH:mm"),
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = Erp.BuildingBlocks.SharedKernel.BusinessTime.Now,
             });
             created++;
         }
 
+        db.AttendanceBillSheetRuns.Add(new AttendanceBillSheetRun
+        {
+            CompanyId = request.CompanyId,
+            BillType = type,
+            FromDate = from,
+            ToDate = to,
+            Created = created,
+            ProcessedAt = Erp.BuildingBlocks.SharedKernel.BusinessTime.Now,
+        });
         await db.SaveChangesAsync(cancellationToken);
         return created;
     }
+
+    public async Task<BillMonthlyTotalsDto> GetMonthlyTotalsAsync(
+        Guid companyId, int year, int month, IReadOnlyList<string> billTypes, CancellationToken cancellationToken = default)
+    {
+        var types = billTypes.Select(NormalizeType).Where(t => MonthlyBillTypes.Contains(t)).Distinct().ToList();
+        if (types.Count == 0)
+        {
+            return new BillMonthlyTotalsDto([], []);
+        }
+
+        var from = new DateTime(year, month, 1);
+        var to = from.AddMonths(1);
+        var totals = await db.AttendanceBillRecords.AsNoTracking()
+            .Where(b => b.CompanyId == companyId && types.Contains(b.BillType) && b.BillDate >= from && b.BillDate < to)
+            .GroupBy(b => new { b.EmployeeId, b.BillType })
+            .Select(g => new BillMonthlyTotalDto(g.Key.EmployeeId, g.Key.BillType, g.Count(), g.Sum(x => x.Amount)))
+            .ToListAsync(cancellationToken);
+
+        // A sheet counts as processed when it was run for any day of the month, even if it produced no bills.
+        var monthEnd = to.AddDays(-1);
+        var processed = await db.AttendanceBillSheetRuns.AsNoTracking()
+            .Where(r => r.CompanyId == companyId && types.Contains(r.BillType) && r.FromDate <= monthEnd && r.ToDate >= from)
+            .Select(r => r.BillType)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var processedTypes = processed.Union(totals.Select(t => t.BillType)).Distinct().ToList();
+
+        return new BillMonthlyTotalsDto(totals, processedTypes);
+    }
+
+    /// <summary>
+    /// Bills paid in salary can't change once that month's salary is approved or paid. Bills paid daily (tiffin,
+    /// ifter, and night/holiday in Daily mode) are not part of salary and stay editable.
+    /// </summary>
+    private async Task EnsureUnlockedAsync(Guid companyId, string type, DateTime from, DateTime to, CancellationToken cancellationToken)
+    {
+        if (payrollLocks is null || !MonthlyBillTypes.Contains(type)) return;
+        var locked = await payrollLocks.LockedMonthsAsync(companyId, from, to, cancellationToken);
+        var paidInSalary = new HashSet<(int Year, int Month)>();
+        foreach (var month in locked)
+        {
+            var card = await RatesAsync(companyId, new DateTime(month.Year, month.Month, 1), cancellationToken);
+            if (string.Equals(card.PayModeFor(type), "Salary", StringComparison.OrdinalIgnoreCase)) paidInSalary.Add(month);
+        }
+        locked = paidInSalary;
+        if (locked.Count > 0)
+        {
+            var months = string.Join(", ", locked.OrderBy(m => m).Select(m => new DateTime(m.Year, m.Month, 1).ToString("MMMM yyyy")));
+            throw new Erp.BuildingBlocks.SharedKernel.BusinessRuleException(PayrollLockExtensions.Code,
+                $"Salary for {months} is already approved or paid, so its bills can't be changed.");
+        }
+    }
+
+    private Task<BillRateCard> RatesAsync(Guid companyId, DateTime date, CancellationToken cancellationToken) =>
+        rateProvider is null
+            ? Task.FromResult(BillRateCard.Defaults)
+            : rateProvider.GetAsync(companyId, DateOnly.FromDateTime(date), cancellationToken);
 
     public async Task<bool> DeleteAsync(string billType, int id, CancellationToken cancellationToken = default)
     {
         var type = NormalizeType(billType);
         var row = await db.AttendanceBillRecords.FirstOrDefaultAsync(b => b.Id == id && b.BillType == type, cancellationToken);
         if (row is null) return false;
+        await EnsureUnlockedAsync(row.CompanyId, type, row.BillDate, row.BillDate, cancellationToken);
         db.AttendanceBillRecords.Remove(row);
         await db.SaveChangesAsync(cancellationToken);
         return true;
@@ -104,6 +208,8 @@ public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEm
         var rows = await db.AttendanceBillRecords
             .Where(b => b.BillType == type && ids.Contains(b.Id))
             .ToListAsync(cancellationToken);
+        foreach (var month in rows.Select(b => (b.CompanyId, new DateTime(b.BillDate.Year, b.BillDate.Month, 1))).Distinct())
+            await EnsureUnlockedAsync(month.CompanyId, type, month.Item2, month.Item2, cancellationToken);
         db.AttendanceBillRecords.RemoveRange(rows);
         await db.SaveChangesAsync(cancellationToken);
         return rows.Count;
@@ -203,10 +309,10 @@ public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEm
     {
         return billType switch
         {
-            "Night" when AttendanceReportHelper.IsPresent(row.Status) && row.OvertimeMinutes > 0 =>
-                (true, DefaultNightAmount, 0),
-            "Night" when AttendanceReportHelper.IsPresent(row.Status) && row.OutTime.HasValue && row.OutTime.Value.Hour >= 20 =>
-                (true, DefaultNightAmount, 0),
+            // Worked into the night: out at or after the cut-off on the attendance day, or any out on a later day.
+            "Night" when AttendanceReportHelper.IsPresent(row.Status) && row.OutTime.HasValue
+                         && row.OutTime.Value >= row.AttendanceDate.Date + NightBillCutoff =>
+                (true, BillRateCard.Defaults.NightRate, 0),
             "Tiffin" when AttendanceReportHelper.IsPresent(row.Status) =>
                 (true, DefaultTiffinAmount, 1),
             "Ifter" when row.DayType == DayType.Holiday && AttendanceReportHelper.IsPresent(row.Status) =>
@@ -214,7 +320,7 @@ public sealed class AttendanceBillService(IAttendanceDbContext db, IAttendanceEm
             "Ifter" when AttendanceReportHelper.IsPresent(row.Status) && row.WorkingMinutes >= 240 =>
                 (true, DefaultIfterAmount, 0),
             "Holiday" when row.DayType == DayType.Holiday && AttendanceReportHelper.IsPresent(row.Status) =>
-                (true, DefaultHolidayAmount, 0),
+                (true, BillRateCard.Defaults.HolidayRate, 0),
             _ => (false, 0, 0),
         };
     }

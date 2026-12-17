@@ -51,7 +51,7 @@ import type { CreateEmployeeDto, UpdateEmployeeDto } from "@/lib/services/employ
 import { isValidHrEmployeeId, normalizeHrEmployeeId } from "@/lib/services/employee"
 import type { HrEmployeeDocument } from "@/lib/services/hr-types"
 import { organogramService } from "@/lib/services/organogram"
-import { calculateSalaryFromGross } from "@/lib/payroll/salary-from-gross"
+import { calculateSalaryFromGross, useAllowanceStructure } from "@/lib/payroll/salary-from-gross"
 import { cn } from "@/lib/utils"
 import { toBanglaBijoy } from "@/lib/bangla"
 import { toast } from "sonner"
@@ -276,17 +276,19 @@ export function EmployeeHrForm({
   const nextTab = !isLastTab ? tabs[activeTabIndex + 1] : null
 
   const grossSalary = parseFloat(grossSalaryInput) || 0
-  const salaryBreakdown = calculateSalaryFromGross(grossSalary)
+  // Fixed allowances in force today for this company (payroll allowance scales).
+  const allowanceStructure = useAllowanceStructure(selectedCompanyId || undefined)
+  const salaryBreakdown = calculateSalaryFromGross(grossSalary, allowanceStructure)
 
   React.useEffect(() => {
     if (!grossSalaryInput) return
-    const breakdown = calculateSalaryFromGross(parseFloat(grossSalaryInput) || 0)
+    const breakdown = calculateSalaryFromGross(parseFloat(grossSalaryInput) || 0, allowanceStructure)
     setBasicSalary(String(breakdown.basicSalary))
     setHouseRent(String(breakdown.houseRent))
     setMedicalAllowance(String(breakdown.medicalAllowance))
     setConveyance(String(breakdown.conveyance))
     setFoodAllowance(String(breakdown.foodAllowance))
-  }, [grossSalaryInput])
+  }, [grossSalaryInput, allowanceStructure])
 
   React.useEffect(() => {
     organogramService.getGrades().then(setGrades).catch(() => setGrades([]))
@@ -958,6 +960,9 @@ export function EmployeeHrForm({
                 </p>
                 <p className="text-2xl font-black text-primary">
                   ৳ {salaryBreakdown.grossSalary.toLocaleString()}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {allowanceStructure.label ? `Split with ${allowanceStructure.label}` : "Split with default allowances"}
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

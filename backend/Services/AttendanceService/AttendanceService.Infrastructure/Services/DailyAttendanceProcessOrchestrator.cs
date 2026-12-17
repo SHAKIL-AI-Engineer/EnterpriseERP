@@ -14,7 +14,8 @@ public sealed class DailyAttendanceProcessOrchestrator(
     IAttendanceProcessingService processingService,
     IPunchRecordReader punchRecordReader,
     IEmployeeDirectory employeeDirectory,
-    IPunchCompanyIdResolver punchCompanyIdResolver) : IDailyAttendanceProcessOrchestrator
+    IPunchCompanyIdResolver punchCompanyIdResolver,
+    IPayrollLockQuery? payrollLocks = null) : IDailyAttendanceProcessOrchestrator
 {
     private const int SqlParameterChunkSize = 1000;
 
@@ -106,6 +107,9 @@ public sealed class DailyAttendanceProcessOrchestrator(
             employeePlans.Max(p => ShiftPunchWindow.End(p.Evaluation)),
             cancellationToken);
 
+        // A month whose salary is approved or paid is left exactly as it was paid.
+        var monthLocked = payrollLocks is not null && await payrollLocks.IsLockedAsync(companyId, processDate, cancellationToken);
+
         var createdCount = 0;
         var updatedCount = 0;
         var skippedLockedCount = 0;
@@ -122,14 +126,14 @@ public sealed class DailyAttendanceProcessOrchestrator(
             claimedPunchIds ??= [];
 
             dayPunchRows = dayPunchRows
-                .Where(p => p.PunchTime >= ShiftPunchWindow.Start(evaluation) && p.PunchTime <= ShiftPunchWindow.End(evaluation))
+                .Where(p => ShiftPunchWindow.Contains(ShiftPunchWindow.Start(evaluation), ShiftPunchWindow.End(evaluation), p.PunchTime))
                 .Where(p => !claimedPunchIds.Contains(p.Id))
                 .OrderBy(p => p.PunchTime)
                 .ToList();
 
             existingAttendances.TryGetValue(employee.Id, out var attendance);
 
-            if (attendance is { IsPayrollLocked: true } or { IsApproved: true })
+            if (monthLocked || attendance is { IsPayrollLocked: true } or { IsApproved: true })
             {
                 skippedLockedCount++;
                 continue;
@@ -468,7 +472,7 @@ public sealed class DailyAttendanceProcessOrchestrator(
         if (existingDeviceLogs.TryGetValue(employee.Id, out var existing))
         {
             logsInWindow = existing
-                .Where(l => l.PunchTime >= windowStart && l.PunchTime < windowEnd)
+                .Where(l => ShiftPunchWindow.Contains(windowStart, windowEnd, l.PunchTime))
                 .ToList();
         }
 

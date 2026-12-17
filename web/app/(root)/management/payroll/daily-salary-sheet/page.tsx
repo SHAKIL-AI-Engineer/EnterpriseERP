@@ -67,7 +67,7 @@ export default function DailySalarySheetPage() {
         }
     }, [selectedCompanyId])
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         if (!date) return
         setIsLoading(true)
         try {

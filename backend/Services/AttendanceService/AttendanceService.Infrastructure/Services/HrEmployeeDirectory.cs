@@ -14,6 +14,12 @@ public sealed class HrEmployeeDirectory(HrReadDbContext db) : IEmployeeDirectory
 
 {
 
+    public async Task<IReadOnlyList<Guid>> GetActiveEmployeeIdsAsync(Guid companyId, CancellationToken cancellationToken = default) =>
+        await db.Employees.AsNoTracking()
+            .Where(e => e.CompanyId == companyId && !e.IsDeleted && e.Status == "Active")
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<int, Guid>> GetEmployeeIdsByPunchNumberAsync(
 
         Guid companyId,

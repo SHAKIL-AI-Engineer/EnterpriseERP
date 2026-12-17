@@ -12,6 +12,8 @@ import { toast } from "sonner"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { headerCompanyLegacyId } from "@/lib/company-filter-scope"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -46,7 +48,9 @@ export default function AdvanceSalarySummaryPage() {
             try {
                 const cmp = await companyService.getAll()
                 setCompanies(cmp)
-                handleSearch()
+                const initialCompanyId = headerCompanyLegacyId(cmp)
+                setFilters((f) => (f.companyId === "all" ? { ...f, companyId: initialCompanyId } : f))
+                handleSearch(initialCompanyId)
             } catch (error) {
                 console.error("Failed to load companies", error)
             }
@@ -54,11 +58,11 @@ export default function AdvanceSalarySummaryPage() {
         loadInitialData()
     }, [])
 
-    const handleSearch = async () => {
+    async function handleSearch(companyId: string = filters.companyId) {
         setIsLoading(true)
         try {
             const result = await payrollService.getAdvanceSalarySummary({
-                companyId: filters.companyId === "all" ? undefined : parseInt(filters.companyId),
+                companyId: companyId === "all" ? undefined : parseInt(companyId),
                 month: filters.month,
                 year: filters.year
             })
@@ -88,7 +92,7 @@ export default function AdvanceSalarySummaryPage() {
 
     const resetFilters = () => {
         setFilters({
-            companyId: "all",
+            companyId: headerCompanyLegacyId(companies),
             month: new Date().getMonth() + 1,
             year: new Date().getFullYear()
         })
@@ -102,12 +106,12 @@ export default function AdvanceSalarySummaryPage() {
             {
                 id: "sl",
                 header: "SL",
-                cell: ({ row }: any) => <span className="text-xs font-medium text-gray-500">{row.index + 1}</span>,
+                cell: ({ row }: any) => <span className="text-xs font-medium text-muted-foreground">{row.index + 1}</span>,
             },
             {
                 accessorKey: nameKey,
                 header: label,
-                cell: ({ row }: any) => <span className="font-bold text-gray-800 text-xs">{row.original[nameKey]}</span>
+                cell: ({ row }: any) => <span className="font-bold text-foreground/80 text-xs">{row.original[nameKey]}</span>
             },
             {
                 accessorKey: "employeeCount",
@@ -122,7 +126,7 @@ export default function AdvanceSalarySummaryPage() {
             {
                 accessorKey: "grossSalary",
                 header: "Gross",
-                cell: ({ row }: any) => <div className="text-right text-xs font-bold text-gray-900">{(row.original.grossSalary ?? 0).toLocaleString()}</div>
+                cell: ({ row }: any) => <div className="text-right text-xs font-bold text-foreground">{(row.original.grossSalary ?? 0).toLocaleString()}</div>
             },
             {
                 accessorKey: "absentDays",
@@ -152,7 +156,7 @@ export default function AdvanceSalarySummaryPage() {
             {
                 accessorKey: "netPayable",
                 header: "Net Pay",
-                cell: ({ row }: any) => <div className="text-right text-sm font-black text-gray-950 bg-gray-50 px-2 py-0.5 rounded shadow-sm">৳{(row.original.netPayable ?? 0).toLocaleString()}</div>
+                cell: ({ row }: any) => <div className="text-right text-sm font-black text-gray-950 bg-muted/50 px-2 py-0.5 rounded shadow-sm">৳{(row.original.netPayable ?? 0).toLocaleString()}</div>
             }
         ];
     }
@@ -164,7 +168,7 @@ export default function AdvanceSalarySummaryPage() {
                     <IconArrowLeft className="size-5 text-blue-600" />
                 </Button>
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Advance Salary Summary</h1>
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground">Advance Salary Summary</h1>
                     <p className="text-muted-foreground text-sm">Aggregated breakdown by various categories</p>
                 </div>
                 <div className="ml-auto">
@@ -183,7 +187,7 @@ export default function AdvanceSalarySummaryPage() {
             <Card className="border shadow-sm">
                 <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-500 uppercase">Company</Label>
+                        <Label className="text-xs font-bold text-muted-foreground uppercase">Company</Label>
                         <NativeSelect
                             value={filters.companyId}
                             onChange={(e) => setFilters({ ...filters, companyId: e.target.value })}
@@ -195,7 +199,7 @@ export default function AdvanceSalarySummaryPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-500 uppercase">Month</Label>
+                        <Label className="text-xs font-bold text-muted-foreground uppercase">Month</Label>
                         <NativeSelect
                             value={filters.month.toString()}
                             onChange={(e) => setFilters({ ...filters, month: parseInt(e.target.value) })}
@@ -206,22 +210,19 @@ export default function AdvanceSalarySummaryPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-gray-500 uppercase">Year</Label>
+                        <Label className="text-xs font-bold text-muted-foreground uppercase">Year</Label>
                         <NativeSelect
                             value={filters.year.toString()}
                             onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
                             className="h-10 text-sm"
                         >
-                            {Array.from({ length: 5 }).map((_, i) => {
-                                const yr = new Date().getFullYear() - 2 + i;
-                                return <option key={yr} value={yr.toString()}>{yr}</option>;
-                            })}
+                            {REPORT_YEARS.map((yr) => <option key={yr} value={yr.toString()}>{yr}</option>)}
                         </NativeSelect>
                     </div>
 
                     <div className="flex items-end">
                         <Button
-                            onClick={handleSearch}
+                            onClick={() => handleSearch()}
                             className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white font-bold gap-2"
                             disabled={isLoading}
                         >
@@ -252,11 +253,11 @@ export default function AdvanceSalarySummaryPage() {
             </div>
 
             <Tabs defaultValue="department" className="w-full">
-                <TabsList className="bg-gray-100 p-1 rounded-lg mb-4 flex h-10 w-fit">
-                    <TabsTrigger value="department" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs uppercase">Department</TabsTrigger>
-                    <TabsTrigger value="section" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs uppercase">Section</TabsTrigger>
-                    <TabsTrigger value="line" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs uppercase">Line</TabsTrigger>
-                    <TabsTrigger value="designation" className="px-6 data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs uppercase">Designation</TabsTrigger>
+                <TabsList className="bg-muted p-1 rounded-lg mb-4 flex h-10 w-fit">
+                    <TabsTrigger value="department" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm font-bold text-xs uppercase">Department</TabsTrigger>
+                    <TabsTrigger value="section" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm font-bold text-xs uppercase">Section</TabsTrigger>
+                    <TabsTrigger value="line" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm font-bold text-xs uppercase">Line</TabsTrigger>
+                    <TabsTrigger value="designation" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm font-bold text-xs uppercase">Designation</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="department">

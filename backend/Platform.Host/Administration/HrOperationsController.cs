@@ -50,13 +50,16 @@ public sealed class HrOperationsController(HrOperationsDbContext db, HrDbContext
     private void Scope(Guid company) { if (company == Guid.Empty || (!tenant.IsSuperAdmin && tenant.ActiveCompanyId != company)) throw new UnauthorizedAccessException("Select an assigned company."); }
     [HttpGet]
     [Authorize(Policy = "Permission:hr.employees.read")]
-    public async Task<IActionResult> List([FromQuery] Guid companyId, [FromQuery] string kind, CancellationToken ct)
+    public async Task<IActionResult> List([FromQuery] Guid companyId, [FromQuery] string kind, CancellationToken ct, [FromQuery] bool includeFormer = false)
     {
         Scope(companyId);
         if (kind is not ("Movement" or "Lifecycle")) return BadRequest(new { message = "Unknown operation type." });
-        var rows = await db.Operations.AsNoTracking().Where(x => x.CompanyId == companyId && x.Kind == kind).OrderByDescending(x => x.StartedAt).Take(1000).ToListAsync(ct);
-        var employees = await hr.Employees.AsNoTracking().Where(x => x.CompanyId == companyId && !x.IsDeleted)
+        // Only active employees by default: their records, and the list a new record is created for.
+        var employees = await hr.Employees.AsNoTracking().Where(x => x.CompanyId == companyId && !x.IsDeleted && (includeFormer || x.Status == "Active"))
             .Select(x => new { x.Id, x.FullName, x.EmployeeID }).OrderBy(x => x.FullName).ToListAsync(ct);
+        var employeeIds = employees.Select(e => e.Id).ToList();
+        var rows = await db.Operations.AsNoTracking().Where(x => x.CompanyId == companyId && x.Kind == kind && (includeFormer || employeeIds.Contains(x.EmployeeId)))
+            .OrderByDescending(x => x.StartedAt).Take(1000).ToListAsync(ct);
         return Ok(new { employees, items = rows.Select(x => new { x.Id, x.EmployeeId, x.Title, x.Notes, x.Status, x.StartedAt, x.CompletedAt,
             employeeName = employees.FirstOrDefault(e => e.Id == x.EmployeeId)?.FullName ?? "Archived employee" }), limit = 1000 });
     }

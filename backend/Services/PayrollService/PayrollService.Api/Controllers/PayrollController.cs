@@ -46,6 +46,23 @@ public sealed class PayrollController(IMediator mediator) : ControllerBase
         Ok(await mediator.Send(new GetSalarySheetQuery(
             companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm)));
 
+    /// <summary>Monthly payroll totals for employees active today (management dashboard).</summary>
+    [HttpGet("api/v1/payroll/dashboard")]
+    [Authorize(Policy = PayrollPermissions.SalarySheetView)]
+    public async Task<IActionResult> Dashboard(
+        [FromQuery] Guid companyId,
+        [FromQuery] int toYear,
+        [FromQuery] int toMonth,
+        [FromQuery] int months = 12)
+    {
+        if (toYear is < 2000 or > 2100 || toMonth is < 1 or > 12)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Choose a valid month."));
+        }
+
+        return Ok(await mediator.Send(new PayrollService.Application.Handlers.GetPayrollDashboardQuery(companyId, toYear, toMonth, months)));
+    }
+
     [HttpGet("api/v1/payroll/summary")]
     public async Task<IActionResult> Summary(
         [FromQuery] Guid companyId,

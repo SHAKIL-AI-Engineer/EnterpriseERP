@@ -20,8 +20,12 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     public DbSet<AllowanceBill> AllowanceBills => Set<AllowanceBill>();
     public DbSet<FinalSettlement> FinalSettlements => Set<FinalSettlement>();
     public DbSet<PayrollDeductionEntry> PayrollDeductionEntries => Set<PayrollDeductionEntry>();
+    public DbSet<Punishment> Punishments => Set<Punishment>();
     public DbSet<PayrollPolicyTemplate> PayrollPolicyTemplates => Set<PayrollPolicyTemplate>();
     public DbSet<CompanyPayrollPolicyAssignment> CompanyPayrollPolicyAssignments => Set<CompanyPayrollPolicyAssignment>();
+    public DbSet<PayrollPolicyTemplateHistory> PayrollPolicyTemplateHistory => Set<PayrollPolicyTemplateHistory>();
+    public DbSet<PayrollAllowanceScale> PayrollAllowanceScales => Set<PayrollAllowanceScale>();
+    public DbSet<PayrollAllowanceScaleHistory> PayrollAllowanceScaleHistory => Set<PayrollAllowanceScaleHistory>();
     public DbSet<PayrollAuditLog> PayrollAuditLogs => Set<PayrollAuditLog>();
     public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
     public DbSet<MaternityBill> MaternityBills => Set<MaternityBill>();
@@ -31,6 +35,9 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     IQueryable<SalaryStructureComponent> IPayrollDbContext.SalaryStructureComponents => SalaryStructureComponents;
     IQueryable<PayrollPolicyTemplate> IPayrollDbContext.PayrollPolicyTemplates => PayrollPolicyTemplates;
     IQueryable<CompanyPayrollPolicyAssignment> IPayrollDbContext.CompanyPayrollPolicyAssignments => CompanyPayrollPolicyAssignments;
+    IQueryable<PayrollPolicyTemplateHistory> IPayrollDbContext.PayrollPolicyTemplateHistory => PayrollPolicyTemplateHistory;
+    IQueryable<PayrollAllowanceScale> IPayrollDbContext.PayrollAllowanceScales => PayrollAllowanceScales;
+    IQueryable<PayrollAllowanceScaleHistory> IPayrollDbContext.PayrollAllowanceScaleHistory => PayrollAllowanceScaleHistory;
     IQueryable<EmployeeSalary> IPayrollDbContext.EmployeeSalaries => EmployeeSalaries;
     IQueryable<SalaryIncrementRequestEntity> IPayrollDbContext.SalaryIncrementRequests => SalaryIncrementRequests;
     IQueryable<PayrollRun> IPayrollDbContext.PayrollRuns => PayrollRuns;
@@ -44,6 +51,7 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
     IQueryable<SalaryPayment> IPayrollDbContext.SalaryPayments => SalaryPayments;
     IQueryable<MaternityBill> IPayrollDbContext.MaternityBills => MaternityBills;
     IQueryable<PayrollDeductionEntry> IPayrollDbContext.PayrollDeductionEntries => PayrollDeductionEntries;
+    IQueryable<Punishment> IPayrollDbContext.Punishments => Punishments;
     IQueryable<PayrollAuditLog> IPayrollDbContext.PayrollAuditLogs => PayrollAuditLogs;
 
     void IPayrollDbContext.Add<TEntity>(TEntity entity) => Set<TEntity>().Add(entity);
@@ -55,6 +63,7 @@ public sealed class PayrollDbContext(DbContextOptions<PayrollDbContext> options,
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PayrollDbContext).Assembly);
         modelBuilder.Entity<PayrollPolicyTemplate>().HasData(PayrollPolicyTemplateSeed.CreateTemplates());
+        modelBuilder.Entity<PayrollAllowanceScale>().HasData(PayrollAllowanceScaleSeed.CreateScales());
         modelBuilder.Entity<SalaryAdvance>().Property(x => x.Status).IsConcurrencyToken();
         modelBuilder.Entity<AllowanceBill>().Property(x => x.Status).IsConcurrencyToken();
         modelBuilder.Entity<FinalSettlement>().Property(x => x.Status).IsConcurrencyToken();

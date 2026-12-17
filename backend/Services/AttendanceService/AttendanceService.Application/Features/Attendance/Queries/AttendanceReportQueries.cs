@@ -11,6 +11,8 @@ public record GetDailySummaryReportQuery(AttendanceFilterDto Filter) : IRequest<
 public record GetJobCardQuery(AttendanceFilterDto Filter, int? EmployeeCard, string? EmployeeId) : IRequest<JobCardReportDto?>;
 public record GetJobCardRosterQuery(AttendanceFilterDto Filter, int Page, int PageSize) : IRequest<PagedJobCardRosterDto>;
 public record GetMissingEntriesQuery(AttendanceFilterDto Filter) : IRequest<MissingEntriesReportDto>;
+/// <summary>Recorded days that have at least one punch, for editing In/Out times.</summary>
+public record GetCustomAttendanceQuery(AttendanceFilterDto Filter) : IRequest<IReadOnlyList<CustomAttendanceRowDto>>;
 public record GetAbsenteeismRecordsQuery(AttendanceFilterDto Filter) : IRequest<AbsenteeismReportDto>;
 public record GetDailyOtSheetQuery(AttendanceFilterDto Filter) : IRequest<IReadOnlyList<DailyOtSheetRowDto>>;
 public record GetDailyOtSummaryQuery(AttendanceFilterDto Filter) : IRequest<IReadOnlyList<DailyOtSummaryRowDto>>;
@@ -18,11 +20,15 @@ public record GetDailyOtSummaryQuery(AttendanceFilterDto Filter) : IRequest<IRea
 public sealed class GetDailyReportQueryHandler(
     IAttendanceDbContext db,
     IAttendanceEmployeeQuery employeeQuery,
-    IEmployeeDirectory employeeDirectory) : IRequestHandler<GetDailyReportQuery, IReadOnlyList<DailyReportRowDto>>
+    IEmployeeDirectory employeeDirectory,
+    IShiftServiceClient shiftClient) : IRequestHandler<GetDailyReportQuery, IReadOnlyList<DailyReportRowDto>>
 {
     public async Task<IReadOnlyList<DailyReportRowDto>> Handle(GetDailyReportQuery request, CancellationToken cancellationToken)
     {
         var rows = await AttendanceReportHelper.LoadAttendancesAsync(db, request.Filter, employeeQuery, cancellationToken);
+        var complianceShifts = request.Filter.CapOvertimeAtComplianceLimit
+            ? await shiftClient.GetShiftsAsync(request.Filter.CompanyId, cancellationToken)
+            : null;
         if (!string.IsNullOrWhiteSpace(request.Filter.AttendanceStatus))
         {
             rows = rows
@@ -39,6 +45,7 @@ public sealed class GetDailyReportQueryHandler(
         {
             profiles.TryGetValue(a.EmployeeId, out var profile);
             var isOtEnabled = employees.TryGetValue(a.EmployeeId, out var employee) && employee.IsOtEnabled;
+            var displayOutTime = AttendanceReportHelper.ResolveDisplayOutTime(a, isOtEnabled, complianceShifts);
             return new DailyReportRowDto(
                 index++,
                 a.PunchNumber > 0 ? a.PunchNumber : profile?.PunchNumber ?? 0,
@@ -52,9 +59,12 @@ public sealed class GetDailyReportQueryHandler(
                 a.ShiftName ?? string.Empty,
                 AttendanceReportHelper.FormatDate(a.AttendanceDate),
                 AttendanceReportHelper.FormatTime(a.InTime),
-                AttendanceReportHelper.FormatTime(a.OutTime),
+                AttendanceReportHelper.FormatTime(displayOutTime),
                 a.Status.ToString(),
-                AttendanceReportHelper.ResolveOtHours(a.OvertimeMinutes, isOtEnabled));
+                AttendanceReportHelper.ResolveOtHours(
+                    a.OvertimeMinutes,
+                    isOtEnabled,
+                    request.Filter.CapOvertimeAtComplianceLimit));
         }).ToList();
     }
 }
@@ -220,7 +230,8 @@ public sealed class GetJobCardRosterQueryHandler(
 public sealed class GetJobCardQueryHandler(
     IAttendanceDbContext db,
     IAttendanceEmployeeQuery employeeQuery,
-    IEmployeeDirectory employeeDirectory) : IRequestHandler<GetJobCardQuery, JobCardReportDto?>
+    IEmployeeDirectory employeeDirectory,
+    IShiftServiceClient shiftClient) : IRequestHandler<GetJobCardQuery, JobCardReportDto?>
 {
     public async Task<JobCardReportDto?> Handle(GetJobCardQuery request, CancellationToken cancellationToken)
     {
@@ -262,16 +273,22 @@ public sealed class GetJobCardQueryHandler(
 
         var employees = await employeeDirectory.GetEmployeesByIdAsync(request.Filter.CompanyId, cancellationToken);
         var isOtEnabled = employees.TryGetValue(employeeGuid.Value, out var employeeEntry) && employeeEntry.IsOtEnabled;
+        var complianceShifts = request.Filter.CapOvertimeAtComplianceLimit
+            ? await shiftClient.GetShiftsAsync(request.Filter.CompanyId, cancellationToken)
+            : null;
 
         var dayRows = rows.Select(a => new JobCardDayRowDto(
             AttendanceReportHelper.FormatDate(a.AttendanceDate),
             a.AttendanceDate.ToString("dddd"),
             AttendanceReportHelper.FormatJobCardStatus(a.Status),
             AttendanceReportHelper.FormatTime(a.InTime),
-            AttendanceReportHelper.FormatTime(a.OutTime),
+            AttendanceReportHelper.FormatTime(AttendanceReportHelper.ResolveDisplayOutTime(a, isOtEnabled, complianceShifts)),
             a.LateMinutes,
             a.EarlyOutMinutes,
-            AttendanceReportHelper.ResolveOtHours(a.OvertimeMinutes, isOtEnabled),
+            AttendanceReportHelper.ResolveOtHours(
+                a.OvertimeMinutes,
+                isOtEnabled,
+                request.Filter.CapOvertimeAtComplianceLimit),
             Math.Round(a.WorkingMinutes / 60m, 2),
             a.ShiftName,
             null,
@@ -283,7 +300,10 @@ public sealed class GetJobCardQueryHandler(
             rows.Count(r => AttendanceReportHelper.IsAbsent(r.Status)),
             rows.Count(r => r.DayType == DayType.WeeklyOff),
             rows.Count(r => r.DayType == DayType.Holiday),
-            rows.Sum(r => AttendanceReportHelper.ResolveOtHours(r.OvertimeMinutes, isOtEnabled)),
+            rows.Sum(r => AttendanceReportHelper.ResolveOtHours(
+                r.OvertimeMinutes,
+                isOtEnabled,
+                request.Filter.CapOvertimeAtComplianceLimit)),
             rows.Sum(r => r.LateMinutes),
             rows.Sum(r => r.EarlyOutMinutes));
 
@@ -310,12 +330,16 @@ public sealed class GetJobCardQueryHandler(
 
 public sealed class GetMissingEntriesQueryHandler(
     IAttendanceDbContext db,
-    IAttendanceEmployeeQuery employeeQuery) : IRequestHandler<GetMissingEntriesQuery, MissingEntriesReportDto>
+    IAttendanceEmployeeQuery employeeQuery,
+    IPayrollLockQuery? payrollLocks = null) : IRequestHandler<GetMissingEntriesQuery, MissingEntriesReportDto>
 {
     public async Task<MissingEntriesReportDto> Handle(GetMissingEntriesQuery request, CancellationToken cancellationToken)
     {
         var rows = await AttendanceReportHelper.LoadAttendancesAsync(db, request.Filter, employeeQuery, cancellationToken);
         var missing = rows.Where(AttendanceReportHelper.IsMissingEntry).ToList();
+        var lockedMonths = payrollLocks is null
+            ? []
+            : await payrollLocks.LockedMonthsAsync(request.Filter.CompanyId, request.Filter.FromDate, request.Filter.ToDate, cancellationToken);
         var profiles = await employeeQuery.GetProfilesAsync(AttendanceReportHelper.ToEmployeeFilter(request.Filter), cancellationToken);
         var legacyCompanyId = AttendanceReportHelper.LegacyCompanyId(request.Filter.CompanyId);
         var index = 1;
@@ -337,7 +361,12 @@ public sealed class GetMissingEntriesQueryHandler(
                 AttendanceReportHelper.FormatTime(a.InTime),
                 AttendanceReportHelper.FormatTime(a.OutTime),
                 missingType,
-                a.Status.ToString());
+                a.Status.ToString(),
+                a.Id,
+                profile?.SectionName,
+                a.IsPayrollLocked || a.IsApproved || lockedMonths.Contains((a.AttendanceDate.Year, a.AttendanceDate.Month)),
+                a.Remarks,
+                a.OutTime.HasValue && a.OutTime.Value.Date > a.AttendanceDate.Date);
         }).ToList();
 
         var summary = new MissingEntrySummaryDto(
@@ -348,6 +377,52 @@ public sealed class GetMissingEntriesQueryHandler(
             entries.Count(e => e.MissingType == "Both" && e.Status == "Absent"));
 
         return new MissingEntriesReportDto(summary, entries);
+    }
+}
+
+public sealed class GetCustomAttendanceQueryHandler(
+    IAttendanceDbContext db,
+    IAttendanceEmployeeQuery employeeQuery,
+    IPayrollLockQuery? payrollLocks = null) : IRequestHandler<GetCustomAttendanceQuery, IReadOnlyList<CustomAttendanceRowDto>>
+{
+    public async Task<IReadOnlyList<CustomAttendanceRowDto>> Handle(GetCustomAttendanceQuery request, CancellationToken cancellationToken)
+    {
+        var rows = await AttendanceReportHelper.LoadAttendancesAsync(db, request.Filter, employeeQuery, cancellationToken);
+        var profiles = await employeeQuery.GetProfilesAsync(AttendanceReportHelper.ToEmployeeFilter(request.Filter), cancellationToken);
+        var lockedMonths = payrollLocks is null
+            ? []
+            : await payrollLocks.LockedMonthsAsync(request.Filter.CompanyId, request.Filter.FromDate, request.Filter.ToDate, cancellationToken);
+
+        return rows
+            .Where(a => a.InTime.HasValue || a.OutTime.HasValue)
+            .OrderBy(a => a.AttendanceDate)
+            .ThenBy(a => a.EmployeeID)
+            .Select(a =>
+            {
+                profiles.TryGetValue(a.EmployeeId, out var profile);
+                return new CustomAttendanceRowDto(
+                    a.Id,
+                    AttendanceReportHelper.FormatDate(a.AttendanceDate),
+                    !string.IsNullOrWhiteSpace(a.EmployeeID) ? a.EmployeeID : profile?.EmployeeID ?? string.Empty,
+                    a.PunchNumber > 0 ? a.PunchNumber : profile?.PunchNumber ?? 0,
+                    profile?.FullName ?? a.EmployeeID,
+                    profile?.DepartmentName ?? string.Empty,
+                    profile?.SectionName ?? string.Empty,
+                    profile?.DesignationName ?? string.Empty,
+                    a.ShiftName,
+                    a.InTime.HasValue ? a.InTime.Value.ToString("HH:mm") : null,
+                    a.OutTime.HasValue ? a.OutTime.Value.ToString("HH:mm") : null,
+                    a.OutTime.HasValue && a.OutTime.Value.Date > a.AttendanceDate.Date,
+                    a.Status.ToString(),
+                    a.LateMinutes,
+                    a.EarlyOutMinutes,
+                    a.WorkingMinutes,
+                    a.OvertimeMinutes,
+                    a.IsManualIn || a.IsManualOut || a.IsManualAdjusted,
+                    a.IsPayrollLocked || a.IsApproved || lockedMonths.Contains((a.AttendanceDate.Year, a.AttendanceDate.Month)),
+                    a.Remarks);
+            })
+            .ToList();
     }
 }
 
@@ -414,17 +489,24 @@ public sealed class GetAbsenteeismRecordsQueryHandler(
 public sealed class GetDailyOtSheetQueryHandler(
     IAttendanceDbContext db,
     IAttendanceEmployeeQuery employeeQuery,
-    IEmployeeDirectory employeeDirectory) : IRequestHandler<GetDailyOtSheetQuery, IReadOnlyList<DailyOtSheetRowDto>>
+    IEmployeeDirectory employeeDirectory,
+    IShiftServiceClient shiftClient) : IRequestHandler<GetDailyOtSheetQuery, IReadOnlyList<DailyOtSheetRowDto>>
 {
     public async Task<IReadOnlyList<DailyOtSheetRowDto>> Handle(GetDailyOtSheetQuery request, CancellationToken cancellationToken)
     {
         var rows = await AttendanceReportHelper.LoadAttendancesAsync(db, request.Filter, employeeQuery, cancellationToken);
         var employees = await employeeDirectory.GetEmployeesByIdAsync(request.Filter.CompanyId, cancellationToken);
+        var complianceShifts = request.Filter.CapOvertimeAtComplianceLimit
+            ? await shiftClient.GetShiftsAsync(request.Filter.CompanyId, cancellationToken)
+            : null;
         var otRows = rows
             .Where(r =>
             {
                 var isOtEnabled = employees.TryGetValue(r.EmployeeId, out var e) && e.IsOtEnabled;
-                return AttendanceReportHelper.ResolveOtHours(r.OvertimeMinutes, isOtEnabled) > 0;
+                return AttendanceReportHelper.ResolveOtHours(
+                    r.OvertimeMinutes,
+                    isOtEnabled,
+                    request.Filter.CapOvertimeAtComplianceLimit) > 0;
             })
             .ToList();
         var profiles = await employeeQuery.GetProfilesAsync(AttendanceReportHelper.ToEmployeeFilter(request.Filter), cancellationToken);
@@ -434,6 +516,7 @@ public sealed class GetDailyOtSheetQueryHandler(
         {
             profiles.TryGetValue(a.EmployeeId, out var profile);
             var isOtEnabled = employees.TryGetValue(a.EmployeeId, out var e) && e.IsOtEnabled;
+            var displayOutTime = AttendanceReportHelper.ResolveDisplayOutTime(a, isOtEnabled, complianceShifts);
             return new DailyOtSheetRowDto(
                 index++,
                 a.PunchNumber > 0 ? a.PunchNumber : profile?.PunchNumber ?? 0,
@@ -445,8 +528,11 @@ public sealed class GetDailyOtSheetQueryHandler(
                 a.ShiftName ?? string.Empty,
                 AttendanceReportHelper.FormatDate(a.AttendanceDate),
                 AttendanceReportHelper.FormatTime(a.InTime),
-                AttendanceReportHelper.FormatTime(a.OutTime),
-                AttendanceReportHelper.ResolveOtHours(a.OvertimeMinutes, isOtEnabled),
+                AttendanceReportHelper.FormatTime(displayOutTime),
+                AttendanceReportHelper.ResolveOtHours(
+                    a.OvertimeMinutes,
+                    isOtEnabled,
+                    request.Filter.CapOvertimeAtComplianceLimit),
                 a.Status.ToString());
         }).ToList();
     }
@@ -465,7 +551,10 @@ public sealed class GetDailyOtSummaryQueryHandler(
             .Where(r =>
             {
                 var isOtEnabled = employees.TryGetValue(r.EmployeeId, out var e) && e.IsOtEnabled;
-                return AttendanceReportHelper.ResolveOtHours(r.OvertimeMinutes, isOtEnabled) > 0;
+                return AttendanceReportHelper.ResolveOtHours(
+                    r.OvertimeMinutes,
+                    isOtEnabled,
+                    request.Filter.CapOvertimeAtComplianceLimit) > 0;
             })
             .ToList();
         var profiles = await employeeQuery.GetProfilesAsync(AttendanceReportHelper.ToEmployeeFilter(request.Filter), cancellationToken);
@@ -487,7 +576,10 @@ public sealed class GetDailyOtSummaryQueryHandler(
                     g.Sum(x =>
                     {
                         var isOtEnabled = employees.TryGetValue(x.EmployeeId, out var e) && e.IsOtEnabled;
-                        return AttendanceReportHelper.ResolveOtHours(x.OvertimeMinutes, isOtEnabled);
+                        return AttendanceReportHelper.ResolveOtHours(
+                            x.OvertimeMinutes,
+                            isOtEnabled,
+                            request.Filter.CapOvertimeAtComplianceLimit);
                     }),
                     name);
             })

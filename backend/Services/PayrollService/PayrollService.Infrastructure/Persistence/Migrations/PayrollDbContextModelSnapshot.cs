@@ -49,6 +49,12 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uniqueidentifier");
 
@@ -64,6 +70,10 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<string>("ReviewRemarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Status")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -73,6 +83,8 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Pending");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "BillDate");
 
                     b.ToTable("AllowanceBills", (string)null);
                 });
@@ -168,6 +180,16 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("EmployeeStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateOnly?>("EmploymentEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EmploymentStartDate")
+                        .HasColumnType("date");
+
                     b.Property<decimal>("FestivalBonusAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -177,6 +199,10 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("GrossSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("HolidayBillAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
@@ -242,6 +268,9 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("OvertimeRate")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("PayableCalendarDays")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("PayrollRunId")
                         .HasColumnType("uniqueidentifier");
@@ -513,6 +542,168 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.ToTable("MaternityBills", (string)null);
                 });
 
+            modelBuilder.Entity("PayrollService.Domain.Entities.PayrollAllowanceScale", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("BasicDivisor")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("ConveyanceAllowance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("FoodAllowance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MedicalAllowance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "EffectiveFrom");
+
+                    b.ToTable("PayrollAllowanceScales", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a2000001-0000-0000-0000-000000000001"),
+                            BasicDivisor = 1.5m,
+                            Code = "WAGE_2018",
+                            ConveyanceAllowance = 350m,
+                            CreatedAt = new DateTime(2026, 12, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            EffectiveFrom = new DateOnly(2018, 12, 1),
+                            EffectiveTo = new DateOnly(2024, 11, 30),
+                            FoodAllowance = 900m,
+                            MedicalAllowance = 600m,
+                            Name = "Wage scale 2018",
+                            Status = "Active",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("a2000001-0000-0000-0000-000000000002"),
+                            BasicDivisor = 1.5m,
+                            Code = "WAGE_2024",
+                            ConveyanceAllowance = 450m,
+                            CreatedAt = new DateTime(2026, 12, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            EffectiveFrom = new DateOnly(2024, 12, 1),
+                            EffectiveTo = new DateOnly(2026, 11, 30),
+                            FoodAllowance = 1250m,
+                            MedicalAllowance = 750m,
+                            Name = "Wage scale 2024",
+                            Status = "Active",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("a2000001-0000-0000-0000-000000000003"),
+                            BasicDivisor = 1.5m,
+                            Code = "WAGE_2026",
+                            ConveyanceAllowance = 730m,
+                            CreatedAt = new DateTime(2026, 12, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            EffectiveFrom = new DateOnly(2026, 12, 1),
+                            FoodAllowance = 1500m,
+                            MedicalAllowance = 1000m,
+                            Name = "Wage scale 2026",
+                            Status = "Active",
+                            Version = 1
+                        });
+                });
+
+            modelBuilder.Entity("PayrollService.Domain.Entities.PayrollAllowanceScaleHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("ScaleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScaleId", "ChangedAt");
+
+                    b.ToTable("PayrollAllowanceScaleHistory", (string)null);
+                });
+
             modelBuilder.Entity("PayrollService.Domain.Entities.PayrollAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -606,6 +797,9 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("DeductionType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -616,6 +810,14 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("MonthNo")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(300)
@@ -632,6 +834,8 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "YearNo", "MonthNo");
 
                     b.ToTable("PayrollDeductionEntries", (string)null);
                 });
@@ -716,6 +920,14 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AllowTiffinBill")
                         .HasColumnType("bit");
 
+                    b.Property<decimal>("AllowedLateDaysForBonus")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("AttendanceBonusAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("BasicDivisor")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -727,6 +939,19 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("DesignationRatesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
 
                     b.Property<int?>("FixedAbsentDays")
                         .HasColumnType("int");
@@ -746,10 +971,34 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.Property<int?>("FixedMonthDays")
                         .HasColumnType("int");
 
+                    b.Property<string>("HolidayBillPayMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Daily");
+
+                    b.Property<decimal>("HolidayBillRatePerDay")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(150m);
+
                     b.Property<string>("MonthDayCalculationType")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NightBillPayMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Daily");
+
+                    b.Property<decimal>("NightBillRatePerDay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("OtBase")
                         .IsRequired()
@@ -784,6 +1033,16 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(50)")
                         .HasDefaultValue("Active");
 
+                    b.Property<decimal>("TiffinRatePerDay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Version")
                         .HasColumnType("int");
 
@@ -808,15 +1067,22 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             AllowNightBill = false,
                             AllowOvertime = true,
                             AllowTiffinBill = false,
+                            AllowedLateDaysForBonus = 0m,
+                            AttendanceBonusAmount = 500m,
                             BasicDivisor = 1.5m,
                             ComplianceMode = "FullCompliance",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DesignationRatesJson = "[]",
                             FixedAbsentDays = 30,
                             FixedConveyance = 450m,
                             FixedFood = 1250m,
                             FixedMedical = 750m,
                             FixedMonthDays = 30,
+                            HolidayBillPayMode = "Daily",
+                            HolidayBillRatePerDay = 150m,
                             MonthDayCalculationType = "FixedDays",
+                            NightBillPayMode = "Daily",
+                            NightBillRatePerDay = 100m,
                             OtBase = "Basic",
                             OtDivisor = 208m,
                             OtMultiplier = 2m,
@@ -824,6 +1090,7 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             PolicyName = "Bangladesh Full Compliance Salary Rule",
                             RequireAttendanceApproval = true,
                             Status = "Active",
+                            TiffinRatePerDay = 50m,
                             Version = 1
                         },
                         new
@@ -839,15 +1106,22 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             AllowNightBill = false,
                             AllowOvertime = true,
                             AllowTiffinBill = false,
+                            AllowedLateDaysForBonus = 0m,
+                            AttendanceBonusAmount = 500m,
                             BasicDivisor = 1.5m,
                             ComplianceMode = "NonCompliance",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DesignationRatesJson = "[]",
                             FixedAbsentDays = 30,
                             FixedConveyance = 450m,
                             FixedFood = 1250m,
                             FixedMedical = 750m,
                             FixedMonthDays = 30,
+                            HolidayBillPayMode = "Daily",
+                            HolidayBillRatePerDay = 150m,
                             MonthDayCalculationType = "CalendarDays",
+                            NightBillPayMode = "Daily",
+                            NightBillRatePerDay = 100m,
                             OtBase = "Gross",
                             OtDivisor = 208m,
                             OtMultiplier = 2m,
@@ -855,6 +1129,7 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             PolicyName = "Non-Compliance Gross OT",
                             RequireAttendanceApproval = false,
                             Status = "Active",
+                            TiffinRatePerDay = 50m,
                             Version = 1
                         },
                         new
@@ -870,15 +1145,22 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             AllowNightBill = false,
                             AllowOvertime = true,
                             AllowTiffinBill = false,
+                            AllowedLateDaysForBonus = 0m,
+                            AttendanceBonusAmount = 500m,
                             BasicDivisor = 1.5m,
                             ComplianceMode = "NonCompliance",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DesignationRatesJson = "[]",
                             FixedAbsentDays = 30,
                             FixedConveyance = 450m,
                             FixedFood = 1250m,
                             FixedMedical = 750m,
                             FixedMonthDays = 30,
+                            HolidayBillPayMode = "Daily",
+                            HolidayBillRatePerDay = 150m,
                             MonthDayCalculationType = "CalendarDays",
+                            NightBillPayMode = "Daily",
+                            NightBillRatePerDay = 100m,
                             OtBase = "Gross",
                             OtDivisor = 240m,
                             OtMultiplier = 1.5m,
@@ -886,6 +1168,7 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             PolicyName = "Non-Compliance Gross 240 OT",
                             RequireAttendanceApproval = false,
                             Status = "Active",
+                            TiffinRatePerDay = 50m,
                             Version = 1
                         },
                         new
@@ -901,15 +1184,22 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             AllowNightBill = false,
                             AllowOvertime = true,
                             AllowTiffinBill = false,
+                            AllowedLateDaysForBonus = 0m,
+                            AttendanceBonusAmount = 500m,
                             BasicDivisor = 1.5m,
                             ComplianceMode = "NonCompliance",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DesignationRatesJson = "[]",
                             FixedAbsentDays = 30,
                             FixedConveyance = 450m,
                             FixedFood = 1250m,
                             FixedMedical = 750m,
                             FixedMonthDays = 30,
+                            HolidayBillPayMode = "Daily",
+                            HolidayBillRatePerDay = 150m,
                             MonthDayCalculationType = "CalendarDays",
+                            NightBillPayMode = "Daily",
+                            NightBillRatePerDay = 100m,
                             OtBase = "Fixed",
                             OtDivisor = 208m,
                             OtMultiplier = 2m,
@@ -917,8 +1207,48 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                             PolicyName = "Non-Compliance Fixed OT Rate",
                             RequireAttendanceApproval = false,
                             Status = "Active",
+                            TiffinRatePerDay = 50m,
                             Version = 1
                         });
+                });
+
+            modelBuilder.Entity("PayrollService.Domain.Entities.PayrollPolicyTemplateHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PolicyCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("PolicyTemplateId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyTemplateId", "Version");
+
+                    b.ToTable("PayrollPolicyTemplateHistory", (string)null);
                 });
 
             modelBuilder.Entity("PayrollService.Domain.Entities.PayrollRecordHistory", b =>
@@ -1056,6 +1386,92 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                     b.ToTable("PayrollRuns", (string)null);
                 });
 
+            modelBuilder.Entity("PayrollService.Domain.Entities.Punishment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("DeductMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeductYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("FineAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("IncidentDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PunishmentNo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("PunishmentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ReviewRemarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<DateOnly?>("SuspensionFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("SuspensionTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "EmployeeId");
+
+                    b.HasIndex("CompanyId", "PunishmentNo")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "DeductYear", "DeductMonth");
+
+                    b.ToTable("Punishments", (string)null);
+                });
+
             modelBuilder.Entity("PayrollService.Domain.Entities.SalaryAdvance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1107,8 +1523,16 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReviewRemarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<string>("Status")
                         .IsConcurrencyToken()
@@ -1122,6 +1546,8 @@ namespace PayrollService.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "AdvanceNo")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "EmployeeId");
 
                     b.ToTable("SalaryAdvances", (string)null);
                 });

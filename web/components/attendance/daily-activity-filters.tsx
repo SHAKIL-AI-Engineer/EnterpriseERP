@@ -206,7 +206,7 @@ export function DailyActivityFilters({
   };
 
   return (
-    <Card className="border-none shadow-sm bg-muted/30">
+    <Card className="shadow-none">
       <CardHeader className="pb-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -257,6 +257,7 @@ export function DailyActivityFilters({
               setDate={(d) =>
                 setFilters((f) => ({ ...f, date: d ? format(d, "yyyy-MM-dd") : f.date }))
               }
+              variant="input"
               className="h-9 w-full"
             />
           </div>

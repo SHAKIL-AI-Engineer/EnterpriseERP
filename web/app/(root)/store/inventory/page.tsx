@@ -9,6 +9,7 @@ import { StorePageShell, StoreCompanyGate } from "@/components/store"
 import { storeService } from "@/lib/services/store"
 import type { StoreItem } from "@/lib/types/store"
 import { toast } from "sonner"
+import { useRouter } from "next/navigation"
 
 type InventoryRow = {
     id: string
@@ -68,6 +69,7 @@ function mapItems(items: StoreItem[]): InventoryRow[] {
 }
 
 function InventoryContent({ companyId }: { companyId: string }) {
+    const router = useRouter();
     const [data, setData] = React.useState<InventoryRow[]>([]);
     const [loading, setLoading] = React.useState(true);
 
@@ -111,8 +113,8 @@ function InventoryContent({ companyId }: { companyId: string }) {
                 data={data}
                 columns={columns}
                 addLabel="Add Item"
-                onAddClick={() => { window.location.href = "/store/master/item-setup"; }}
-                onEditClick={() => { window.location.href = "/store/master/item-setup"; }}
+                onAddClick={() => router.push("/store/master/item-setup")}
+                onEditClick={() => router.push("/store/master/item-setup")}
                 onDelete={() => toast.info("Delete from Item Setup")}
                 showTabs={true}
             />

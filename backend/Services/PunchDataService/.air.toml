@@ -1,0 +1,30 @@
+#:schema https://json.schemastore.org/any.json
+# Live reload for PunchDataService (port 5050) using air.
+# Run from this folder with: air   (or use run-watch.ps1 from the repo root)
+
+root = "."
+testdata_dir = "testdata"
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/main.exe ./cmd/server"
+  bin = "./tmp/main.exe"
+  entrypoint = ["./tmp/main.exe"]
+  include_ext = ["go", "tpl", "tmpl", "html"]
+  exclude_dir = ["assets", "tmp", "vendor", "testdata"]
+  exclude_regex = ["_test.go"]
+  delay = 1000
+  stop_on_error = true
+  send_interrupt = true
+  kill_delay = "1s"
+
+  [build.windows]
+    cmd = "go build -o ./tmp/main.exe ./cmd/server"
+    bin = "tmp\\main.exe"
+    entrypoint = ["tmp\\main.exe"]
+
+[log]
+  time = true
+
+[misc]
+  clean_on_exit = true

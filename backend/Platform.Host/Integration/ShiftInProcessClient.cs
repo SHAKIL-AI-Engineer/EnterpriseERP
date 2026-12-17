@@ -1,5 +1,6 @@
 using AttendanceService.Application.Common.Interfaces;
 using AttendanceService.Application.DTOs;
+using Microsoft.EntityFrameworkCore;
 using ShiftService.Application.Common.Interfaces;
 using ShiftServiceDto = ShiftService.Application.DTOs.ShiftEvaluationDto;
 using ShiftServicePolicyDto = ShiftService.Application.DTOs.ShiftPolicyDto;
@@ -11,7 +12,9 @@ namespace EnterpriseERP.Platform.Host.Integration;
 /// authenticated self-calls to /api/v1/shifts/evaluation/bulk, which return 401 and silently
 /// fall back to the 09:00-18:00 default shift.
 /// </summary>
-public sealed class ShiftInProcessClient(IShiftEvaluationService shiftEvaluation) : IShiftServiceClient
+public sealed class ShiftInProcessClient(
+    IShiftEvaluationService shiftEvaluation,
+    IShiftDbContext shiftDb) : IShiftServiceClient
 {
     public async Task<ShiftEvaluationDto?> GetShiftEvaluationAsync(
         Guid companyId,
@@ -38,6 +41,28 @@ public sealed class ShiftInProcessClient(IShiftEvaluationService shiftEvaluation
     {
         var results = await shiftEvaluation.EvaluateManyAsync(companyId, employeeIds, date, cancellationToken);
         return results.Select(Map).ToList();
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, ShiftDto>> GetShiftsAsync(
+        Guid companyId,
+        CancellationToken cancellationToken = default)
+    {
+        var shifts = await shiftDb.Shifts.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.IsActive)
+            .Select(x => new ShiftDto(
+                x.Id,
+                x.CompanyId,
+                x.ShiftName,
+                x.ShiftType,
+                x.StartTime,
+                x.EndTime,
+                x.IsCrossDay,
+                x.IsGeneralDuty,
+                x.IsDefault,
+                x.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return shifts.ToDictionary(x => x.Id);
     }
 
     private static ShiftEvaluationDto Map(ShiftServiceDto value) =>

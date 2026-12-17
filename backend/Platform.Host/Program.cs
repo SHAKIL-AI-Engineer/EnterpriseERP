@@ -110,6 +110,9 @@ builder.Services.AddScoped<ShiftService.Application.Common.Interfaces.ILeaveCale
 builder.Services.AddPayrollApplication();
 builder.Services.AddPayrollInfrastructure(builder.Configuration);
 builder.Services.AddScoped<PayrollService.Application.IEmployeeServiceClient, EnterpriseERP.Platform.Host.Integration.PayrollInProcessEmployeeClient>();
+// Bill sheets take night/holiday rates from the payroll policy (registered after Attendance's default provider).
+builder.Services.AddScoped<AttendanceService.Application.Common.Interfaces.IBillRateProvider, EnterpriseERP.Platform.Host.Integration.PayrollPolicyBillRateProvider>();
+builder.Services.AddScoped<AttendanceService.Application.Common.Interfaces.IPayrollLockQuery, EnterpriseERP.Platform.Host.Integration.PayrollMonthLockQuery>();
 builder.Services.AddScoped<PayrollService.Application.HrOps.IAttendanceEarlyMinutesClient, EnterpriseERP.Platform.Host.Integration.PayrollInProcessEarlyMinutesClient>();
 
 
@@ -251,7 +254,7 @@ builder.Services.AddAuthorization(options =>
     const string AccountOfficer = "Account Officer";
     const string Production = "Production";
     const string ProductionManager = "ProductionManager";
-    // Read-only roles: allowed on read policies, blocked from every write by ReadOnlyModeMiddleware.
+    // Audit and Compliance have full access (like HR). Non-Compliance, Buyer and Buyer Auditor stay read-only (ReadOnlyModeMiddleware).
     const string Audit = "Audit";
     const string Compliance = "Compliance";
     const string NonCompliance = "Non-Compliance";
@@ -261,19 +264,19 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(PayrollPermissions.PayrollPolicyManage, p => p.RequireRole(PayrollRoles.SuperAdmin));
     options.AddPolicy(PayrollPermissions.SalaryStructureManage, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
     options.AddPolicy(PayrollPermissions.EmployeeSalaryManage, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
-    options.AddPolicy(PayrollPermissions.SalaryIncrementRequest, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management));
+    options.AddPolicy(PayrollPermissions.SalaryIncrementRequest, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance));
     options.AddPolicy(PayrollPermissions.SalaryIncrementApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
-    options.AddPolicy(PayrollPermissions.SalaryAdvanceRequest, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, PayrollRoles.PayrollOfficer, HrOfficer));
+    options.AddPolicy(PayrollPermissions.SalaryAdvanceRequest, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance, PayrollRoles.PayrollOfficer, HrOfficer));
     options.AddPolicy(PayrollPermissions.SalaryAdvanceApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.AccountsOfficer, Accounts, Accountant));
-    options.AddPolicy(PayrollPermissions.PayrollProcess, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, Hr, Management, HrOfficer));
+    options.AddPolicy(PayrollPermissions.PayrollProcess, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, Hr, Management, Audit, Compliance, HrOfficer));
     options.AddPolicy(PayrollPermissions.PayrollReprocess, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
-    options.AddPolicy(PayrollPermissions.PayrollApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, Hr, Management));
+    options.AddPolicy(PayrollPermissions.PayrollApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, Hr, Management, Audit, Compliance));
     options.AddPolicy(PayrollPermissions.PayrollLock, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
     options.AddPolicy(PayrollPermissions.PayrollUnlock, p => p.RequireRole(PayrollRoles.SuperAdmin));
     options.AddPolicy(PayrollPermissions.PayslipView, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, HrOfficer, PayrollRoles.Employee, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
     options.AddPolicy(PayrollPermissions.SalarySheetView, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.PayrollOfficer, Hr, Management, HrOfficer, PayrollRoles.AccountsOfficer, Accounts, Accountant, PayrollRoles.Auditor, Audit, Compliance, NonCompliance, Buyer, BuyerAuditor));
     options.AddPolicy(PayrollPermissions.BankSheetExport, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.AccountsOfficer, Accounts, Accountant));
-    options.AddPolicy(PayrollPermissions.FinalSettlementProcess, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management));
+    options.AddPolicy(PayrollPermissions.FinalSettlementProcess, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin, PayrollRoles.HRManager, Hr, Management, Audit, Compliance));
     options.AddPolicy(PayrollPermissions.FinalSettlementApprove, p => p.RequireRole(PayrollRoles.SuperAdmin, PayrollRoles.CompanyAdmin, Admin));
     options.AddPolicy(AccountsPermissions.CoaManage, p => p.RequireRole(AccountsRoles.SuperAdmin, AccountsRoles.GroupAdmin, AccountsRoles.CompanyAdmin, Admin, AccountsRoles.AccountsManager, Accounts));
     options.AddPolicy(AccountsPermissions.VoucherCreate, p => p.RequireRole(AccountsRoles.SuperAdmin, AccountsRoles.CompanyAdmin, Admin, AccountsRoles.AccountsManager, Accounts, AccountsRoles.AccountsOfficer, Accountant, AccountOfficer));

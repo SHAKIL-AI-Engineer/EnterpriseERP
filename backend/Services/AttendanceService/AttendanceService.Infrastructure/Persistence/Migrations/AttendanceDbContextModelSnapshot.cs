@@ -154,6 +154,39 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                     b.ToTable("AttendanceBillRecords", (string)null);
                 });
 
+            modelBuilder.Entity("AttendanceService.Domain.Entities.AttendanceBillSheetRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BillType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FromDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ToDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "BillType", "FromDate", "ToDate");
+
+                    b.ToTable("AttendanceBillSheetRuns", (string)null);
+                });
+
             modelBuilder.Entity("AttendanceService.Domain.Entities.AttendanceProcessBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -409,6 +442,10 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                     b.HasIndex("InPunchId");
 
                     b.HasIndex("OutPunchId");
+
+                    b.HasIndex("CompanyId", "AttendanceDate");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "AttendanceDate"), new[] { "EmployeeId", "Status", "DayType", "OvertimeMinutes", "LateMinutes", "IsApproved" });
 
                     b.HasIndex("CompanyId", "EmployeeId", "AttendanceDate")
                         .IsUnique();

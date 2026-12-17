@@ -17,6 +17,7 @@ import { payrollService, type SalarySummary } from "@/lib/services/payroll"
 import { toast } from "sonner"
 import { Progress } from "@/components/ui/progress"
 import { Label } from "@/components/ui/label"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -43,7 +44,7 @@ export default function SalarySummaryPage() {
         handleSearch()
     }, [])
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         setIsLoading(true)
         try {
             const data = await payrollService.getSummary(year, month)
@@ -83,9 +84,7 @@ export default function SalarySummaryPage() {
                             <div className="space-y-1.5 min-w-[120px]">
                                 <Label className="text-xs font-semibold text-muted-foreground">Year</Label>
                                 <NativeSelect value={year} onChange={(e) => setYear(parseInt(e.target.value))} className="h-9">
-                                    <option value={2026}>2026</option>
-                                    <option value={2025}>2025</option>
-                                    <option value={2024}>2024</option>
+                                    {REPORT_YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
                                 </NativeSelect>
                             </div>
                             <Button

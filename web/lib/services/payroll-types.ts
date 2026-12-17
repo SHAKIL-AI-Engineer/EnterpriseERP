@@ -19,6 +19,45 @@ export interface SalarySheetRowDto {
   totalDeduction: number;
   netSalary: number;
   status: string;
+  // Full breakdown (optional: older backends omit them).
+  sectionName?: string | null;
+  lineName?: string | null;
+  joinDate?: string | null;
+  bankName?: string | null;
+  bankAccountNo?: string | null;
+  houseRent?: number;
+  medicalAllowance?: number;
+  foodAllowance?: number;
+  conveyanceAllowance?: number;
+  workingDays?: number;
+  leaveDays?: number;
+  lateDays?: number;
+  holidayPresentDays?: number;
+  weeklyOffPresentDays?: number;
+  overtimeRate?: number;
+  tiffinBillAmount?: number;
+  nightBillAmount?: number;
+  holidayBillAmount?: number;
+  /** Paid for the days employed (payslip earnings lines); null for months without lines. */
+  earnedBasic?: number | null;
+  earnedHouseRent?: number | null;
+  earnedMedical?: number | null;
+  earnedFood?: number | null;
+  earnedConveyance?: number | null;
+  periodCalendarDays?: number;
+  payableCalendarDays?: number | null;
+  employmentStartDate?: string | null;
+  employmentEndDate?: string | null;
+  attendanceBonusAmount?: number;
+  festivalBonusAmount?: number;
+  earnLeaveEncashmentAmount?: number;
+  absentDeduction?: number;
+  lateDeduction?: number;
+  advanceDeduction?: number;
+  loanDeduction?: number;
+  taxDeduction?: number;
+  providentFundDeduction?: number;
+  otherDeduction?: number;
 }
 
 export interface PayrollSummaryDto {
@@ -166,6 +205,68 @@ export interface SalaryAdvanceDto {
   advanceDate: string;
   installmentAmount: number;
   status: string;
+  deductionStartYear?: number;
+  deductionStartMonth?: number;
+  remarks?: string | null;
+  reviewRemarks?: string | null;
+  approvedAt?: string | null;
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  departmentName?: string | null;
+  sectionName?: string | null;
+  designationName?: string | null;
+  installmentCount?: number;
+  installmentsPaid?: number;
+  nextDueYear?: number | null;
+  nextDueMonth?: number | null;
+  lastDueYear?: number | null;
+  lastDueMonth?: number | null;
+}
+
+export interface SalaryAdvanceListQuery {
+  companyId: string;
+  /** Pending, Active (approved or running), Closed, Rejected */
+  status?: string | null;
+  /** Year / month the advance was given. */
+  year?: number | null;
+  month?: number | null;
+  openOnly?: boolean;
+  employee?: PayrollEmployeeFilter | null;
+}
+
+export interface SalaryAdvanceListDto {
+  items: SalaryAdvanceDto[];
+  pending: number;
+  active: number;
+  closed: number;
+  rejected: number;
+  totalAdvanced: number;
+  totalRepaid: number;
+  totalBalance: number;
+  dueThisMonth: number;
+}
+
+export interface SalaryAdvanceInstallmentDto {
+  id: string;
+  yearNo: number;
+  monthNo: number;
+  installmentAmount: number;
+  paidAmount: number;
+  /** Planned (not approved yet), Pending, Deducted */
+  status: string;
+  isLocked: boolean;
+}
+
+export interface SalaryAdvanceRequest {
+  companyId: string;
+  employeeId: string;
+  advanceNo?: string;
+  advanceAmount: number;
+  advanceDate: string;
+  deductionStartMonth: number;
+  deductionStartYear: number;
+  installmentAmount: number;
+  remarks?: string | null;
 }
 
 export interface SalaryAdvanceSummaryDto {
@@ -186,6 +287,11 @@ export interface SalaryIncrementDto {
   incrementPercentage: number;
   effectiveFrom: string;
   status: string;
+  oldBasicSalary?: number;
+  newBasicSalary?: number;
+  reason?: string | null;
+  requestedAt?: string | null;
+  approvedAt?: string | null;
 }
 
 export interface AllowanceBillDto {
@@ -199,6 +305,14 @@ export interface AllowanceBillDto {
   amount: number;
   status: string;
   remarks?: string | null;
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  departmentName?: string | null;
+  sectionName?: string | null;
+  designationName?: string | null;
+  reviewRemarks?: string | null;
+  /** The bill's salary month is approved or paid. */
+  isLocked?: boolean;
 }
 
 export interface DeductionDto {
@@ -206,11 +320,104 @@ export interface DeductionDto {
   companyId: string;
   employeeId: string;
   deductionType: string;
+  /** For OT and Absent: calculated at salary processing (0 until then). */
   amount: number;
   yearNo: number;
   monthNo: number;
   status: string;
   remarks?: string | null;
+  /** OT: hours. Absent: days. */
+  quantity?: number | null;
+  /** Rate used at the last salary processing. */
+  rate?: number | null;
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  departmentName?: string | null;
+  sectionName?: string | null;
+  designationName?: string | null;
+  isLocked?: boolean;
+  createdAt?: string | null;
+}
+
+/** employeeIds: only these employees (department/section/designation/line filters resolved through HR). */
+export interface PayrollEmployeeFilter {
+  employeeIds?: string[] | null;
+  search?: string | null;
+}
+
+export interface BulkReviewResult {
+  done: number;
+  skipped: number;
+  messages: string[];
+}
+
+export interface AllowanceBillListDto {
+  items: AllowanceBillDto[];
+  pending: number;
+  approved: number;
+  rejected: number;
+  approvedAmount: number;
+  pendingAmount: number;
+}
+
+export interface DeductionSummaryDto {
+  deductionType: string;
+  count: number;
+  amount: number;
+  quantity: number;
+}
+
+export interface DeductionListDto {
+  items: DeductionDto[];
+  summary: DeductionSummaryDto[];
+}
+
+export interface PunishmentDto {
+  id: string;
+  companyId: string;
+  employeeId: string;
+  punishmentNo: string;
+  incidentDate: string;
+  punishmentType: string;
+  reason: string;
+  details?: string | null;
+  fineAmount: number;
+  deductYear?: number | null;
+  deductMonth?: number | null;
+  suspensionFrom?: string | null;
+  suspensionTo?: string | null;
+  status: string;
+  createdAt: string;
+  reviewedAt?: string | null;
+  reviewRemarks?: string | null;
+  employeeCode?: string | null;
+  employeeName?: string | null;
+  departmentName?: string | null;
+  sectionName?: string | null;
+  designationName?: string | null;
+  isLocked?: boolean;
+}
+
+export interface PunishmentRequest {
+  companyId: string;
+  employeeId: string;
+  incidentDate: string;
+  punishmentType: string;
+  reason: string;
+  details?: string | null;
+  fineAmount: number;
+  deductYear?: number | null;
+  deductMonth?: number | null;
+  suspensionFrom?: string | null;
+  suspensionTo?: string | null;
+}
+
+export interface PunishmentListDto {
+  items: PunishmentDto[];
+  pending: number;
+  approved: number;
+  rejected: number;
+  approvedFines: number;
 }
 
 export interface FinalSettlementDto {
@@ -278,6 +485,121 @@ export interface PayrollPolicyTemplateDto {
   monthDayCalculationType: string;
   requireAttendanceApproval: boolean;
   summary: string;
+  status: "Active" | "Inactive" | string;
+  description?: string | null;
+  fixedMedical: number;
+  fixedFood: number;
+  fixedConveyance: number;
+  basicDivisor: number;
+  fixedAbsentDays?: number | null;
+  fixedMonthDays?: number | null;
+  allowAbsentDeduction: boolean;
+  allowLateDeduction: boolean;
+  allowOvertime: boolean;
+  allowTiffinBill: boolean;
+  allowNightBill: boolean;
+  allowAttendanceBonus: boolean;
+  allowEarnLeaveEncashment: boolean;
+  allowFestivalBonus: boolean;
+  attendanceBonusAmount: number;
+  allowedLateDaysForBonus: number;
+  tiffinRatePerDay: number;
+  nightBillRatePerDay: number;
+  assignedCompanyCount: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  holidayBillRatePerDay?: number;
+  nightBillPayMode?: BillPayMode;
+  holidayBillPayMode?: BillPayMode;
+  designationRates?: DesignationRateDto[] | null;
+}
+
+/** Daily: paid from the attendance bill sheet. Salary: the month's bills are added to salary. */
+export type BillPayMode = "Daily" | "Salary";
+
+/** Rates for one designation; null uses the policy default. */
+export interface DesignationRateDto {
+  designation: string;
+  attendanceBonus?: number | null;
+  nightBillRate?: number | null;
+  holidayBillRate?: number | null;
+}
+
+export interface UpsertPayrollPolicyTemplateRequest {
+  policyCode: string;
+  policyName: string;
+  description?: string | null;
+  complianceMode: string;
+  fixedMedical: number;
+  fixedFood: number;
+  fixedConveyance: number;
+  basicDivisor: number;
+  monthDayCalculationType: string;
+  fixedMonthDays?: number | null;
+  otBase: string;
+  otDivisor: number;
+  otMultiplier: number;
+  absentBase: string;
+  absentDayDivisor: string;
+  fixedAbsentDays?: number | null;
+  requireAttendanceApproval: boolean;
+  allowAbsentDeduction: boolean;
+  allowLateDeduction: boolean;
+  allowOvertime: boolean;
+  allowTiffinBill: boolean;
+  allowNightBill: boolean;
+  allowAttendanceBonus: boolean;
+  allowEarnLeaveEncashment: boolean;
+  allowFestivalBonus: boolean;
+  attendanceBonusAmount: number;
+  allowedLateDaysForBonus: number;
+  tiffinRatePerDay: number;
+  nightBillRatePerDay: number;
+  expectedVersion?: number | null;
+  holidayBillRatePerDay: number;
+  nightBillPayMode: BillPayMode;
+  holidayBillPayMode: BillPayMode;
+  designationRates: DesignationRateDto[];
+}
+
+export interface PayrollPolicyHistoryDto {
+  id: string;
+  version: number;
+  action: string;
+  changedBy?: string | null;
+  changedAt: string;
+  snapshotJson: string;
+}
+
+export interface PolicyPreviewRequest {
+  policy: UpsertPayrollPolicyTemplateRequest;
+  grossSalary: number;
+  overtimeHours: number;
+  absentDays: number;
+  lateDays: number;
+  yearNo: number;
+  monthNo: number;
+  fixedOvertimeRate?: number | null;
+}
+
+export interface PolicyPreviewResultDto {
+  grossSalary: number;
+  basicSalary: number;
+  houseRent: number;
+  medicalAllowance: number;
+  foodAllowance: number;
+  conveyanceAllowance: number;
+  totalDays: number;
+  perDaySalary: number;
+  payableSalary: number;
+  overtimeRate: number;
+  overtimeAmount: number;
+  absentDeduction: number;
+  lateDeduction: number;
+  attendanceBonus: number;
+  totalEarnings: number;
+  totalDeduction: number;
+  netSalary: number;
 }
 
 export interface CompanyPayrollPolicyAssignmentDto {
@@ -308,4 +630,64 @@ export interface AssignCompanyPayrollPolicyRequest {
   effectiveFrom: string;
   assignedBy?: string | null;
   fixedOvertimeRate?: number | null;
+}
+
+/** Dated fixed allowances that split gross salary. effectiveTo is the "salary in last" date (null = running). */
+export interface AllowanceScaleDto {
+  id: string;
+  companyId: string | null;
+  code: string;
+  name: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  medicalAllowance: number;
+  conveyanceAllowance: number;
+  foodAllowance: number;
+  totalAllowance: number;
+  basicDivisor: number;
+  status: string;
+  notes?: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface UpsertAllowanceScaleRequest {
+  companyId: string | null;
+  code: string;
+  name: string;
+  effectiveFrom: string;
+  medicalAllowance: number;
+  conveyanceAllowance: number;
+  foodAllowance: number;
+  basicDivisor: number;
+  notes?: string | null;
+  expectedVersion?: number;
+}
+
+export interface AllowanceScaleHistoryDto {
+  id: string;
+  version: number;
+  action: string;
+  summary?: string | null;
+  changedBy?: string | null;
+  changedAt: string;
+  snapshotJson: string;
+}
+
+export interface AllowanceBreakupDto {
+  source: "AllowanceScale" | "Policy" | string;
+  scaleId?: string | null;
+  scaleCode?: string | null;
+  scaleName?: string | null;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  medicalAllowance: number;
+  conveyanceAllowance: number;
+  foodAllowance: number;
+  totalAllowance: number;
+  basicDivisor: number;
+  grossSalary: number;
+  basicSalary: number;
+  houseRent: number;
 }

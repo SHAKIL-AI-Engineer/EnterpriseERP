@@ -47,7 +47,7 @@ export default function ProfilePage() {
         fetchProfile()
     }, [])
 
-    const fetchProfile = async () => {
+    async function fetchProfile() {
         try {
             setLoading(true)
             const data = await authService.getProfile()

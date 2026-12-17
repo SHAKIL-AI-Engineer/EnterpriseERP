@@ -67,8 +67,8 @@ export interface SalaryBreakup {
   gross: number
 }
 
-/** M = missing punch, "" = no record for the day. */
-export type DayCode = "P" | "L" | "A" | "W" | "H" | "LV" | "E" | "M" | ""
+/** M = missing punch, NJ = before joining, SP = after separation, "" = no record for the day. */
+export type DayCode = "P" | "L" | "A" | "W" | "H" | "LV" | "E" | "M" | "NJ" | "SP" | ""
 
 export interface MonthlyAttendanceRow {
   employee: KitEmployee
@@ -80,6 +80,24 @@ export interface MonthlyAttendanceRow {
   weekend: number
   holiday: number
   otHours: number
+  /** HR joining date (yyyy-MM-dd). */
+  joinDate?: string
+  /** Last working day of an approved or completed separation. */
+  separationDate?: string
+  employmentStatus?: string
+  /** First and last day employed in this month: the days salary is paid for. */
+  employedFrom?: string
+  employedTo?: string
+  employedDays?: number
+  missingPunch?: number
+}
+
+export interface MonthlyAttendanceSheet {
+  rows: MonthlyAttendanceRow[]
+  /** Employees whose joining date is in the month. */
+  joined: number
+  /** Employees whose last working day is in the month. */
+  separated: number
 }
 
 export interface LateEarlyRecord {
@@ -454,6 +472,12 @@ const hrKitSample = {
 
   /** API: GET /api/v1/attendance/monthly-sheet?companyId&month */
   getMonthlyAttendance: (month: string, q?: Partial<HrKitQuery>) => delay(monthlyAttendance(month, q)),
+
+  /** API: GET /api/v1/attendance/monthly-sheet (rows plus the month's joiners and separations). */
+  getMonthlyAttendanceSheet: (month: string, q?: Partial<HrKitQuery>): Promise<MonthlyAttendanceSheet> => {
+    const rows = monthlyAttendance(month, q).map((r) => ({ ...r, joinDate: r.employee.joiningDate, employedDays: r.days.length }))
+    return delay({ rows, joined: rows.filter((r) => r.joinDate?.startsWith(month)).length, separated: 0 })
+  },
 
   /** API: GET /api/v1/attendance/late-early?companyId&fromDate&toDate */
   getLateEarly: async (q: HrKitQuery): Promise<LateEarlyRecord[]> => {

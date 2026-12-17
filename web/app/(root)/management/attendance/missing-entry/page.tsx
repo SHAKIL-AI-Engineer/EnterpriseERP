@@ -1,444 +1,516 @@
 "use client"
 
 import * as React from "react"
-import { format } from "date-fns"
+import { addDays, format, parseISO } from "date-fns"
 import {
-    formatAttendanceDate,
-    formatAttendanceWeekday,
-    formatPunchTime,
-    parsePunchTimeToDate,
-} from "@/lib/format-attendance-time"
-import {
-    IconArrowLeft,
-    IconRefresh,
-    IconEdit,
-    IconTrash,
-    IconCheck,
-    IconX,
-    IconAlertTriangle,
-    IconSearch,
-    IconLoader
+  IconAlertTriangle,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClockEdit,
+  IconLock,
+  IconLogin2,
+  IconLogout2,
+  IconPencil,
+  IconRefresh,
+  IconSearch,
+  IconX,
 } from "@tabler/icons-react"
-import { ColumnDef } from "@tanstack/react-table"
-import { DateTimePicker } from "@/components/ui/datetime-picker"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { NativeSelect } from "@/components/ui/native-select"
-import { DataTable } from "@/components/data-table"
-import { Badge } from "@/components/ui/badge"
-import { missingEntryService, type MissingEntry, type MissingEntrySummary } from "@/lib/services/missingEntry"
-import { attendanceApi, toAttendanceExportParams, type AttendanceQuery } from "@/lib/services/attendance-api"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { AttendanceCompanyFilter, type AttendanceFilterPayload } from "@/components/attendance/attendance-company-filter"
+import { FixPunchDialog, type FixPunchValues } from "@/components/attendance/missing-entry/fix-punch-dialog"
 import { HrReportExportButtons } from "@/components/reports/hr-report-export-buttons"
 import { useAuth } from "@/components/providers/auth-provider"
-import { toast } from "sonner"
 import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-    SheetDescription,
-    SheetFooter,
-    SheetClose
-} from "@/components/ui/sheet"
-import { Label } from "@/components/ui/label"
-import { useRouter } from "next/navigation"
+  attendanceApi,
+  toAttendanceExportParams,
+  type AttendanceQuery,
+  type MissingEntry,
+} from "@/lib/services/attendance-api"
+import { getHttpErrorMessage } from "@/lib/api-response"
 import { cn } from "@/lib/utils"
-import { AttendanceCompanyFilter } from "@/components/attendance/attendance-company-filter"
-import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
+
+type View = "all" | "in" | "out" | "locked"
+
+const PAGE_SIZE = 50
+
+const rowKey = (r: MissingEntry) => r.attendanceId ?? `${r.employeeId}|${r.date}`
+
+function MissingPill() {
+  return (
+    <span className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-500/10 dark:text-red-400">
+      Missing
+    </span>
+  )
+}
+
+function statusLabel(status: string) {
+  if (status === "LeaveWithoutPay") return "Leave w/o pay"
+  return status.replace(/([a-z])([A-Z])/g, "$1 $2")
+}
 
 export default function MissingEntryPage() {
-    const router = useRouter()
-    const { user } = useAuth()
-    const [isLoading, setIsLoading] = React.useState(false)
-    const [filteredData, setFilteredData] = React.useState<MissingEntry[]>([])
-    const [summary, setSummary] = React.useState<MissingEntrySummary | null>(null)
-    const [hasSearched, setHasSearched] = React.useState(false)
-    const [selectedRows, setSelectedRows] = React.useState<MissingEntry[]>([])
-    const [isSheetOpen, setIsSheetOpen] = React.useState(false)
-    const [editingEntry, setEditingEntry] = React.useState<MissingEntry | null>(null)
-    const [manualInTime, setManualInTime] = React.useState<Date | undefined>()
-    const [manualOutTime, setManualOutTime] = React.useState<Date | undefined>()
-    const [manualStatus, setManualStatus] = React.useState("Present")
-    const [manualReason, setManualReason] = React.useState("")
-    const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const { user } = useAuth()
+  const [query, setQuery] = React.useState<AttendanceQuery | null>(null)
+  const [rows, setRows] = React.useState<MissingEntry[]>([])
+  const [isLoading, setIsLoading] = React.useState(false)
+  const [hasLoaded, setHasLoaded] = React.useState(false)
+  const [isSaving, setIsSaving] = React.useState(false)
 
-    // Filter state
-    const [activeQuery, setActiveQuery] = React.useState<AttendanceQuery | null>(null)
+  const [view, setView] = React.useState<View>("all")
+  const [search, setSearch] = React.useState("")
+  const [page, setPage] = React.useState(0)
+  const [selected, setSelected] = React.useState<Set<string>>(() => new Set())
 
-    const columns: ColumnDef<MissingEntry>[] = [
-        {
-            id: "sl",
-            header: "SL",
-            cell: ({ row }) => <span className="text-sm font-medium text-muted-foreground">{(row.index + 1).toString().padStart(2, '0')}</span>,
-        },
-        {
-            accessorKey: "date",
-            header: "Date",
-            cell: ({ row }) => (
-                    <div className="flex flex-col">
-                        <span className="text-sm font-medium text-foreground">{formatAttendanceDate(row.original.date)}</span>
-                        <span className="text-xs text-muted-foreground uppercase">{formatAttendanceWeekday(row.original.date)}</span>
-                    </div>
-                )
-        },
-        {
-            accessorKey: "employeeId",
-            header: "Employee ID",
-            cell: ({ row }) => <span className="font-bold text-sm tabular-nums text-foreground">{row.original.employeeId}</span>
-        },
-        {
-            accessorKey: "employeeName",
-            header: "Name",
-            cell: ({ row }) => <span className="font-medium text-sm text-foreground">{row.original.employeeName}</span>
-        },
-        {
-            accessorKey: "department",
-            header: "Department",
-            cell: ({ row }) => (
-                <div className="flex flex-col">
-                    <span className="text-sm font-medium text-foreground">{row.original.department}</span>
-                    <span className="text-xs text-muted-foreground">{row.original.designation}</span>
-                </div>
-            )
-        },
-        {
-            id: "punches",
-            header: "In/Out Time",
-            cell: ({ row }) => {
-                const { date, inTime, outTime } = row.original
-                return (
-                    <div className="flex items-center gap-3">
-                        <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-50">In</span>
-                            <span className={cn("text-sm font-medium tabular-nums", !inTime && "text-destructive")}>
-                                {formatPunchTime(inTime, date)}
-                            </span>
-                        </div>
-                        <div className="w-px h-6 bg-muted-foreground/10" />
-                        <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-50">Out</span>
-                            <span className={cn("text-sm font-medium tabular-nums", !outTime && "text-destructive")}>
-                                {formatPunchTime(outTime, date)}
-                            </span>
-                        </div>
-                    </div>
-                )
-            }
-        },
-        {
-            accessorKey: "missingType",
-            header: "Requirement",
-            cell: ({ row }) => (
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-100 font-medium text-xs px-2 py-0">
-                    {row.original.missingType}
-                </Badge>
-            )
-        },
-        {
-            id: "actions",
-            header: "Operation",
-            cell: ({ row }) => (
-                <Button
-                    size="sm"
-                    className="h-8 rounded-lg font-bold gap-2"
-                    onClick={() => {
-                        setEditingEntry(row.original)
-                        const dayBase =
-                            parsePunchTimeToDate("09:00", row.original.date)
-                            ?? new Date(row.original.date)
-                        const existingIn = parsePunchTimeToDate(row.original.inTime, row.original.date)
-                        const existingOut = parsePunchTimeToDate(row.original.outTime, row.original.date)
-                        setManualInTime(
-                            row.original.missingType === "OutTime"
-                                ? existingIn
-                                : existingIn ?? dayBase,
-                        )
-                        setManualOutTime(
-                            row.original.missingType === "InTime"
-                                ? existingOut
-                                : existingOut ?? dayBase,
-                        )
-                        setManualStatus("Present")
-                        setManualReason("Correcting missing punch")
-                        setIsSheetOpen(true)
-                    }}
-                >
-                    <IconCheck size={16} /> Resolve
-                </Button>
-            )
-        }
-    ]
+  const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [dialogTargets, setDialogTargets] = React.useState<MissingEntry[]>([])
+  const [dialogKey, setDialogKey] = React.useState(0)
 
-    const handleManualSubmit = async () => {
-        if (!editingEntry) return
+  const requestId = React.useRef(0)
 
-        setIsSubmitting(true)
-        try {
-            if (!activeQuery) return
-            const adminId = user?.id ?? "00000000-0000-0000-0000-000000000001"
-            const existingIn = parsePunchTimeToDate(editingEntry.inTime, editingEntry.date)
-            const existingOut = parsePunchTimeToDate(editingEntry.outTime, editingEntry.date)
-            await attendanceApi.bulkAdjust({
-                companyId: activeQuery.companyId,
-                adminId,
-                entries: [{
-                    employeeID: editingEntry.employeeId,
-                    date: editingEntry.date,
-                    inTime:
-                        editingEntry.missingType === "OutTime"
-                            ? existingIn?.toISOString()
-                            : manualInTime?.toISOString(),
-                    outTime:
-                        editingEntry.missingType === "InTime"
-                            ? existingOut?.toISOString()
-                            : manualOutTime?.toISOString(),
-                    remarks: manualReason,
-                }],
-            })
-            toast.success("Punch fixed successfully")
-            setIsSheetOpen(false)
-            handleSearch()
-        } catch (error: any) {
-            toast.error("Failed to fix punch")
-        } finally {
-            setIsSubmitting(false)
-        }
+  const loadRows = React.useCallback(async (q: AttendanceQuery, keepSelection = false) => {
+    const id = ++requestId.current
+    setIsLoading(true)
+    try {
+      const data = await attendanceApi.getMissingEntries(q)
+      if (id !== requestId.current) return // a newer request replaced this one
+      // Only one punch missing; days with neither punch are absences, handled in Manual Entry.
+      const entries = (data?.entries ?? [])
+        .filter((e) => e.missingType === "InTime" || e.missingType === "OutTime")
+        .sort((a, b) => a.date.localeCompare(b.date) || a.employeeId.localeCompare(b.employeeId))
+      setRows(entries)
+      setHasLoaded(true)
+      if (!keepSelection) setSelected(new Set())
+      else setSelected((prev) => new Set(entries.map(rowKey).filter((k) => prev.has(k))))
+    } catch (error) {
+      if (id !== requestId.current) return
+      toast.error(getHttpErrorMessage(error, "Could not load missing punches"))
+    } finally {
+      if (id === requestId.current) setIsLoading(false)
     }
+  }, [])
 
-    const handleBulkSubmit = async () => {
-        if (selectedRows.length === 0) return
+  const handleFilterChange = React.useCallback(
+    ({ query: q }: AttendanceFilterPayload) => {
+      setQuery(q)
+      setPage(0)
+      void loadRows(q)
+    },
+    [loadRows],
+  )
 
-        setIsSubmitting(true)
-        try {
-            if (!activeQuery) return
-            const adminId = user?.id ?? "00000000-0000-0000-0000-000000000001"
-            await attendanceApi.bulkAdjust({
-                companyId: activeQuery.companyId,
-                adminId,
-                entries: selectedRows.map((r) => ({
-                    employeeID: r.employeeId,
-                    date: r.date,
-                    inTime: manualInTime?.toISOString(),
-                    outTime: manualOutTime?.toISOString(),
-                    remarks: manualReason,
-                })),
-            })
-            toast.success(`Bulk fix completed for ${selectedRows.length} employees`)
-            setSelectedRows([])
-            setIsSheetOpen(false)
-            handleSearch()
-        } catch (error: any) {
-            toast.error("Bulk submission failed")
-        } finally {
-            setIsSubmitting(false)
-        }
+  // ---- derived data -------------------------------------------------------
+
+  const counts = React.useMemo(() => {
+    let missingIn = 0
+    let missingOut = 0
+    let locked = 0
+    for (const r of rows) {
+      if (r.missingType === "InTime") missingIn++
+      else missingOut++
+      if (r.isLocked) locked++
     }
+    return { all: rows.length, in: missingIn, out: missingOut, locked }
+  }, [rows])
 
-    const handleSearch = async (q?: AttendanceQuery) => {
-        const query = q ?? activeQuery
-        if (!query) {
-            toast.error("Apply filters first")
-            return
-        }
+  const visibleRows = React.useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return rows.filter((r) => {
+      if (view === "in" && r.missingType !== "InTime") return false
+      if (view === "out" && r.missingType !== "OutTime") return false
+      if (view === "locked" && !r.isLocked) return false
+      if (!term) return true
+      return (
+        r.employeeId.toLowerCase().includes(term) ||
+        r.employeeName.toLowerCase().includes(term) ||
+        String(r.employeeCard).includes(term) ||
+        r.department.toLowerCase().includes(term) ||
+        (r.section ?? "").toLowerCase().includes(term) ||
+        r.designation.toLowerCase().includes(term)
+      )
+    })
+  }, [rows, view, search])
 
-        setIsLoading(true)
-        try {
-            const data = await missingEntryService.getMissingEntries(query)
-            const entries = data.entries.filter((e) => e.missingType !== "Both")
-            setFilteredData(entries)
-            setSummary({
-                totalMissing: entries.length,
-                missingInTime: entries.filter((e) => e.missingType === "InTime").length,
-                missingOutTime: entries.filter((e) => e.missingType === "OutTime").length,
-                missingBoth: 0,
-                criticalCount: 0,
-            })
-            setHasSearched(true)
-        } catch (error: any) {
-            toast.error("Failed to fetch records")
-        } finally {
-            setIsLoading(false)
-        }
+  const pageCount = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE))
+  const safePage = Math.min(page, pageCount - 1)
+  const pageRows = visibleRows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
+
+  const selectableVisible = React.useMemo(() => visibleRows.filter((r) => !r.isLocked), [visibleRows])
+  const selectedRows = React.useMemo(() => rows.filter((r) => selected.has(rowKey(r))), [rows, selected])
+  const allVisibleSelected = selectableVisible.length > 0 && selectableVisible.every((r) => selected.has(rowKey(r)))
+  const someVisibleSelected = selectableVisible.some((r) => selected.has(rowKey(r)))
+
+  // ---- selection -----------------------------------------------------------
+
+  const toggleRow = (row: MissingEntry) => {
+    if (row.isLocked) return
+    const key = rowKey(row)
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const toggleAllVisible = () => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (allVisibleSelected) selectableVisible.forEach((r) => next.delete(rowKey(r)))
+      else selectableVisible.forEach((r) => next.add(rowKey(r)))
+      return next
+    })
+  }
+
+  // ---- actions -------------------------------------------------------------
+
+  const openDialog = (targets: MissingEntry[]) => {
+    if (targets.length === 0) return
+    setDialogTargets(targets)
+    setDialogKey((k) => k + 1)
+    setDialogOpen(true)
+  }
+
+  const handleSave = async (values: FixPunchValues) => {
+    if (!query) return
+    setIsSaving(true)
+    try {
+      // Wall-clock "yyyy-MM-ddTHH:mm:00" (no time zone), only for the missing punch; the recorded one is kept.
+      const result = await attendanceApi.bulkAdjust({
+        companyId: query.companyId,
+        // The server uses the signed-in user; this only satisfies the request shape.
+        adminId: user?.id ?? "00000000-0000-0000-0000-000000000001",
+        entries: dialogTargets.map((r) => {
+          const outDay = values.outNextDay ? format(addDays(parseISO(r.date), 1), "yyyy-MM-dd") : r.date
+          return {
+            dailyAttendanceId: r.attendanceId ?? undefined,
+            employeeID: r.employeeId,
+            date: r.date,
+            inTime: r.missingType === "InTime" ? `${r.date}T${values.inTime}:00` : null,
+            outTime: r.missingType === "OutTime" ? `${outDay}T${values.outTime}:00` : null,
+            remarks: values.remarks.trim() || "Missing punch corrected",
+          }
+        }),
+      })
+      if (result?.failedCount) {
+        toast.warning(`Fixed ${result.successCount} · ${result.failedCount} failed`, {
+          description: result.errors.slice(0, 3).join("\n"),
+        })
+      } else {
+        toast.success(`Fixed ${result?.successCount ?? dialogTargets.length} missing ${dialogTargets.length === 1 ? "punch" : "punches"}`)
+      }
+      setDialogOpen(false)
+      setSelected(new Set())
+      await loadRows(query, true)
+    } catch (error) {
+      toast.error(getHttpErrorMessage(error, "Could not fix the punches"))
+    } finally {
+      setIsSaving(false)
     }
+  }
 
-    return (
-        <KitPage>
-            <KitHeader
-                icon={IconAlertTriangle}
-                title="Punch Missing Info"
-                description="Records with only an In or only an Out punch (not both)."
-                actions={
-                <>
-                    {selectedRows.length > 0 && (
-                        <Button
-                            size="sm"
-                            className="bg-green-600 hover:bg-green-700 text-white"
-                            onClick={() => {
-                                setEditingEntry(null)
-                                setManualInTime(undefined)
-                                setManualOutTime(undefined)
-                                setManualStatus("Present")
-                                setManualReason("Bulk fix")
-                                setIsSheetOpen(true)
-                            }}
-                        >
-                            <IconEdit size={18} className="mr-2" />
-                            Fix Selected ({selectedRows.length})
-                        </Button>
-                    )}
-                    <Button variant="outline" size="sm" onClick={() => handleSearch()} disabled={isLoading}>
-                        <IconRefresh size={18} className={cn("mr-2", isLoading && "animate-spin")} /> Refresh
-                    </Button>
-                    {hasSearched && activeQuery && (
-                        <HrReportExportButtons
-                            exportUrl="/api/v1/attendance/reports/missing-entries"
-                            params={toAttendanceExportParams(activeQuery)}
-                            filePrefix={`missing-entries-${activeQuery.fromDate}`}
-                            disabled={isLoading || filteredData.length === 0}
-                        />
-                    )}
-                </>
-                }
+  const periodLabel = query
+    ? query.fromDate === query.toDate
+      ? format(parseISO(query.fromDate), "EEEE, dd MMM yyyy")
+      : `${format(parseISO(query.fromDate), "dd MMM")} – ${format(parseISO(query.toDate), "dd MMM yyyy")}`
+    : null
+
+  const views: { value: View; label: string; count: number; icon: React.ElementType; tone: string }[] = [
+    { value: "all", label: "All missing", count: counts.all, icon: IconAlertTriangle, tone: "text-red-600 dark:text-red-400" },
+    { value: "in", label: "Missing In", count: counts.in, icon: IconLogin2, tone: "text-amber-600 dark:text-amber-400" },
+    { value: "out", label: "Missing Out", count: counts.out, icon: IconLogout2, tone: "text-amber-600 dark:text-amber-400" },
+    { value: "locked", label: "Locked", count: counts.locked, icon: IconLock, tone: "text-muted-foreground" },
+  ]
+
+  return (
+    <div className="flex w-full flex-col gap-5 p-4 sm:p-6 pb-28">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <IconAlertTriangle className="size-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Punch Missing Info</h1>
+            <p className="text-sm text-muted-foreground">Days with only an In or only an Out punch. Fill in the missing one.</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => query && loadRows(query, true)} disabled={!query || isLoading}>
+            <IconRefresh className={cn("size-4", isLoading && "animate-spin")} />
+            Refresh
+          </Button>
+          {query && (
+            <HrReportExportButtons
+              exportUrl="/api/v1/attendance/reports/missing-entries"
+              params={toAttendanceExportParams(query)}
+              filePrefix={`missing-entries-${query.fromDate}`}
+              disabled={isLoading || rows.length === 0}
             />
+          )}
+        </div>
+      </div>
 
-                <AttendanceCompanyFilter
-                    showDate={false}
-                    showDateRange
-                    initialStartDate={format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), "yyyy-MM-dd")}
-                    initialEndDate={format(new Date(), "yyyy-MM-dd")}
-                    onFilterChange={({ query }) => {
-                        setActiveQuery(query)
-                        handleSearch(query)
-                    }}
-                    isLoading={isLoading}
-                />
+      {/* Filters (company, date range, department, section, designation, search) */}
+      <AttendanceCompanyFilter
+        showDate={false}
+        showDateRange
+        initialStartDate={format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), "yyyy-MM-dd")}
+        initialEndDate={format(new Date(), "yyyy-MM-dd")}
+        onFilterChange={handleFilterChange}
+        isLoading={isLoading}
+      />
 
-                {summary && (
-                    <StatCards
-                        className="lg:grid-cols-3"
-                        items={[
-                            { key: "total", label: "Total missing", value: summary.totalMissing, tone: "red" },
-                            { key: "in", label: "Missing In", value: summary.missingInTime, tone: "amber" },
-                            { key: "out", label: "Missing Out", value: summary.missingOutTime, tone: "amber" },
-                        ]}
-                    />
-                )}
+      {/* Summary */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {views.map((v) => (
+          <button
+            key={v.value}
+            type="button"
+            onClick={() => {
+              setView(v.value)
+              setPage(0)
+            }}
+            className={cn(
+              "rounded-xl border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40",
+              view === v.value && "border-primary ring-1 ring-primary",
+            )}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <v.icon className={cn("size-3.5", v.tone)} />
+              {v.label}
+            </div>
+            <div className="mt-1 text-2xl font-semibold tabular-nums">
+              {isLoading && !hasLoaded ? <Skeleton className="h-7 w-12" /> : v.count}
+            </div>
+          </button>
+        ))}
+      </div>
 
-                {isLoading && (
-                    <div className="flex flex-col items-center justify-center py-24 animate-in fade-in duration-300">
-                        <div className="relative">
-                            <div className="size-20 rounded-full border-4 border-primary/10 border-t-primary animate-spin" />
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <IconLoader className="size-8 text-primary animate-pulse" />
-                            </div>
-                        </div>
-                        <div className="mt-8 text-center space-y-2">
-                            <h3 className="text-xl font-bold tracking-tight">Scanning for Missing Punches...</h3>
-                            <p className="text-muted-foreground text-sm max-w-xs mx-auto">
-                                We're auditing the attendance logs to identify missing in/out times. Please wait.
-                            </p>
-                        </div>
+      {/* Records */}
+      <div className="rounded-xl border bg-card">
+        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <IconAlertTriangle className="size-4 text-muted-foreground" />
+            <span className="text-sm font-medium">Missing punches</span>
+            {periodLabel && <span className="text-sm text-muted-foreground">· {periodLabel}</span>}
+          </div>
+          <div className="relative w-full sm:w-72">
+            <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(0)
+              }}
+              placeholder="Search ID, name, card, section…"
+              className="h-9 pl-8 pr-8"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <IconX className="size-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="relative overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30 hover:bg-muted/30">
+                <TableHead className="w-10 pl-4">
+                  <Checkbox
+                    aria-label="Select all"
+                    checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
+                    onCheckedChange={toggleAllVisible}
+                    disabled={selectableVisible.length === 0}
+                  />
+                </TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Employee</TableHead>
+                <TableHead className="hidden md:table-cell">Department / Section</TableHead>
+                <TableHead className="hidden lg:table-cell">Shift</TableHead>
+                <TableHead>In</TableHead>
+                <TableHead>Out</TableHead>
+                <TableHead className="hidden sm:table-cell">Status</TableHead>
+                <TableHead className="hidden xl:table-cell">Remarks</TableHead>
+                <TableHead className="w-12 pr-4" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading && !hasLoaded ? (
+                Array.from({ length: 8 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell colSpan={10} className="px-4">
+                      <Skeleton className="h-8 w-full" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : pageRows.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={10} className="py-16 text-center">
+                    <div className="mx-auto flex max-w-sm flex-col items-center gap-2 text-muted-foreground">
+                      <IconAlertTriangle className="size-8 opacity-40" />
+                      <p className="text-sm font-medium text-foreground">
+                        {!query ? "Choose a company and date range" : rows.length === 0 ? "No missing punches" : "Nothing matches"}
+                      </p>
+                      <p className="text-xs">
+                        {!query
+                          ? "Missing punches load automatically once a company is selected."
+                          : rows.length === 0
+                            ? "Every recorded day in this period has both In and Out."
+                            : "Clear the search or pick another view."}
+                      </p>
                     </div>
-                )}
-
-                {!isLoading && hasSearched ? (
-                    <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
-                        <div className="flex items-center justify-between border-b px-4 py-3">
-                            <span className="text-sm font-medium">Missing records</span>
-                            <Badge variant="outline" className="font-medium">
-                                {filteredData.length} records found
-                            </Badge>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pageRows.map((row) => {
+                  const key = rowKey(row)
+                  const isSelected = selected.has(key)
+                  return (
+                    <TableRow
+                      key={key}
+                      data-state={isSelected ? "selected" : undefined}
+                      onClick={() => toggleRow(row)}
+                      className={cn("cursor-pointer", row.isLocked && "cursor-default opacity-70")}
+                    >
+                      <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
+                        {row.isLocked ? (
+                          <IconLock className="size-4 text-muted-foreground" aria-label="Locked" />
+                        ) : (
+                          <Checkbox aria-label={`Select ${row.employeeName}`} checked={isSelected} onCheckedChange={() => toggleRow(row)} />
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium tabular-nums">{format(parseISO(row.date), "dd MMM yyyy")}</span>
+                          <span className="text-xs text-muted-foreground">{format(parseISO(row.date), "EEEE")}</span>
                         </div>
-                        <div className="p-2 sm:p-4">
-                            <DataTable
-                                columns={columns}
-                                data={filteredData}
-                                showColumnCustomizer={false}
-                                searchKey="employeeName"
-                                enableSelection={true}
-                                onSelectionChange={setSelectedRows}
-                            />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium">{row.employeeName}</span>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {row.employeeId}
+                            {row.employeeCard ? ` · Card ${row.employeeCard}` : ""}
+                            {row.designation ? ` · ${row.designation}` : ""}
+                          </span>
                         </div>
-                    </div>
-                ) : !isLoading ? (
-                    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 py-14 text-muted-foreground">
-                        <IconAlertTriangle className="size-8 opacity-40" />
-                        <p className="text-sm font-medium text-foreground">Choose a company and date range</p>
-                        <p className="text-xs">Missing punches load once a company is selected.</p>
-                    </div>
-                ) : null}
-
-                <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                    <SheetContent className="sm:max-w-md">
-                        <SheetHeader>
-                            <SheetTitle>{editingEntry ? "Fix Punch Record" : `Bulk Fix (${selectedRows.length} Records)`}</SheetTitle>
-                            <SheetDescription>Manually adjust attendance times for correction</SheetDescription>
-                        </SheetHeader>
-
-                        <div className="space-y-6 py-6">
-                            <div className="grid grid-cols-1 gap-6">
-                                {(!editingEntry || editingEntry.missingType !== "OutTime") && (
-                                    <div className="space-y-2">
-                                        <Label className="text-sm font-bold text-foreground">In Time</Label>
-                                        <DateTimePicker
-                                            date={manualInTime}
-                                            setDate={setManualInTime}
-                                            attendanceDate={editingEntry?.date}
-                                            placeholder="dd/mm/yyyy hh:mm am"
-                                        />
-                                    </div>
-                                )}
-                                {(!editingEntry || editingEntry.missingType !== "InTime") && (
-                                    <div className="space-y-2">
-                                        <Label className="text-sm font-bold text-foreground">Out Time</Label>
-                                        <DateTimePicker
-                                            date={manualOutTime}
-                                            setDate={setManualOutTime}
-                                            attendanceDate={editingEntry?.date}
-                                            placeholder="dd/mm/yyyy hh:mm am"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Status</Label>
-                                <NativeSelect
-                                    value={manualStatus}
-                                    onChange={(e) => setManualStatus(e.target.value)}
-                                >
-                                    <option value="Present">Present</option>
-                                    <option value="Late">Late</option>
-                                    <option value="On Leave">On Leave</option>
-                                    <option value="Off Day">Off Day</option>
-                                </NativeSelect>
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Reason for Adjustment</Label>
-                                <Input
-                                    placeholder="Brief explanation..."
-                                    value={manualReason}
-                                    onChange={(e) => setManualReason(e.target.value)}
-                                />
-                            </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex flex-col text-sm">
+                          <span>{row.department || "—"}</span>
+                          <span className="text-xs text-muted-foreground">{row.section || "—"}</span>
                         </div>
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell text-sm">{row.shift || "—"}</TableCell>
+                      <TableCell className="text-sm tabular-nums">{row.inTime ?? <MissingPill />}</TableCell>
+                      <TableCell className="text-sm tabular-nums">
+                        {row.outTime ? (
+                          <>
+                            {row.outTime}
+                            {row.outNextDay && <span className="ml-1 text-[10px] text-muted-foreground align-super">+1</span>}
+                          </>
+                        ) : (
+                          <MissingPill />
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell text-xs text-muted-foreground">{statusLabel(row.status)}</TableCell>
+                      <TableCell className="hidden xl:table-cell max-w-[220px] truncate text-xs text-muted-foreground" title={row.remarks ?? ""}>
+                        {row.remarks || "—"}
+                      </TableCell>
+                      <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          disabled={row.isLocked}
+                          title={row.isLocked ? "Locked by payroll or approval" : "Fix missing punch"}
+                          onClick={() => openDialog([row])}
+                        >
+                          <IconPencil className="size-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+          {isLoading && hasLoaded && (
+            <div className="absolute inset-0 flex items-start justify-center bg-background/40 pt-16">
+              <IconRefresh className="size-5 animate-spin text-muted-foreground" />
+            </div>
+          )}
+        </div>
 
-                        <SheetFooter className="gap-2">
-                            <SheetClose asChild>
-                                <Button variant="outline" className="flex-1">Cancel</Button>
-                            </SheetClose>
-                            <Button
-                                className="flex-1"
-                                onClick={editingEntry ? handleManualSubmit : handleBulkSubmit}
-                                disabled={isSubmitting}
-                            >
-                                {isSubmitting ? <IconRefresh size={18} className="animate-spin" /> : "Save Changes"}
-                            </Button>
-                        </SheetFooter>
-                    </SheetContent>
-                </Sheet>
-        </KitPage>
-    )
+        {/* Pagination */}
+        {visibleRows.length > 0 && (
+          <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
+            <span className="tabular-nums">
+              {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, visibleRows.length)} of {visibleRows.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" className="size-8" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} aria-label="Previous page">
+                <IconChevronLeft className="size-4" />
+              </Button>
+              <span className="px-2 tabular-nums">
+                {safePage + 1} / {pageCount}
+              </span>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8"
+                disabled={safePage >= pageCount - 1}
+                onClick={() => setPage(safePage + 1)}
+                aria-label="Next page"
+              >
+                <IconChevronRight className="size-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Selection action bar */}
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 transition-all duration-200",
+          selectedRows.length > 0 ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0",
+        )}
+      >
+        <div className="flex items-center gap-3 rounded-full border bg-background/95 py-2 pl-5 pr-2 shadow-lg backdrop-blur">
+          <span className="text-sm">
+            <span className="font-semibold tabular-nums">{selectedRows.length}</span> selected
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+            Clear
+          </Button>
+          <Button size="sm" className="rounded-full" onClick={() => openDialog(selectedRows)}>
+            <IconClockEdit className="size-4" />
+            Fix punches
+          </Button>
+        </div>
+      </div>
+
+      <FixPunchDialog
+        key={dialogKey}
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        rows={dialogTargets}
+        isSaving={isSaving}
+        onSubmit={handleSave}
+      />
+    </div>
+  )
 }

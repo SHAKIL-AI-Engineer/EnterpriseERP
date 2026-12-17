@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
+import { MonthYearSelect } from "@/components/month-year-select"
 import { CompanySelect, EmployeePicker, useKitData } from "@/components/hr-kit/kit-data"
 import { employeeColumns, KitTable, type KitColumn } from "@/components/hr-kit/kit-table"
 import { DateField, fmtDate, FormRow, KitHeader, KitPage, money, Pill, SampleBadge, Section, StatCards, sumBy } from "@/components/hr-kit/kit-ui"
@@ -15,14 +16,14 @@ import { hrKitApi, type KitEmployee, type SalaryPayment } from "@/lib/services/h
 type Method = SalaryPayment["method"]
 const METHOD_TONE: Record<Method, "green" | "blue" | "violet"> = { Cash: "green", Bank: "blue", "Mobile Banking": "violet" }
 
-function lastMonths(n: number) {
+/** Default: the previous month, the one usually being paid. */
+function previousMonth() {
   const now = new Date()
-  return Array.from({ length: n }, (_, i) => format(new Date(now.getFullYear(), now.getMonth() - i - 1, 1), "yyyy-MM"))
+  return format(new Date(now.getFullYear(), now.getMonth() - 1, 1), "yyyy-MM")
 }
 
 export default function SalaryPaymentPage() {
-  const [months] = React.useState(() => lastMonths(12))
-  const [month, setMonth] = React.useState(months[0])
+  const [month, setMonth] = React.useState(previousMonth)
   const [companyId, setCompanyId] = React.useState("")
   const [employee, setEmployee] = React.useState<KitEmployee | null>(null)
   const [amount, setAmount] = React.useState("")
@@ -83,13 +84,7 @@ export default function SalaryPaymentPage() {
         description="Record salary disbursement by cash, bank or mobile banking."
         badge={<SampleBadge />}
         actions={
-          <NativeSelect value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 w-44">
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {format(parseISO(`${m}-01`), "MMMM yyyy")}
-              </option>
-            ))}
-          </NativeSelect>
+          <MonthYearSelect value={month} onChange={setMonth} className="w-60" selectClassName="h-9" />
         }
       />
       <StatCards

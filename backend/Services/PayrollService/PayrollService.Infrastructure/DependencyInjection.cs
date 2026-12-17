@@ -23,7 +23,12 @@ public static class DependencyInjection
 
         services.AddDbContext<PayrollDbContext>(options =>
             options.UseSqlServer(connectionString,
-                b => b.MigrationsAssembly(typeof(PayrollDbContext).Assembly.FullName)));
+                b => b
+                    .MigrationsAssembly(typeof(PayrollDbContext).Assembly.FullName)
+                    // Salary processing inserts ~15 rows per employee in one SaveChanges. EF's default of 42
+                    // statements per round trip makes that hundreds of trips; EF still splits by SQL Server's
+                    // 2,100-parameter limit, so a larger cap only fills each batch fuller.
+                    .MaxBatchSize(1000)));
 
         services.AddScoped<IPayrollDbContext>(sp => sp.GetRequiredService<PayrollDbContext>());
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));

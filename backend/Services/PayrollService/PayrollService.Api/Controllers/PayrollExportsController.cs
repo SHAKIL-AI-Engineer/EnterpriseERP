@@ -36,6 +36,7 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         [FromQuery] int? lineId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? searchTerm = null,
+        [FromQuery] string? exportType = null,
         CancellationToken cancellationToken = default)
     {
         var response = await mediator.Send(new GetSalarySheetQuery(
@@ -43,12 +44,22 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         if (!response.Success || response.Data is null)
             return BadRequest(response);
 
+        var master = string.Equals(exportType, "master", StringComparison.OrdinalIgnoreCase);
+        var meta = PeriodMeta(companyId, yearNo, monthNo);
+        // Totals for amounts and hours; rates and day counts are not summed.
+        meta["TotalColumns"] = master
+            ? "Basic,House Rent,Medical,Food,Conveyance,Gross Salary,OT Hours,OT Amount,Attendance Bonus,Tiffin Bill,Night Bill,Leave Encashment,Total Earnings,Absent Deduction,Late Deduction,Advance,Loan,Tax,Provident Fund,Other Deduction,Total Deduction,Net Payable"
+            : "Basic,House Rent,Medical,Food,Conveyance,Gross Salary,Absent Deduction,OT Hours,OT Amount,Attendance Bonus,Total Earnings,Total Deduction,Net Payable";
+        var rows = response.Data
+            .OrderBy(x => x.DepartmentName)
+            .ThenBy(x => x.EmployeeCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         var request = ReportExportMapper.Build(
-            "Salary Sheet",
+            master ? "Master Salary Sheet" : "Salary Sheet",
             ReportExportControllerExtensions.NormalizeFormat(format),
-            response.Data,
-            SalarySheetColumns(),
-            PeriodMeta(companyId, yearNo, monthNo));
+            rows,
+            master ? MasterSheetColumns() : SalarySheetColumns(),
+            meta);
         return await this.ExportFileAsync(exporter, request, cancellationToken);
     }
 
@@ -353,8 +364,9 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         [FromQuery] int? lineId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? searchTerm = null,
+        [FromQuery] string? exportType = null,
         CancellationToken cancellationToken = default) =>
-        SalarySheetFormatted(companyId, yearNo, monthNo, format, departmentId, sectionId, designationId, lineId, status, searchTerm, cancellationToken);
+        SalarySheetFormatted(companyId, yearNo, monthNo, format, departmentId, sectionId, designationId, lineId, status, searchTerm, exportType, cancellationToken);
 
     private async Task<IActionResult> ExportSalarySheetCsv(
         Guid companyId, int yearNo, int monthNo,
@@ -480,21 +492,84 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         ReportExportMapper.MetaWithFilters(new Dictionary<string, string>
         {
             ["CompanyId"] = companyId.ToString(),
-            ["Year"] = yearNo.ToString(),
-            ["Month"] = monthNo.ToString(),
+            ["Period"] = monthNo is >= 1 and <= 12
+                ? new DateTime(yearNo, monthNo, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)
+                : $"{monthNo}/{yearNo}",
         });
 
+    private static string Money(decimal value) => value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Qty(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Salary sheet as shown on screen: attendance, salary structure, earnings, deductions and net pay.</summary>
     private static IReadOnlyList<ReportColumn<SalarySheetRowDto>> SalarySheetColumns() =>
     [
-        new("Employee Code", r => r.EmployeeCode ?? ""),
+        new("Emp. ID", r => r.EmployeeCode ?? ""),
+        new("Name", r => r.EmployeeName ?? ""),
+        new("Designation", r => r.DesignationName ?? ""),
+        new("Joining Date", r => r.JoinDate?.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? ""),
+        new("Month Days", r => Qty(r.TotalDays)),
+        new("Present", r => Qty(r.PresentDays)),
+        new("Leave", r => Qty(r.LeaveDays)),
+        new("Absent", r => Qty(r.AbsentDays)),
+        new("Basic", r => Money(r.BasicSalary)),
+        new("House Rent", r => Money(r.HouseRent)),
+        new("Medical", r => Money(r.MedicalAllowance)),
+        new("Food", r => Money(r.FoodAllowance)),
+        new("Conveyance", r => Money(r.ConveyanceAllowance)),
+        new("Gross Salary", r => Money(r.GrossSalary)),
+        new("Absent Deduction", r => Money(r.AbsentDeduction)),
+        new("OT Hours", r => Qty(r.OvertimeHours)),
+        new("OT Rate", r => Money(r.OvertimeRate)),
+        new("OT Amount", r => Money(r.OvertimeAmount)),
+        new("Attendance Bonus", r => Money(r.AttendanceBonusAmount)),
+        new("Total Earnings", r => Money(r.TotalEarnings)),
+        new("Total Deduction", r => Money(r.TotalDeduction)),
+        new("Net Payable", r => Money(r.NetSalary)),
+        new("Signature", _ => ""),
+    ];
+
+    /// <summary>Master sheet: everything on the salary sheet plus organisation, bank and the full earning/deduction breakdown.</summary>
+    private static IReadOnlyList<ReportColumn<SalarySheetRowDto>> MasterSheetColumns() =>
+    [
+        new("Emp. ID", r => r.EmployeeCode ?? ""),
         new("Name", r => r.EmployeeName ?? ""),
         new("Department", r => r.DepartmentName ?? ""),
+        new("Section", r => r.SectionName ?? ""),
+        new("Line", r => r.LineName ?? ""),
         new("Designation", r => r.DesignationName ?? ""),
-        new("Gross", r => r.GrossSalary.ToString("0.00")),
-        new("Basic", r => r.BasicSalary.ToString("0.00")),
-        new("Earnings", r => r.TotalEarnings.ToString("0.00")),
-        new("Deduction", r => r.TotalDeduction.ToString("0.00")),
-        new("Net", r => r.NetSalary.ToString("0.00")),
+        new("Joining Date", r => r.JoinDate?.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? ""),
+        new("Month Days", r => Qty(r.TotalDays)),
+        new("Working Days", r => Qty(r.WorkingDays)),
+        new("Present", r => Qty(r.PresentDays)),
+        new("Leave", r => Qty(r.LeaveDays)),
+        new("Absent", r => Qty(r.AbsentDays)),
+        new("Late", r => Qty(r.LateDays)),
+        new("Basic", r => Money(r.BasicSalary)),
+        new("House Rent", r => Money(r.HouseRent)),
+        new("Medical", r => Money(r.MedicalAllowance)),
+        new("Food", r => Money(r.FoodAllowance)),
+        new("Conveyance", r => Money(r.ConveyanceAllowance)),
+        new("Gross Salary", r => Money(r.GrossSalary)),
+        new("OT Hours", r => Qty(r.OvertimeHours)),
+        new("OT Rate", r => Money(r.OvertimeRate)),
+        new("OT Amount", r => Money(r.OvertimeAmount)),
+        new("Attendance Bonus", r => Money(r.AttendanceBonusAmount)),
+        new("Tiffin Bill", r => Money(r.TiffinBillAmount)),
+        new("Night Bill", r => Money(r.NightBillAmount)),
+        new("Holiday Bill", r => Money(r.HolidayBillAmount)),
+        new("Leave Encashment", r => Money(r.EarnLeaveEncashmentAmount)),
+        new("Total Earnings", r => Money(r.TotalEarnings)),
+        new("Absent Deduction", r => Money(r.AbsentDeduction)),
+        new("Late Deduction", r => Money(r.LateDeduction)),
+        new("Advance", r => Money(r.AdvanceDeduction)),
+        new("Loan", r => Money(r.LoanDeduction)),
+        new("Tax", r => Money(r.TaxDeduction)),
+        new("Provident Fund", r => Money(r.ProvidentFundDeduction)),
+        new("Other Deduction", r => Money(r.OtherDeduction)),
+        new("Total Deduction", r => Money(r.TotalDeduction)),
+        new("Net Payable", r => Money(r.NetSalary)),
+        new("Bank", r => r.BankName ?? ""),
+        new("Account No.", r => r.BankAccountNo ?? ""),
         new("Status", r => r.Status),
     ];
 

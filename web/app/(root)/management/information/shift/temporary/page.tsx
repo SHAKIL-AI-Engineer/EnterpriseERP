@@ -35,7 +35,9 @@ import {
   type Line,
   type Section,
 } from "@/lib/services/organogram";
-import { shiftService, Shift, TemporaryShiftAssignment } from "@/lib/services/shift";
+import { shiftService, Shift, TemporaryShiftAssignment, type ShiftRosterChange } from "@/lib/services/shift";
+import { getHttpErrorMessage } from "@/lib/api-response";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type EmployeeRow = Omit<EmployeeSimple, "id"> & { id: string };
 type OrganogramFilter = "All" | number;
@@ -136,7 +138,8 @@ export default function TemporaryShiftPage() {
   const [loadingEmployees, setLoadingEmployees] = React.useState(false);
   const [loadingAssignments, setLoadingAssignments] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
-  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editing, setEditing] = React.useState<{ row: TemporaryShiftAssignment; shiftId: string; date: string; reason: string } | null>(null);
+  const [savingEdit, setSavingEdit] = React.useState(false);
 
   const selectedCompanyRow = React.useMemo(
     () => companies.find((c) => c.entityId === selectedCompany),
@@ -392,76 +395,85 @@ export default function TemporaryShiftPage() {
     const start = filterRange.from;
     const end = filterRange.to ?? filterRange.from;
     const days = eachDayOfInterval({ start, end });
+    if (days.length > 62) {
+      toast.error("Choose at most 62 days.");
+      return;
+    }
+
+    const changes: ShiftRosterChange[] = [];
+    for (const day of days) {
+      const date = format(day, "yyyy-MM-dd");
+      for (const emp of selectedEmployees) {
+        if (emp.entityId) changes.push({ employeeId: emp.entityId, date, shiftId: filterShiftId });
+      }
+    }
 
     setApplying(true);
-    let ok = 0;
-    let fail = 0;
-
+    const total = { created: 0, updated: 0, unchanged: 0 };
     try {
-      for (const day of days) {
-        const shiftDate = format(day, "yyyy-MM-dd");
-        for (const emp of selectedEmployees) {
-          if (!emp.entityId) continue;
-          try {
-            await shiftService.assignTemporaryShift({
-              companyId: selectedCompany,
-              employeeId: emp.entityId,
-              shiftId: filterShiftId,
-              shiftDate,
-              reason: applyReason.trim() || null,
-            });
-            ok++;
-          } catch {
-            fail++;
-          }
-        }
+      // One request per 5000 days (the server takes at most 20000).
+      for (let i = 0; i < changes.length; i += 5000) {
+        const r = await shiftService.saveShiftRoster({
+          companyId: selectedCompany,
+          changes: changes.slice(i, i + 5000),
+          reason: applyReason.trim() || null,
+        });
+        total.created += r?.created ?? 0;
+        total.updated += r?.updated ?? 0;
+        total.unchanged += r?.unchanged ?? 0;
       }
-
-      if (fail === 0) {
-        toast.success(`Temporary shift applied (${ok} assignment(s))`);
-      } else {
-        toast.warning(`Completed with ${ok} success, ${fail} failed`);
-      }
+      toast.success(
+        `Temporary shift submitted: ${total.created} added, ${total.updated} updated${total.unchanged ? `, ${total.unchanged} already set` : ""}.`,
+      );
+      await loadAssignments();
+    } catch (err) {
+      toast.error(getHttpErrorMessage(err, "Couldn't submit the temporary shift"));
       await loadAssignments();
     } finally {
       setApplying(false);
     }
   };
 
-  const editRow = (row: TemporaryShiftAssignment) => {
-    setEditingId(row.id);
-    setFilterShiftId(row.shiftId);
-    setApplyReason(row.reason || "");
-    setEmployeeIdFilter(row.employeeId);
-    toast.info("Update single row from the list below or re-apply via bulk apply");
-  };
+  const editRow = (row: TemporaryShiftAssignment) =>
+    setEditing({ row, shiftId: row.shiftId, date: toDateInput(row.shiftDate), reason: row.reason ?? "" });
 
-  const updateAssignment = async (row: TemporaryShiftAssignment) => {
-    if (!selectedCompany) return;
+  const saveEdit = async () => {
+    if (!selectedCompany || !editing) return;
+    if (!editing.shiftId || !editing.date) {
+      toast.error("Choose a shift and a date");
+      return;
+    }
+    setSavingEdit(true);
     try {
-      await shiftService.updateTemporaryShift(row.id, {
-        id: row.id,
+      const ok = await shiftService.updateTemporaryShift(editing.row.id, {
+        id: editing.row.id,
         companyId: selectedCompany,
-        employeeId: row.employeeId,
-        shiftId: filterShiftId || row.shiftId,
-        shiftDate: toDateInput(row.shiftDate),
-        reason: applyReason || null,
+        employeeId: editing.row.employeeId,
+        shiftId: editing.shiftId,
+        shiftDate: editing.date,
+        reason: editing.reason.trim() || null,
       });
-      toast.success("Temporary shift updated");
-      setEditingId(null);
-      loadAssignments();
-    } catch {
-      toast.error("Failed to update");
+      if (ok === false) {
+        toast.error("This temporary shift no longer exists. The list was refreshed.");
+      } else {
+        toast.success("Temporary shift updated");
+      }
+      setEditing(null);
+      await loadAssignments();
+    } catch (err) {
+      toast.error(getHttpErrorMessage(err, "Couldn't update the temporary shift"));
+    } finally {
+      setSavingEdit(false);
     }
   };
 
   const remove = async (id: string) => {
     try {
       await shiftService.deleteTemporaryShift(id);
-      toast.success("Temporary shift removed");
+      toast.success("Temporary shift removed; the employee is back on the regular shift for that day");
       loadAssignments();
-    } catch {
-      toast.error("Failed to remove");
+    } catch (err) {
+      toast.error(getHttpErrorMessage(err, "Couldn't remove the temporary shift"));
     }
   };
 
@@ -569,20 +581,10 @@ export default function TemporaryShiftPage() {
       header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
         <div className="flex justify-end gap-1" data-no-row-click="true">
-          <Button variant="ghost" size="icon" onClick={() => editRow(row.original)}>
+          <Button variant="ghost" size="icon" aria-label="Edit temporary shift" onClick={() => editRow(row.original)}>
             <IconEdit className="size-4" />
           </Button>
-          {editingId === row.original.id && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => updateAssignment(row.original)}
-            >
-              Save
-            </Button>
-          )}
-          <Button variant="ghost" size="icon" onClick={() => remove(row.original.id)}>
+          <Button variant="ghost" size="icon" aria-label="Remove temporary shift" onClick={() => remove(row.original.id)}>
             <IconTrash className="size-4 text-destructive" />
           </Button>
         </div>
@@ -922,6 +924,62 @@ export default function TemporaryShiftPage() {
           />
         </CardContent>
       </Card>
+
+      <Dialog open={!!editing} onOpenChange={(open) => !open && !savingEdit && setEditing(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit temporary shift</DialogTitle>
+            <DialogDescription>
+              {editing ? `${employeeCodeByEntityId.get(editing.row.employeeId) ?? editing.row.employeeId}` : ""} · change the shift, date or reason.
+            </DialogDescription>
+          </DialogHeader>
+          {editing && (
+            <div className="grid gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-temp-shift">Shift</Label>
+                <NativeSelect
+                  id="edit-temp-shift"
+                  value={editing.shiftId}
+                  onChange={(e) => setEditing({ ...editing, shiftId: e.target.value })}
+                >
+                  {shifts.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.shiftName}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-temp-date">Date</Label>
+                <Input
+                  id="edit-temp-date"
+                  type="date"
+                  value={editing.date}
+                  onChange={(e) => setEditing({ ...editing, date: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-temp-reason">Reason</Label>
+                <Input
+                  id="edit-temp-reason"
+                  value={editing.reason}
+                  maxLength={500}
+                  onChange={(e) => setEditing({ ...editing, reason: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={savingEdit}>
+              Cancel
+            </Button>
+            <Button onClick={saveEdit} disabled={savingEdit}>
+              {savingEdit && <IconLoader2 className="mr-2 size-4 animate-spin" />}
+              Update
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </KitPage>
   );
 }

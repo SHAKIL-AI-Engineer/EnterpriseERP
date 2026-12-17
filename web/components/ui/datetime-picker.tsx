@@ -151,7 +151,7 @@ function DateTimePickerPopover({
                 month={month}
                 onMonthChange={onMonthChange}
                 onSelect={handleDateSelect}
-                initialFocus
+                autoFocus
                 startMonth={new Date(fromYear, 0)}
                 endMonth={new Date(toYear, 11)}
             />

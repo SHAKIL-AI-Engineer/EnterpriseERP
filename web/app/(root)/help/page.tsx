@@ -50,7 +50,7 @@ export default function HelpCenterPage() {
                     <div className="relative mx-auto max-w-xl">
                         <IconSearch className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                            className="h-12 w-full rounded-full border-0 bg-white pl-12 pr-4 shadow-lg text-foreground focus-visible:ring-0 placeholder:text-muted-foreground"
+                            className="h-12 w-full rounded-full border-0 bg-card pl-12 pr-4 shadow-lg text-foreground focus-visible:ring-0 placeholder:text-muted-foreground"
                             placeholder="Search for articles (e.g., 'payroll', 'targets')..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}

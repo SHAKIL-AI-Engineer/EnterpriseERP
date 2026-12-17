@@ -1,3 +1,4 @@
+import { getActiveCompanyHeaderValue } from "@/lib/active-company-storage";
 import type { Company } from "@/lib/services/company";
 
 export type CompanyFilterValue = {
@@ -6,22 +7,36 @@ export type CompanyFilterValue = {
   companyNameEn?: string;
 };
 
-/** Default company: profile default, then active id, then first in list. */
+/**
+ * Default company for filters: the company selected in the header first, then the profile's default
+ * company, then the first company the user can see.
+ */
 export function pickDefaultCompany(
   companies: Company[],
   options?: { defaultCompanyId?: string | null; activeCompanyId?: string | null },
 ): Company | undefined {
   if (companies.length === 0) return undefined;
   const { defaultCompanyId, activeCompanyId } = options ?? {};
-  if (defaultCompanyId) {
-    const fromDefault = companies.find((c) => c.entityId === defaultCompanyId);
-    if (fromDefault) return fromDefault;
-  }
-  if (activeCompanyId) {
-    const fromActive = companies.find((c) => c.entityId === activeCompanyId);
-    if (fromActive) return fromActive;
-  }
-  return companies[0];
+  const headerCompanyId = activeCompanyId || getActiveCompanyHeaderValue(true);
+  return (
+    (headerCompanyId ? companies.find((c) => c.entityId === headerCompanyId) : undefined) ??
+    (defaultCompanyId ? companies.find((c) => c.entityId === defaultCompanyId) : undefined) ??
+    companies[0]
+  );
+}
+
+/**
+ * The company selected in the header, for pages that load their own company list.
+ * Use it as the filter's starting value and as the value Reset goes back to.
+ */
+export function headerCompany(companies: Company[]): Company | undefined {
+  return pickDefaultCompany(companies);
+}
+
+/** Legacy numeric id (as a string) of the header company, or `fallback` when there is none. */
+export function headerCompanyLegacyId(companies: Company[], fallback = "all"): string {
+  const company = headerCompany(companies);
+  return company ? String(company.id) : fallback;
 }
 
 export function isCompanyFilterLocked(

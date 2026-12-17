@@ -112,7 +112,7 @@ export default function DailyInputPage() {
                             status === "Late" && "bg-amber-50 text-amber-700 border-amber-100",
                             status === "Absent" && "bg-red-50 text-red-700 border-red-100",
                             status === "Holiday" && "bg-blue-50 text-blue-700 border-blue-100",
-                            status === "Off Day" && "bg-slate-50 text-slate-700 border-slate-100"
+                            status === "Off Day" && "bg-muted/50 text-foreground/80 border-border"
                         )}
                     >
                         {status}
@@ -199,7 +199,7 @@ export default function DailyInputPage() {
                 </div>
             ) : hasSearched ? (
                 <Card className="border-none shadow-2xl overflow-hidden rounded-3xl ring-1 ring-black/5">
-                    <CardHeader className="bg-gray-50/50 border-b py-5 px-6">
+                    <CardHeader className="bg-muted/30 border-b py-5 px-6">
                         <div className="flex items-center justify-between">
                             <div>
                                 <CardTitle className="text-lg font-black tracking-tight">Daily Attendance Records</CardTitle>

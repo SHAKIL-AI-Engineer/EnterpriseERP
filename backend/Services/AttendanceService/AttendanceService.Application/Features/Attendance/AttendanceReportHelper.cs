@@ -75,8 +75,75 @@ public static class AttendanceReportHelper
 
     public static decimal ToOtHours(int otMinutes) => OvertimeHourRules.ConvertMinutesToHours(otMinutes);
 
-    public static decimal ResolveOtHours(int otMinutes, bool isOtEnabled) =>
-        OvertimeHourRules.ResolveOtHours(otMinutes, isOtEnabled);
+    public static decimal ResolveOtHours(int otMinutes, bool isOtEnabled, bool capAtComplianceLimit = false) =>
+        OvertimeHourRules.ResolveOtHours(otMinutes, isOtEnabled, capAtComplianceLimit);
+
+    /// <summary>
+    /// Read-time out time for Compliance users. When the computed OT is above two hours the
+    /// displayed hour is capped at shift end + 2 h while the original minutes are kept
+    /// (e.g. shift end 17:00, actual 20:07 → displayed 19:07). Nothing is persisted.
+    /// </summary>
+    public static DateTime? ResolveDisplayOutTime(
+        DailyAttendance row,
+        bool isOtEnabled,
+        IReadOnlyDictionary<Guid, ShiftDto>? complianceShifts)
+    {
+        if (complianceShifts is null || row.OutTime is null)
+        {
+            return row.OutTime;
+        }
+
+        if (ResolveOtHours(row.OvertimeMinutes, isOtEnabled) <= 2m)
+        {
+            return row.OutTime;
+        }
+
+        var shift = ResolveShift(row, complianceShifts);
+        if (shift is null)
+        {
+            return row.OutTime;
+        }
+
+        var shiftEnd = ResolveShiftEnd(row.AttendanceDate, shift);
+        if (row.OutTime.Value <= shiftEnd)
+        {
+            return row.OutTime;
+        }
+
+        var cappedHour = shiftEnd.AddHours(2);
+        var actual = row.OutTime.Value;
+        return new DateTime(
+            cappedHour.Year,
+            cappedHour.Month,
+            cappedHour.Day,
+            cappedHour.Hour,
+            actual.Minute,
+            actual.Second,
+            actual.Kind);
+    }
+
+    private static ShiftDto? ResolveShift(
+        DailyAttendance row,
+        IReadOnlyDictionary<Guid, ShiftDto> shifts)
+    {
+        if (row.ShiftId is Guid shiftId && shifts.TryGetValue(shiftId, out var byId))
+        {
+            return byId;
+        }
+
+        return string.IsNullOrWhiteSpace(row.ShiftName)
+            ? null
+            : shifts.Values.FirstOrDefault(s =>
+                string.Equals(s.ShiftName, row.ShiftName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static DateTime ResolveShiftEnd(DateTime attendanceDate, ShiftDto shift)
+    {
+        var date = attendanceDate.Date;
+        var start = date + shift.StartTime;
+        var end = date + shift.EndTime;
+        return shift.IsCrossDay || end <= start ? end.AddDays(1) : end;
+    }
 
     public static bool IsPresent(AttendanceStatus status) =>
         status is AttendanceStatus.Present or AttendanceStatus.Late or AttendanceStatus.EarlyOut;

@@ -9,11 +9,11 @@ export type RouteRule = {
 export const routeRules: RouteRule[] = [
   { path: "/administrator", roles: ["Admin"], superAdminOnly: false },
   { path: "/administrator/payroll-policies", superAdminOnly: true },
-  { path: "/management/human-resource", permissions: ["hr.employees.read"], roles: ["HR", "Management", "HR Officer"] },
-  { path: "/management/attendance", permissions: ["attendance.read"], roles: ["HR", "Management", "HR Officer"] },
-  { path: "/management/leave", permissions: ["leave.read"], roles: ["HR", "Management", "HR Officer"] },
-  { path: "/management/payroll", permissions: ["payroll.read"], roles: ["HR", "Management"] },
-  { path: "/management/data-process", permissions: ["dataprocess.read"], roles: ["IT Officer", "HR", "Management"] },
+  { path: "/management/human-resource", permissions: ["hr.employees.read"], roles: ["HR", "Management", "HR Officer", "Audit", "Compliance"] },
+  { path: "/management/attendance", permissions: ["attendance.read"], roles: ["HR", "Management", "HR Officer", "Audit", "Compliance"] },
+  { path: "/management/leave", permissions: ["leave.read"], roles: ["HR", "Management", "HR Officer", "Audit", "Compliance"] },
+  { path: "/management/payroll", permissions: ["payroll.read"], roles: ["HR", "Management", "Audit", "Compliance"] },
+  { path: "/management/data-process", permissions: ["dataprocess.read"], roles: ["IT Officer", "HR", "Management", "Audit", "Compliance"] },
   { path: "/management/administrator", permissions: ["auth.users.read"], roles: ["Admin"] },
   {
     path: "/management",

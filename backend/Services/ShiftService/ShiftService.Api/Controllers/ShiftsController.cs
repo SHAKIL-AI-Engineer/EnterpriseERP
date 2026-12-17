@@ -10,10 +10,11 @@ namespace ShiftService.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/shifts")]
-[Authorize(Roles = "SuperAdmin,Admin,HR,Management,HR Officer,IT Officer")]
+[Authorize(Roles = "SuperAdmin,Admin,HR,Management,HR Officer,IT Officer,Audit,Compliance")]
 public class ShiftsController(IMediator mediator) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<Guid>>> Create(CreateShiftCommand command)
     {
         var id = await mediator.Send(command);
@@ -75,6 +76,8 @@ public class ShiftsController(IMediator mediator) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<bool>>> Update(Guid id, UpdateShiftCommand command)
     {
         if (id != command.Id) return BadRequest(ApiResponse<bool>.Fail(["ID mismatch"], HttpContext.TraceIdentifier));
@@ -83,6 +86,8 @@ public class ShiftsController(IMediator mediator) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/activate")]
+
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<bool>>> Activate(Guid id)
     {
         var success = await mediator.Send(new ActivateShiftCommand(id));
@@ -90,6 +95,8 @@ public class ShiftsController(IMediator mediator) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/deactivate")]
+
+    [Authorize(Roles = ShiftWriteRoles.All)]
     public async Task<ActionResult<ApiResponse<bool>>> Deactivate(Guid id)
     {
         var success = await mediator.Send(new DeactivateShiftCommand(id));

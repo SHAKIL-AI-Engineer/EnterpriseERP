@@ -90,7 +90,8 @@ public sealed class ManualEntryHandlers(
     IAttendanceEmployeeQuery employeeQuery,
     IEmployeeDirectory employeeDirectory,
     IShiftServiceClient shiftClient,
-    IAttendanceProcessingService processingService) :
+    IAttendanceProcessingService processingService,
+    IPayrollLockQuery? payrollLocks = null) :
     IRequestHandler<GetManualEntryRosterQuery, IReadOnlyList<ManualEntryRosterRowDto>>,
     IRequestHandler<SaveManualEntriesCommand, ManualEntryResultDto>
 {
@@ -119,6 +120,8 @@ public sealed class ManualEntryHandlers(
         var byEmployee = attendances
             .GroupBy(a => a.EmployeeId)
             .ToDictionary(g => g.Key, g => g.First());
+        var monthLocked = payrollLocks is not null
+            && await payrollLocks.IsLockedAsync(request.Filter.CompanyId, date, cancellationToken);
 
         return profiles.Values
             .OrderBy(p => p.EmployeeID, StringComparer.OrdinalIgnoreCase)
@@ -143,7 +146,7 @@ public sealed class ManualEntryHandlers(
                     a?.LateMinutes ?? 0,
                     a?.OvertimeMinutes ?? 0,
                     a?.IsManualAdjusted ?? false,
-                    a is not null && (a.IsPayrollLocked || a.IsApproved),
+                    monthLocked || (a is not null && (a.IsPayrollLocked || a.IsApproved)),
                     a?.Remarks);
             })
             .ToList();
@@ -191,6 +194,12 @@ public sealed class ManualEntryHandlers(
                 throw new ManualEntryValidationException(
                     "Out time must be after in time. Tick \"Next day\" for night shifts.");
             }
+        }
+
+        if (payrollLocks is not null && await payrollLocks.IsLockedAsync(request.CompanyId, date, cancellationToken))
+        {
+            throw new ManualEntryValidationException(
+                $"Salary for {date:MMMM yyyy} is already approved or paid, so its attendance can't be changed.");
         }
 
         var directory = await employeeDirectory.GetEmployeesByIdAsync(request.CompanyId, cancellationToken);

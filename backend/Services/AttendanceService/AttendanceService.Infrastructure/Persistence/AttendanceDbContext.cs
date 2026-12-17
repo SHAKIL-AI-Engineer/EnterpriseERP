@@ -19,6 +19,7 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
     public DbSet<AttendanceProcessBatch> AttendanceProcessBatches => Set<AttendanceProcessBatch>();
     public DbSet<AttendanceProcessError> AttendanceProcessErrors => Set<AttendanceProcessError>();
     public DbSet<AttendanceBillRecord> AttendanceBillRecords => Set<AttendanceBillRecord>();
+    public DbSet<AttendanceBillSheetRun> AttendanceBillSheetRuns => Set<AttendanceBillSheetRun>();
     public DbSet<ExtraOtEntry> ExtraOtEntries => Set<ExtraOtEntry>();
     public DbSet<RosterAssignment> RosterAssignments => Set<RosterAssignment>();
     public DbSet<EarlyDepartureApproval> EarlyDepartureApprovals => Set<EarlyDepartureApproval>();
@@ -34,6 +35,9 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
             entity.Property(e => e.EmployeeID).HasMaxLength(32).IsRequired();
             entity.HasIndex(e => new { e.CompanyId, e.EmployeeId, e.AttendanceDate }).IsUnique();
             entity.HasIndex(e => new { e.CompanyId, e.PunchNumber, e.AttendanceDate });
+            // Company-wide date ranges (salary processing, month approval, dashboards) without scanning history.
+            entity.HasIndex(e => new { e.CompanyId, e.AttendanceDate })
+                .IncludeProperties(e => new { e.EmployeeId, e.Status, e.DayType, e.OvertimeMinutes, e.LateMinutes, e.IsApproved });
             entity.HasIndex(e => e.InPunchId);
             entity.HasIndex(e => e.OutPunchId);
         });
@@ -66,6 +70,12 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
             entity.HasIndex(e => new { e.CompanyId, e.EmployeeId, e.BillType, e.BillDate }).IsUnique();
             entity.Property(e => e.EmployeeId).HasColumnName("HrEmployeeId");
             entity.Property(e => e.Amount).HasPrecision(18, 2);
+        });
+        modelBuilder.Entity<AttendanceBillSheetRun>(entity =>
+        {
+            entity.ToTable("AttendanceBillSheetRuns");
+            entity.Property(e => e.BillType).HasMaxLength(20);
+            entity.HasIndex(e => new { e.CompanyId, e.BillType, e.FromDate, e.ToDate });
         });
         modelBuilder.Entity<ExtraOtEntry>(entity =>
         {

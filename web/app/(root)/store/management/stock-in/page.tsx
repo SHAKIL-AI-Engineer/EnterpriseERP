@@ -33,7 +33,7 @@ function StockInContent({ companyId }: { companyId: string }) {
     const [loading, setLoading] = React.useState(true);
     const [submitting, setSubmitting] = React.useState(false);
 
-    const [grnNumber, setGrnNumber] = React.useState(`GRN-${Math.floor(Math.random() * 90000) + 10000}`);
+    const [grnNumber, setGrnNumber] = React.useState(() => `GRN-${Math.floor(Math.random() * 90000) + 10000}`);
     const [supplier, setSupplier] = React.useState("");
     const [challanNo, setChallanNo] = React.useState("");
     const [date, setDate] = React.useState(new Date().toISOString().split('T')[0]);

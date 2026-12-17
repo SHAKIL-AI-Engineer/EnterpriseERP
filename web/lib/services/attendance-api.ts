@@ -1,6 +1,22 @@
 import api from "../api";
 import { platformApiUrl, unwrapResponse, downloadBlob } from "./api-helpers";
 
+export interface MonthApprovalStatus {
+  companyId: string;
+  year: number;
+  month: number;
+  total: number;
+  approved: number;
+  pending: number;
+  payrollLocked: number;
+  isFullyApproved: boolean;
+}
+
+export interface MonthApprovalResult {
+  changed: number;
+  status: MonthApprovalStatus;
+}
+
 /** Calendar date only (yyyy-MM-dd). */
 function toDateOnlyParam(value: string | Date): string {
   if (value instanceof Date) {
@@ -133,6 +149,37 @@ export interface MissingEntry {
   outTime: string | null;
   missingType: string;
   status: string;
+  attendanceId?: string | null;
+  section?: string | null;
+  /** Payroll-locked or approved: can't be fixed. */
+  isLocked?: boolean;
+  remarks?: string | null;
+  /** Out punch is on the next calendar day (night shift). */
+  outNextDay?: boolean;
+}
+
+/** One recorded day with punch times (Custom Attendance editor). Times are "HH:mm" wall-clock. */
+export interface CustomAttendanceRow {
+  attendanceId: string;
+  date: string;
+  employeeId: string;
+  employeeCard: number;
+  employeeName: string;
+  department: string;
+  section: string;
+  designation: string;
+  shift: string | null;
+  inTime: string | null;
+  outTime: string | null;
+  outNextDay: boolean;
+  status: string;
+  lateMinutes: number;
+  earlyOutMinutes: number;
+  workingMinutes: number;
+  otMinutes: number;
+  isManual: boolean;
+  isLocked: boolean;
+  remarks: string | null;
 }
 
 export interface MissingEntrySummary {
@@ -644,6 +691,13 @@ export const attendanceApi = {
     return unwrapResponse<DailyOtSummaryRow[]>(response);
   },
 
+  getCustomAttendance: async (q: AttendanceQuery) => {
+    const response = await api.get<unknown>(platformApiUrl("/api/v1/Attendance/custom-attendance"), {
+      params: buildReportParams(q),
+    });
+    return unwrapResponse<CustomAttendanceRow[]>(response) ?? [];
+  },
+
   bulkAdjust: async (data: {
     companyId: string;
     adminId: string;
@@ -695,6 +749,34 @@ export const attendanceApi = {
       { params: { adminId } },
     );
     return unwrapResponse<boolean>(response);
+  },
+
+  /** How many of the month's daily records are approved. Payroll needs every one approved. */
+  getMonthApproval: async (companyId: string, year: number, month: number) => {
+    const response = await api.get<unknown>(platformApiUrl("/api/v1/Attendance/month-approval"), {
+      params: { companyId, year, month },
+    });
+    return unwrapResponse<MonthApprovalStatus>(response);
+  },
+
+  /** Approves every daily record of the month. Approved days are skipped by Daily Process. */
+  approveMonth: async (companyId: string, year: number, month: number) => {
+    const response = await api.post<unknown>(platformApiUrl("/api/v1/Attendance/month-approval/approve"), {
+      companyId,
+      year,
+      month,
+    });
+    return unwrapResponse<MonthApprovalResult>(response);
+  },
+
+  /** Withdraws the month's approval; payroll-locked days stay approved. */
+  revokeMonthApproval: async (companyId: string, year: number, month: number) => {
+    const response = await api.post<unknown>(platformApiUrl("/api/v1/Attendance/month-approval/revoke"), {
+      companyId,
+      year,
+      month,
+    });
+    return unwrapResponse<MonthApprovalResult>(response);
   },
 
   exportDailyReportCsv: async (q: AttendanceQuery, fileName?: string) => {

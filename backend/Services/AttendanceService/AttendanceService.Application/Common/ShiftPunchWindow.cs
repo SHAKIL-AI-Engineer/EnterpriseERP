@@ -31,4 +31,11 @@ public static class ShiftPunchWindow
     public static DateTime End(ShiftEvaluationDto eval) => Start(eval) + Duration;
 
     public static DateTime OutCutoff(ShiftEvaluationDto eval) => eval.ShiftEnd - OutCutoffBeforeShiftEnd;
+
+    /// <summary>
+    /// True when <paramref name="time"/> is inside [start, end], both ends included (end is windowOutTime,
+    /// already 24h − 1s). Use this everywhere punches or device logs are matched to a window, so a punch at
+    /// the last second is selected and replaced by the same rule.
+    /// </summary>
+    public static bool Contains(DateTime start, DateTime end, DateTime time) => time >= start && time <= end;
 }

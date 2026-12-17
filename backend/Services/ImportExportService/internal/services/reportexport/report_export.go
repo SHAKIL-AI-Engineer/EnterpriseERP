@@ -60,17 +60,9 @@ func BuildXLSXWithOptions(letterhead ReportLetterhead, columns []string, rows []
 	metaKeyStyle, _ := f.NewStyle(&excelize.Style{
 		Font: &excelize.Font{Bold: true, Color: "374151"},
 	})
-	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "111827"},
-		Fill:      excelize.Fill{Type: "pattern", Color: []string{"D9EAF7"}, Pattern: 1},
-		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
-		Border: []excelize.Border{
-			{Type: "bottom", Color: "9CA3AF", Style: 1},
-		},
-	})
-	zebraStyle, _ := f.NewStyle(&excelize.Style{
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"F3F4F6"}, Pattern: 1},
-	})
+	st := newTableStyles(f)
+	numericCols, decimalCols := columnKinds(len(columns), rows)
+	totalCols := totalColumns(columns, numericCols, decimalCols, meta)
 
 	lastCol, _ := excelize.ColumnNumberToName(len(columns))
 	colWidths := autoColumnWidths(columns, rows)
@@ -87,22 +79,43 @@ func BuildXLSXWithOptions(letterhead ReportLetterhead, columns []string, rows []
 		cell, _ := excelize.CoordinatesToCellName(i+1, rowIndex)
 		_ = f.SetCellValue(sheet, cell, header)
 	}
-	_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("%s%d", lastCol, rowIndex), headerStyle)
-	_ = f.SetRowHeight(sheet, rowIndex, 20)
+	_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("%s%d", lastCol, rowIndex), st.header)
+	_ = f.SetRowHeight(sheet, rowIndex, 30)
 	_ = f.AutoFilter(sheet, fmt.Sprintf("A%d:%s%d", rowIndex, lastCol, rowIndex), nil)
 	rowIndex++
 
 	for ri, row := range rows {
-		for ci, value := range row {
-			if ci >= len(columns) {
-				break
+		for ci := range columns {
+			value := ""
+			if ci < len(row) {
+				value = row[ci]
 			}
 			cell, _ := excelize.CoordinatesToCellName(ci+1, rowIndex)
-			_ = f.SetCellValue(sheet, cell, value)
+			writeTableCell(f, sheet, cell, value, numericCols[ci], decimalCols[ci], ri%2 == 1, st)
 		}
-		if ri%2 == 1 {
-			_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("%s%d", lastCol, rowIndex), zebraStyle)
+		rowIndex++
+	}
+
+	if anyTrue(totalCols) && len(rows) > 0 {
+		sums := sumColumns(rows, totalCols)
+		for ci := range columns {
+			cell, _ := excelize.CoordinatesToCellName(ci+1, rowIndex)
+			switch {
+			case totalCols[ci]:
+				_ = f.SetCellValue(sheet, cell, sums[ci])
+				if decimalCols[ci] {
+					_ = f.SetCellStyle(sheet, cell, cell, st.totalAmount)
+				} else {
+					_ = f.SetCellStyle(sheet, cell, cell, st.totalWhole)
+				}
+			case ci == 0:
+				_ = f.SetCellValue(sheet, cell, fmt.Sprintf("Total (%d)", len(rows)))
+				_ = f.SetCellStyle(sheet, cell, cell, st.totalLabel)
+			default:
+				_ = f.SetCellStyle(sheet, cell, cell, st.totalLabel)
+			}
 		}
+		_ = f.SetRowHeight(sheet, rowIndex, 20)
 		rowIndex++
 	}
 
@@ -281,34 +294,69 @@ func BuildPDFWithOptions(letterhead ReportLetterhead, columns []string, rows [][
 	pageW, _ = pdf.GetPageSize()
 	left, _, right, _ = pdf.GetMargins()
 	usableW = pageW - left - right
-	colW := usableW / float64(colCount)
-	if colW < 18 {
-		colW = 18
-	}
+	numericCols, decimalCols := columnKinds(colCount, exportRows)
+	totalCols := totalColumns(columns, numericCols, decimalCols, meta)
+	colWidths := pdfColumnWidths(columns, exportRows, usableW)
+	_, pageH := pdf.GetPageSize()
+	bottomLimit := pageH - 20
 
 	drawColumnHeader := func() {
-		pdf.SetFont("Helvetica", "B", 8)
-		pdf.SetFillColor(217, 234, 247)
-		for _, col := range columns {
-			pdf.CellFormat(colW, 7, trimCell(col, 28), "1", 0, "C", true, 0, "")
+		pdf.SetFont("Helvetica", "B", 7.5)
+		pdf.SetFillColor(30, 58, 95)
+		pdf.SetTextColor(255, 255, 255)
+		pdf.SetDrawColor(209, 213, 219)
+		for ci, col := range columns {
+			pdf.CellFormat(colWidths[ci], 8, trimCell(col, int(colWidths[ci]/1.6)), "1", 0, "C", true, 0, "")
 		}
 		pdf.Ln(-1)
+		pdf.SetTextColor(17, 24, 39)
 	}
 
 	drawColumnHeader()
 	pdf.SetFont("Helvetica", "", 7)
-	for _, row := range exportRows {
-		if pdf.GetY() > 190 {
+	for ri, row := range exportRows {
+		if pdf.GetY() > bottomLimit {
 			pdf.AddPage()
 			drawColumnHeader()
 			pdf.SetFont("Helvetica", "", 7)
+		}
+		zebra := ri%2 == 1
+		if zebra {
+			pdf.SetFillColor(243, 246, 250)
 		}
 		for ci := 0; ci < colCount; ci++ {
 			val := ""
 			if ci < len(row) {
 				val = row[ci]
 			}
-			pdf.CellFormat(colW, 6, trimCell(val, 32), "1", 0, "L", false, 0, "")
+			align := "L"
+			if numericCols[ci] {
+				if n, _, ok := parseNumericCell(val); ok {
+					val = formatAmount(n, decimalCols[ci])
+					align = "R"
+				}
+			}
+			pdf.CellFormat(colWidths[ci], 6, trimCell(val, int(colWidths[ci]/1.45)), "1", 0, align, zebra, 0, "")
+		}
+		pdf.Ln(-1)
+	}
+
+	if anyTrue(totalCols) && len(exportRows) > 0 {
+		if pdf.GetY() > bottomLimit {
+			pdf.AddPage()
+			drawColumnHeader()
+		}
+		sums := sumColumns(exportRows, totalCols)
+		pdf.SetFont("Helvetica", "B", 7)
+		pdf.SetFillColor(232, 238, 246)
+		for ci := 0; ci < colCount; ci++ {
+			val, align := "", "R"
+			if totalCols[ci] {
+				val = formatAmount(sums[ci], decimalCols[ci])
+			} else if ci == 0 {
+				val, align = fmt.Sprintf("Total (%d)", len(exportRows)), "L"
+			}
+			pdf.CellFormat(colWidths[ci], 7, val, "1", 0, align, true, 0, "")
 		}
 		pdf.Ln(-1)
 	}
@@ -377,7 +425,7 @@ func filterMetaForDisplay(meta map[string]string) map[string]string {
 
 func isExcludedMetaKey(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "sheetname", "companyid", "company",
+	case "sheetname", "companyid", "company", "totalcolumns",
 		"fromdate", "todate", "date", "generatedat",
 		"departmentid", "sectionid", "designationid", "employeeid", "search":
 		return true
@@ -464,7 +512,46 @@ func autoColumnWidths(columns []string, rows [][]string) []float64 {
 	return widths
 }
 
+// pdfColumnWidths shares the usable width by content length, so short columns (days, codes) stay narrow
+// and names or designations get room. Each column keeps a readable minimum.
+func pdfColumnWidths(columns []string, rows [][]string, usableW float64) []float64 {
+	weights := make([]float64, len(columns))
+	for i, col := range columns {
+		longestWord := 0
+		for _, w := range strings.Fields(col) {
+			if len(w) > longestWord {
+				longestWord = len(w)
+			}
+		}
+		weights[i] = math.Max(float64(longestWord), math.Min(float64(len(col)), 14))
+	}
+	sample := rows
+	if len(sample) > 300 {
+		sample = sample[:300]
+	}
+	for _, row := range sample {
+		for ci := 0; ci < len(columns) && ci < len(row); ci++ {
+			if l := math.Min(float64(len(strings.TrimSpace(row[ci]))), 34); l > weights[ci] {
+				weights[ci] = l
+			}
+		}
+	}
+	total := 0.0
+	for i := range weights {
+		weights[i] = math.Max(weights[i], 4) + 2
+		total += weights[i]
+	}
+	widths := make([]float64, len(columns))
+	for i := range weights {
+		widths[i] = usableW * weights[i] / total
+	}
+	return widths
+}
+
 func trimCell(value string, max int) string {
+	if max < 4 {
+		max = 4
+	}
 	value = strings.TrimSpace(value)
 	if len(value) <= max {
 		return value

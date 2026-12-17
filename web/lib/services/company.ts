@@ -37,6 +37,19 @@ interface CompanySummaryApi {
   industry?: string | null;
   logoUrl?: string | null;
   status: string;
+  // Full company fields (the list returns them too, so the table and Details panel show real values).
+  companyNameBn?: string | null;
+  addressEn?: string | null;
+  addressBn?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  tradeLicenseNo?: string | null;
+  bin?: string | null;
+  tin?: string | null;
+  authorizeSignatureUrl?: string | null;
+  foundedYear?: number | null;
+  createdAt?: string;
 }
 
 interface PagedResultApi<T> {
@@ -67,22 +80,7 @@ interface CompanyDetailsApi {
 }
 
 function mapSummaryToCompany(row: CompanySummaryApi): Company {
-  return {
-    id: stableIntFromGuid(row.id),
-    entityId: row.id,
-    companyNameEn: row.companyNameEn,
-    companyNameBn: "",
-    addressEn: "",
-    addressBn: "",
-    phoneNumber: "",
-    registrationNo: "",
-    industry: row.industry ?? "",
-    email: "",
-    status: row.status,
-    founded: new Date().getFullYear(),
-    logoPath: row.logoUrl ?? undefined,
-    authorizeSignaturePath: undefined,
-  };
+  return mapDetailsToCompany({ ...row, createdAt: row.createdAt ?? "" });
 }
 
 function mapDetailsToCompany(d: CompanyDetailsApi): Company {

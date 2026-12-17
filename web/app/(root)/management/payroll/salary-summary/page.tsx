@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label"
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { KitHeader, KitPage, StatCards } from "@/components/hr-kit/kit-ui"
+import { REPORT_YEARS } from "@/lib/report-periods"
 
 const MONTHS = [
     { label: "January", value: 1 },
@@ -54,7 +55,7 @@ export default function SalarySummaryPage() {
         handleSearch()
     }, [])
 
-    const handleSearch = async () => {
+    async function handleSearch() {
         setIsLoading(true)
         try {
             const data = await payrollService.getSummary(
@@ -138,9 +139,7 @@ export default function SalarySummaryPage() {
                         <div className="space-y-1.5">
                             <Label className="text-xs font-bold text-muted-foreground uppercase">Year</Label>
                             <NativeSelect value={year} onChange={(e) => setYear(parseInt(e.target.value))} className="h-10">
-                                <option value={2026}>2026</option>
-                                <option value={2025}>2025</option>
-                                <option value={2024}>2024</option>
+                                {REPORT_YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
                             </NativeSelect>
                         </div>
                         <div className="space-y-1.5">

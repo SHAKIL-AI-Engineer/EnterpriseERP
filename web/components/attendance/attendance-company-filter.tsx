@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { MonthYearSelect } from "@/components/month-year-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { organogramService, type Department, type Section, type Designation } from "@/lib/services/organogram";
 import { type AttendanceQuery } from "@/lib/services/attendance-api";
@@ -173,7 +174,7 @@ export function AttendanceCompanyFilter({
 
   return (
     <Card className={cn("border-none shadow-sm bg-muted/20 overflow-hidden", className)}>
-      <CardHeader className="pb-4 border-b bg-white/50 backdrop-blur-sm">
+      <CardHeader className="pb-4 border-b bg-muted/40 backdrop-blur-sm">
         <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-bold">
           <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
@@ -229,21 +230,11 @@ export function AttendanceCompanyFilter({
               <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                 Select Month
               </Label>
-              <NativeSelect
+              <MonthYearSelect
                 value={date.substring(0, 7)}
-                onChange={(e) => setDate(`${e.target.value}-01`)}
-                className="h-10 rounded-xl"
-              >
-                {Array.from({ length: 12 }).map((_, i) => {
-                  const d = new Date(new Date().getFullYear(), i, 1);
-                  const val = format(d, "yyyy-MM");
-                  return (
-                    <option key={val} value={val}>
-                      {format(d, "MMMM yyyy")}
-                    </option>
-                  );
-                })}
-              </NativeSelect>
+                onChange={(v) => setDate(`${v}-01`)}
+                selectClassName="h-10 rounded-xl"
+              />
             </div>
           )}
 

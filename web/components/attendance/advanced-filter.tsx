@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { DatePicker } from "@/components/ui/date-picker"
+import { MonthYearSelect } from "@/components/month-year-select"
 import { DateRangePicker } from "@/components/ui/date-range-picker"
 import { organogramService } from "@/lib/services/organogram"
 import { CommonFilterParams } from "@/lib/services/attendance"
@@ -187,7 +188,7 @@ export function AdvancedFilter({
 
     return (
         <Card className={cn("border-none shadow-sm bg-muted/20 overflow-hidden", className)}>
-            <CardHeader className="pb-4 border-b bg-white/50 backdrop-blur-sm">
+            <CardHeader className="pb-4 border-b bg-muted/40 backdrop-blur-sm">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-sm font-bold">
                         <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
@@ -249,18 +250,11 @@ export function AdvancedFilter({
                     {showMonth && (
                         <div className="space-y-2">
                             <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Select Month</Label>
-                            <NativeSelect
+                            <MonthYearSelect
                                 value={filters.date?.substring(0, 7) || format(new Date(), 'yyyy-MM')}
-                                onChange={(e) => handleFilterChange('date', e.target.value + "-01")}
-                                className="h-10 rounded-xl"
-                            >
-                                {Array.from({ length: 12 }).map((_, i) => {
-                                    const d = new Date(new Date().getFullYear(), i, 1)
-                                    const val = format(d, 'yyyy-MM')
-                                    const label = format(d, 'MMMM yyyy')
-                                    return <option key={val} value={val}>{label}</option>
-                                })}
-                            </NativeSelect>
+                                onChange={(v) => handleFilterChange('date', v + "-01")}
+                                selectClassName="h-10 rounded-xl"
+                            />
                         </div>
                     )}
 
@@ -399,7 +393,7 @@ export function AdvancedFilter({
                         <NativeSelect
                             value={filters.status || "all"}
                             onChange={(e) => handleFilterChange('status', e.target.value)}
-                            className="h-10 rounded-xl border-primary/20 bg-primary/5 focus:bg-white"
+                            className="h-10 rounded-xl border-primary/20 bg-primary/5 focus:bg-background"
                         >
                             {statusOptions.map(opt => (
                                 <option key={opt.value} value={opt.value}>{opt.label}</option>

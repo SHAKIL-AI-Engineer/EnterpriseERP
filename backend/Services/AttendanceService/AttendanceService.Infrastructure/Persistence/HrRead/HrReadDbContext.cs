@@ -9,6 +9,7 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
     public DbSet<HrDepartmentEntity> Departments => Set<HrDepartmentEntity>();
     public DbSet<HrDesignationEntity> Designations => Set<HrDesignationEntity>();
     public DbSet<HrEmployeeSalaryInfoEntity> EmployeeSalaryInfos => Set<HrEmployeeSalaryInfoEntity>();
+    public DbSet<HrEmployeeSeparationEntity> EmployeeSeparations => Set<HrEmployeeSeparationEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,6 +21,8 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
             entity.Property(x => x.EmployeeID).HasColumnName("EmployeeID").HasMaxLength(32);
             entity.Property(x => x.FullName).HasColumnName("FullName").HasMaxLength(256);
             entity.Property(x => x.IsOtEnabled).HasColumnName("IsOtEnabled").HasDefaultValue(true);
+            entity.Property(x => x.Status).HasColumnName("Status");
+            entity.Property(x => x.JoinDate).HasColumnName("JoinDate");
         });
 
         modelBuilder.Entity<HrEmployeeJobInfoEntity>(entity =>
@@ -42,6 +45,12 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
             entity.ToTable("Designations");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Name).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<HrEmployeeSeparationEntity>(entity =>
+        {
+            entity.ToTable("EmployeeSeparations");
+            entity.HasKey(x => x.Id);
         });
 
         modelBuilder.Entity<HrEmployeeSalaryInfoEntity>(entity =>

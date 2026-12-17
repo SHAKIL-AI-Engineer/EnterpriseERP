@@ -19,7 +19,7 @@ export default function SalaryInformationPage() {
  const [busy,setBusy] = useState(false); const [error,setError] = useState("");
  const findEmployees = useCallback(async () => {
   if (!company) return; setError("");
-  try { const payload = unwrapApiData<{ items: Employee[] }>((await api.get("hr/Employees", {params:{companyId:company,searchTerm:search,page:1,pageSize:100}})).data); setEmployees(payload.items); }
+  try { const payload = unwrapApiData<Employee[] | { items?: Employee[] }>((await api.get("hr/Employees", {params:{companyId:company,searchTerm:search,page:1,pageSize:100}})).data); /* HR returns data as an array (paginated response); older shape was { items } */ setEmployees(Array.isArray(payload) ? payload : (payload?.items ?? [])); }
   catch(e) { setEmployees([]); setError(getHttpErrorMessage(e,"Unable to load employees.")); }
  },[company,search]);
  useEffect(() => { setEmployee(""); setRows([]); setForm(empty()); setEmployees([]); if(company) void findEmployees(); },[company]);

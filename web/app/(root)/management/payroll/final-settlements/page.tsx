@@ -14,6 +14,7 @@ import { PayrollStatusBadge } from "@/components/payroll/payroll-status-badge"
 import { useAuth } from "@/components/providers/auth-provider"
 import { toast } from "sonner"
 import { Label } from "@/components/ui/label"
+import { headerCompany } from "@/lib/company-filter-scope"
 
 export default function FinalSettlementsPage() {
   const { user } = useAuth()
@@ -24,7 +25,8 @@ export default function FinalSettlementsPage() {
   React.useEffect(() => {
     companyService.getAll().then((c) => {
       setCompanies(c)
-      if (c[0]) setCompanyId(String(c[0].id))
+      const initial = headerCompany(c)
+      if (initial) setCompanyId(String(initial.id))
     })
   }, [])
 

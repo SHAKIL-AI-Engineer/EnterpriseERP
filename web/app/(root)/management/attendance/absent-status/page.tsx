@@ -86,8 +86,8 @@ export default function AbsentStatusPage() {
             header: "Employee Name",
             cell: ({ row }) => (
                 <div className="flex flex-col">
-                    <span className="font-semibold text-gray-900">{row.original.employeeName}</span>
-                    <span className="text-xs text-gray-500">{row.original.employeeId}</span>
+                    <span className="font-semibold text-foreground">{row.original.employeeName}</span>
+                    <span className="text-xs text-muted-foreground">{row.original.employeeId}</span>
                 </div>
             )
         },
@@ -102,7 +102,7 @@ export default function AbsentStatusPage() {
             cell: ({ row }) => (
                 <Badge variant="outline" className={cn(
                     "font-medium",
-                    row.original.consecutiveDays >= 3 ? "bg-red-50 text-red-600 border-red-200" : "bg-gray-50 text-gray-600"
+                    row.original.consecutiveDays >= 3 ? "bg-red-50 text-red-600 border-red-200" : "bg-muted/50 text-muted-foreground"
                 )}>
                     {row.original.consecutiveDays} Days
                 </Badge>
@@ -123,7 +123,7 @@ export default function AbsentStatusPage() {
         {
             accessorKey: "remarks",
             header: "Remarks",
-            cell: ({ row }) => <span className="text-xs text-gray-500 truncate max-w-[200px]">{row.original.remarks || "-"}</span>
+            cell: ({ row }) => <span className="text-xs text-muted-foreground truncate max-w-[200px]">{row.original.remarks || "-"}</span>
         }
     ]
 
@@ -154,7 +154,7 @@ export default function AbsentStatusPage() {
                     </Button>
                     <div>
                         <h1 className="text-2xl font-bold">Absenteeism Records</h1>
-                        <p className="text-sm text-gray-500">Monitor and audit employee absences and leave trends</p>
+                        <p className="text-sm text-muted-foreground">Monitor and audit employee absences and leave trends</p>
                     </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -172,25 +172,25 @@ export default function AbsentStatusPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <Card className="border shadow-none">
                             <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Total Absent</p>
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Total Absent</p>
                                 <h3 className="text-2xl font-bold mt-1 text-red-600">{summary.totalAbsent}</h3>
                             </CardContent>
                         </Card>
                         <Card className="border shadow-none">
                             <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Without Leave</p>
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Without Leave</p>
                                 <h3 className="text-2xl font-bold mt-1 text-red-600">{summary.absentWithoutLeave}</h3>
                             </CardContent>
                         </Card>
                         <Card className="border shadow-none">
                             <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">On Leave</p>
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">On Leave</p>
                                 <h3 className="text-2xl font-bold mt-1 text-blue-600">{summary.onLeave}</h3>
                             </CardContent>
                         </Card>
                         <Card className="border shadow-none">
                             <CardContent className="p-6">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Critical Cases</p>
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Critical Cases</p>
                                 <h3 className="text-2xl font-bold mt-1 text-orange-600">{summary.criticalCases}</h3>
                             </CardContent>
                         </Card>
@@ -215,11 +215,11 @@ export default function AbsentStatusPage() {
                 </div>
 
                 <Card className="border shadow-none overflow-hidden">
-                    <CardHeader className="bg-gray-50 border-b py-4">
+                    <CardHeader className="bg-muted/50 border-b py-4">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-base font-semibold">Absenteeism List</CardTitle>
                             {hasSearched && (
-                                <Badge variant="outline" className="bg-white font-medium">
+                                <Badge variant="outline" className="bg-card font-medium">
                                     {filteredData.length} Records Found
                                 </Badge>
                             )}

@@ -38,6 +38,14 @@ public class EmployeeListQuery : PagedRequest
     public string? EmployeeId { get; set; }
     public DateTime? JoinDateFrom { get; set; }
     public DateTime? JoinDateTo { get; set; }
+
+    /// <summary>
+    /// With <see cref="EmployedTo"/>: only employees whose employment overlaps this period, whatever their current
+    /// status (joined on/before EmployedTo and not separated before EmployedFrom). Used by payroll.
+    /// </summary>
+    public DateTime? EmployedFrom { get; set; }
+
+    public DateTime? EmployedTo { get; set; }
 }
 
 public class ManpowerListQuery : EmployeeListQuery;
@@ -87,6 +95,8 @@ public sealed class EmployeeListItemDto
     public string? BloodGroup { get; init; }
     public bool IsOtEnabled { get; init; }
     public DateTime JoinDate { get; init; }
+    /// <summary>Last working date of the employee's approved/completed separation after their join date; null while employed.</summary>
+    public DateTime? SeparationDate { get; init; }
     public string? Phone { get; init; }
     public string? DesignationName { get; init; }
     public string? DepartmentName { get; init; }

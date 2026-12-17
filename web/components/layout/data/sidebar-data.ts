@@ -47,8 +47,8 @@ import {
 } from "@tabler/icons-react"
 
 /** Real (write-capable) roles and read-only auditor roles that can open the Management module. */
-export const MANAGEMENT_FULL_ROLES = ["SuperAdmin", "Admin", "HR", "Management", "HR Officer"]
-export const MANAGEMENT_READONLY_ROLES = ["Audit", "Compliance", "Non-Compliance", "Buyer", "Buyer Auditor"]
+export const MANAGEMENT_FULL_ROLES = ["SuperAdmin", "Admin", "HR", "Management", "HR Officer", "Audit", "Compliance"]
+export const MANAGEMENT_READONLY_ROLES = ["Non-Compliance", "Buyer", "Buyer Auditor"]
 export const MANAGEMENT_ROLES = [...MANAGEMENT_FULL_ROLES, ...MANAGEMENT_READONLY_ROLES]
 
 export const sidebarData = {
@@ -80,6 +80,7 @@ export const sidebarData = {
                         { title: "Address", url: "/management/information/address-management" },
                         { title: "Shift", url: "/management/information/shift" },
                         { title: "Temporary Shift", url: "/management/information/shift/temporary" },
+                        { title: "Shift Roster", url: "/management/information/shift/roster" },
                         { title: "Group", url: "/management/information/group" },
                         { title: "Floor", url: "/management/information/floor" },
                     ],
@@ -93,6 +94,7 @@ export const sidebarData = {
                         { title: "Employee info", url: "/management/human-resource/employee-info" },
                         { title: "Manpower List", url: "/management/human-resource/manpower-list" },
                         { title: "Manpower Summary", url: "/management/human-resource/manpower-summary" },
+                        { title: "ID Card", url: "/management/human-resource/id-card" },
                         { title: "Migration & Transfer", url: "/management/human-resource/migration-transfer" },
                         { title: "Employee Transfer Report", url: "/management/human-resource/transfer-report" },
                         { title: "Manpower Requirement", url: "/management/human-resource/manpower-requirement" },
@@ -126,6 +128,7 @@ export const sidebarData = {
                         { title: "Job Card", url: "/management/attendance/job-card" },
                         { title: "Punch Missing Info", url: "/management/attendance/missing-entry" },
                         { title: "Manual Entry", url: "/management/attendance/manual-entry" },
+                        { title: "Custom Attendance", url: "/management/attendance/custom-attendance" },
                         { title: "Absenteeism Records", url: "/management/attendance/absenteeism-records" },
                         { title: "Daily OT Sheet", url: "/management/attendance/daily-ot-sheet" },
                         { title: "Daily OT Summary", url: "/management/attendance/daily-ot-summary" },
@@ -144,7 +147,7 @@ export const sidebarData = {
                     title: "Payroll",
                     url: "/management/payroll",
                     icon: IconCash,
-                    roles: ["SuperAdmin", "Admin", "HR", "Management", ...MANAGEMENT_READONLY_ROLES], // HR Officer excluded from Payroll
+                    roles: ["SuperAdmin", "Admin", "HR", "Management", "Audit", "Compliance", ...MANAGEMENT_READONLY_ROLES], // HR Officer excluded from Payroll
                     items: [
                         { title: "Salary Process", url: "/management/payroll/salary-process" },
                         { title: "Salary Process with Early Deduction", url: "/management/payroll/salary-process-early-deduction" },
@@ -154,7 +157,7 @@ export const sidebarData = {
                         { title: "Salary Top Sheet", url: "/management/payroll/salary-top-sheet" },
                         { title: "Salary Sheet Summary", url: "/management/payroll/salary-summary" },
                         { title: "Pay Slip", url: "/management/payroll/pay-slip" },
-                        { title: "Salary Sheet Advance", url: "/management/payroll/advance-salary-sheet" },
+                        { title: "Advance Salary", url: "/management/payroll/advance-salary-sheet" },
                         { title: "Salary Payment", url: "/management/payroll/salary-payment" },
                         { title: "Salary Increment", url: "/management/payroll/increment-sheet" },
                         { title: "Bonus", url: "/management/payroll/bonus" },
@@ -162,6 +165,7 @@ export const sidebarData = {
                         { title: "Maternity Bill", url: "/management/payroll/maternity-bill" },
                         { title: "Allowance Bills", url: "/management/payroll/allowance-bills" },
                         { title: "Deductions", url: "/management/payroll/deductions" },
+                        { title: "Punishments", url: "/management/payroll/punishments" },
                         { title: "Final Settlement", url: "/management/payroll/final-settlements" },
                         { title: "Final Settlement Report", url: "/management/payroll/final-settlement-report" },
                         { title: "Salary Grade", url: "/management/payroll/salary-grade" },
@@ -252,7 +256,7 @@ export const sidebarData = {
                         { title: "Error Handling", url: "/administrator/errors" },
                         { title: "System Bugs", url: "/administrator/bugs" },
                         { title: "Payroll Policies", url: "/administrator/payroll-policies", roles: ["SuperAdmin"] },
-                        { title: "Database Management", url: "/administrator/database" },
+                        { title: "Database Management", url: "/administrator/database", roles: ["SuperAdmin"] },
                     ],
                 },
             ],

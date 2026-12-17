@@ -24,6 +24,7 @@ import {
   type LeftLetterRow,
   type MaternityBillRow,
   type MonthlyAttendanceRow,
+  type MonthlyAttendanceSheet,
   type OtRow,
   type RosterAssignment,
   type SalaryPayment,
@@ -260,6 +261,55 @@ const toMethod = (m: EarlyDeductionInput["method"]) =>
 // Live API (same shape as the sample object in hr-kit.ts)
 // ---------------------------------------------------------------------------
 
+/** GET /api/v1/attendance/monthly-sheet, with the month's joiner and separation counts. */
+async function loadMonthlySheet(month: string, q?: Partial<HrKitQuery>): Promise<MonthlyAttendanceSheet> {
+  const { year, month: m } = ymOf(month)
+  const res = await api.get<unknown>(platformApiUrl("/api/v1/attendance/monthly-sheet"), {
+    params: { ...attendanceParams(q ?? {}), fromDate: undefined, toDate: undefined, year, month: m },
+  })
+  const data = unwrapResponse<{
+    rows: {
+      employee: AttEmployeeRef
+      days: { date: string; code: string; inTime?: string | null; outTime?: string | null }[]
+      present: number
+      late: number
+      absent: number
+      leave: number
+      weekend: number
+      holiday: number
+      otHours: number
+      joinDate?: string | null
+      separationDate?: string | null
+      employmentStatus?: string | null
+      employedFrom?: string | null
+      employedTo?: string | null
+      employedDays?: number
+      missingPunch?: number
+    }[]
+    joined?: number
+    separated?: number
+  }>(res)
+  const rows = data.rows.map((r) => ({
+    employee: fromAtt(r.employee),
+    days: r.days.map((d) => ({ date: d.date, code: d.code as DayCode, inTime: d.inTime ?? undefined, outTime: d.outTime ?? undefined })),
+    present: r.present,
+    late: r.late,
+    absent: r.absent,
+    leave: r.leave,
+    weekend: r.weekend,
+    holiday: r.holiday,
+    otHours: r.otHours,
+    joinDate: r.joinDate ?? undefined,
+    separationDate: r.separationDate ?? undefined,
+    employmentStatus: r.employmentStatus ?? undefined,
+    employedFrom: r.employedFrom ?? undefined,
+    employedTo: r.employedTo ?? undefined,
+    employedDays: r.employedDays,
+    missingPunch: r.missingPunch,
+  }))
+  return { rows, joined: data.joined ?? 0, separated: data.separated ?? 0 }
+}
+
 export const hrKitLive = {
   /** GET /api/v1/hr/employees + POST /api/v1/hr/letters/profiles (Bangla fields and salary). */
   searchEmployees: async (q?: Partial<HrKitQuery>): Promise<KitEmployee[]> => {
@@ -283,36 +333,11 @@ export const hrKitLive = {
   },
 
   /** GET /api/v1/attendance/monthly-sheet */
-  getMonthlyAttendance: async (month: string, q?: Partial<HrKitQuery>): Promise<MonthlyAttendanceRow[]> => {
-    const { year, month: m } = ymOf(month)
-    const res = await api.get<unknown>(platformApiUrl("/api/v1/attendance/monthly-sheet"), {
-      params: { ...attendanceParams(q ?? {}), fromDate: undefined, toDate: undefined, year, month: m },
-    })
-    const data = unwrapResponse<{
-      rows: {
-        employee: AttEmployeeRef
-        days: { date: string; code: string; inTime?: string | null; outTime?: string | null }[]
-        present: number
-        late: number
-        absent: number
-        leave: number
-        weekend: number
-        holiday: number
-        otHours: number
-      }[]
-    }>(res)
-    return data.rows.map((r) => ({
-      employee: fromAtt(r.employee),
-      days: r.days.map((d) => ({ date: d.date, code: d.code as DayCode, inTime: d.inTime ?? undefined, outTime: d.outTime ?? undefined })),
-      present: r.present,
-      late: r.late,
-      absent: r.absent,
-      leave: r.leave,
-      weekend: r.weekend,
-      holiday: r.holiday,
-      otHours: r.otHours,
-    }))
-  },
+  getMonthlyAttendance: async (month: string, q?: Partial<HrKitQuery>): Promise<MonthlyAttendanceRow[]> =>
+    (await loadMonthlySheet(month, q)).rows,
+
+  /** GET /api/v1/attendance/monthly-sheet, with the month's joiner and separation counts. */
+  getMonthlyAttendanceSheet: (month: string, q?: Partial<HrKitQuery>) => loadMonthlySheet(month, q),
 
   /** GET /api/v1/attendance/late-early */
   getLateEarly: async (q: HrKitQuery): Promise<LateEarlyRecord[]> => {
@@ -381,10 +406,10 @@ export const hrKitLive = {
     return (await enrich(q.companyId, mapped)).filter((r) => matches(r.employee, q.searchTerm))
   },
 
-  /** GET /api/v1/payroll/salary-sheet */
+  /** GET /api/v1/payroll/salary-sheet/detailed (rows with early deduction by rule) */
   getSalaryRows: async (month: string, q?: Partial<HrKitQuery>, opts?: { earlyDeductionPerMinute?: number }): Promise<SalaryRow[]> => {
     const { year, month: m } = ymOf(month)
-    const res = await api.get<unknown>(platformApiUrl("/api/v1/payroll/salary-sheet"), {
+    const res = await api.get<unknown>(platformApiUrl("/api/v1/payroll/salary-sheet/detailed"), {
       params: {
         companyId: requireCompany(q?.companyId),
         year,

@@ -101,6 +101,18 @@ public class AssignmentHandlers(IShiftDbContext db) :
             return false;
         }
 
+        var date = request.ShiftDate.Date;
+        var clash = await db.TemporaryShiftAssignments.AnyAsync(a => a.Id != request.Id
+            && a.CompanyId == request.CompanyId
+            && a.EmployeeId == request.EmployeeId
+            && a.ShiftDate >= date && a.ShiftDate < date.AddDays(1), cancellationToken);
+        if (clash)
+            throw new ShiftService.Application.Features.Shifts.ShiftRosterValidationException(
+                $"This employee already has a temporary shift on {date:dd MMM yyyy}. Edit or remove that one instead.");
+        var shiftOk = await db.Shifts.AnyAsync(s => s.Id == request.ShiftId && s.CompanyId == request.CompanyId && s.IsActive, cancellationToken);
+        if (!shiftOk)
+            throw new ShiftService.Application.Features.Shifts.ShiftRosterValidationException("The chosen shift doesn't exist or is inactive in this company.");
+
         assignment.CompanyId = request.CompanyId;
         assignment.EmployeeId = request.EmployeeId;
         assignment.ShiftId = request.ShiftId;

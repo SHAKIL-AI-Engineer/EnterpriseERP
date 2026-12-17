@@ -79,21 +79,29 @@ public sealed class PolicyResolver(IPayrollDbContext db) : IPolicyResolver
             AbsentDeductionBase: template.AbsentBase,
             AbsentDayDivisor: template.AbsentDayDivisor,
             FixedAbsentDays: template.FixedAbsentDays,
-            PolicyCode: template.PolicyCode);
+            PolicyCode: template.PolicyCode,
+            ProratePartialMonthByCalendarDays: string.Equals(template.ComplianceMode, "FullCompliance", StringComparison.OrdinalIgnoreCase));
     }
 
-    public static string BuildSnapshotJson(PayrollPolicyTemplate template, CompanyPayrollPolicyAssignment assignment) =>
+    /// <summary>Everything the run was calculated with: the full policy at its version plus the company's OT rate.</summary>
+    public static string BuildSnapshotJson(
+        PayrollPolicyTemplate template, CompanyPayrollPolicyAssignment assignment, AllowanceAmounts? allowances = null) =>
         JsonSerializer.Serialize(new
         {
-            template.PolicyCode,
-            template.Version,
-            template.PolicyName,
-            template.ComplianceMode,
-            template.OtBase,
-            template.OtDivisor,
-            template.OtMultiplier,
-            template.AbsentBase,
-            template.AbsentDayDivisor,
+            Policy = JsonDocument.Parse(PayrollPolicyRules.Snapshot(template)).RootElement,
             assignment.FixedOvertimeRate,
+            assignment.EffectiveFrom,
+            Allowances = allowances is null ? null : new
+            {
+                allowances.Source,
+                allowances.ScaleCode,
+                allowances.ScaleName,
+                allowances.EffectiveFrom,
+                allowances.EffectiveTo,
+                allowances.MedicalAllowance,
+                allowances.ConveyanceAllowance,
+                allowances.FoodAllowance,
+                allowances.BasicDivisor,
+            },
         });
 }

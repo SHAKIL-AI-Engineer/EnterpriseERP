@@ -156,6 +156,8 @@ export const DraggableRow = React.memo(function DraggableRow({ row, onRowClick }
           key={cell.id} 
           className={cn(
             "align-middle text-left text-foreground",
+            (cell.column.columnDef.meta as any)?.align === "right" && "text-right tabular-nums",
+            (cell.column.columnDef.meta as any)?.align === "center" && "text-center",
             ["drag", "select", "sl", "id"].includes(cell.column.id.toLowerCase()) ? "w-16! shrink-0" : "whitespace-normal",
             ["name", "employeename", "fullname", "fullnameen"].includes(cell.column.id.toLowerCase()) && "whitespace-nowrap",
             (cell.column.columnDef.meta as any)?.className
@@ -460,7 +462,7 @@ export function DataTable<TData extends { id?: string | number }>({
 
   const tableContent = (
     <div className="flex flex-col gap-4 overflow-auto px-4">
-      <div className="overflow-hidden rounded-md border shadow-none">
+      <div className="overflow-hidden">
         <DndContext
           collisionDetection={closestCenter}
           modifiers={[restrictToVerticalAxis]}
@@ -478,7 +480,9 @@ export function DataTable<TData extends { id?: string | number }>({
                         key={header.id} 
                         colSpan={header.colSpan} 
                         className={cn(
-                          "wrap-break-word py-3 h-auto align-top text-left",
+                          "wrap-break-word py-2.5 h-auto align-middle text-left",
+                          (header.column.columnDef.meta as any)?.align === "right" && "text-right",
+                          (header.column.columnDef.meta as any)?.align === "center" && "text-center",
                           ["drag", "select", "sl"].includes(header.id.toLowerCase()) ? "w-12 shrink-0" : "min-w-[100px] whitespace-normal",
                           ["name", "employeename", "fullname", "fullnameen"].includes(header.id.toLowerCase()) && "whitespace-nowrap",
                           (header.column.columnDef.meta as any)?.headerClassName
@@ -542,8 +546,8 @@ export function DataTable<TData extends { id?: string | number }>({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={tableColumns.length}
-                    className="h-24 text-center"
+                    colSpan={Math.max(1, table.getVisibleLeafColumns().length)}
+                    className="h-24 text-center text-muted-foreground"
                   >
                     No results.
                   </TableCell>

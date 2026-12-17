@@ -9,6 +9,8 @@ export const roleRedirectMap: Record<string, string> = {
     // Management module roles
     'HR': '/',
     'Management': '/',
+    'Audit': '/',
+    'Compliance': '/',
     'HR Officer': '/',
     'IT Officer': '/',
 

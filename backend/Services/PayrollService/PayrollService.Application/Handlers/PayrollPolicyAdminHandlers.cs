@@ -20,10 +20,17 @@ public sealed class PayrollPolicyAdminHandlers(
         GetPayrollPolicyTemplatesQuery query,
         CancellationToken cancellationToken)
     {
+        var assigned = db.CompanyPayrollPolicyAssignments
+            .Where(x => x.IsActive)
+            .Select(x => x.PolicyTemplateId)
+            .ToList()
+            .GroupBy(x => x)
+            .ToDictionary(g => g.Key, g => g.Count());
         var templates = db.PayrollPolicyTemplates
-            .Where(x => x.Status == "Active")
+            .Where(x => query.IncludeInactive || x.Status == "Active")
             .OrderBy(x => x.PolicyCode)
-            .Select(ToTemplateDto)
+            .ToList()
+            .Select(x => PayrollPolicyRules.ToDto(x, assigned.GetValueOrDefault(x.Id)))
             .ToList();
         return Task.FromResult(ApiResponse<IReadOnlyList<PayrollPolicyTemplateDto>>.Ok(templates));
     }
@@ -118,7 +125,9 @@ public sealed class PayrollPolicyAdminHandlers(
             IsActive = true,
         };
         var settings = PolicyResolver.ToSettings(template, assignment);
-        var structure = salaryStructureCalculator.Calculate(query.Request.GrossSalary, template);
+        var month = new DateOnly(Math.Clamp(query.Request.YearNo, 2000, 2100), Math.Clamp(query.Request.MonthNo, 1, 12), 1);
+        var structure = salaryStructureCalculator.Calculate(
+            query.Request.GrossSalary, AllowanceScaleRules.ResolveAmounts(db, Guid.Empty, month, template));
         var salary = new EmployeeSalary
         {
             GrossSalary = structure.GrossSalary,
@@ -150,7 +159,7 @@ public sealed class PayrollPolicyAdminHandlers(
             0,
             0);
 
-        var calc = payrollCalculationService.Calculate(settings, salary, attendance, new PayrollCalculationInputs(), "Monthly");
+        var calc = payrollCalculationService.Calculate(settings, salary, attendance, PayrollPolicyRules.Inputs(template), "Monthly");
         var result = new PolicyTestCalculateResultDto(
             structure.BasicSalary,
             structure.HouseRent,
@@ -181,22 +190,6 @@ public sealed class PayrollPolicyAdminHandlers(
         return assignment.PolicyTemplate is null ? null : assignment;
     }
 
-    private static PayrollPolicyTemplateDto ToTemplateDto(PayrollPolicyTemplate template) =>
-        new(
-            template.Id,
-            template.PolicyCode,
-            template.PolicyName,
-            template.Version,
-            template.ComplianceMode,
-            template.OtBase,
-            template.OtDivisor,
-            template.OtMultiplier,
-            template.AbsentBase,
-            template.AbsentDayDivisor,
-            template.MonthDayCalculationType,
-            template.RequireAttendanceApproval,
-            BuildSummary(template));
-
     private static CompanyPayrollPolicyAssignmentDto ToAssignmentDto(CompanyPayrollPolicyAssignment assignment)
     {
         var template = assignment.PolicyTemplate
@@ -212,19 +205,5 @@ public sealed class PayrollPolicyAdminHandlers(
             assignment.EffectiveFrom,
             assignment.IsActive,
             assignment.AssignedAt);
-    }
-
-    private static string BuildSummary(PayrollPolicyTemplate template)
-    {
-        var ot = template.OtBase.ToUpperInvariant() switch
-        {
-            "GROSS" => $"Gross / {template.OtDivisor} x {template.OtMultiplier}",
-            "FIXED" => "Fixed rate per hour (set on company assignment)",
-            _ => $"Basic / {template.OtDivisor} x {template.OtMultiplier}",
-        };
-        var absent = string.Equals(template.AbsentBase, "Basic", StringComparison.OrdinalIgnoreCase)
-            ? $"Basic / {template.FixedAbsentDays ?? 30}"
-            : "Gross / calendar days";
-        return $"Structure: (Gross-2450)/1.5 Basic; OT: {ot}; Absent: {absent}";
     }
 }

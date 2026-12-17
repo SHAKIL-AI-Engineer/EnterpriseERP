@@ -10,7 +10,7 @@
     "NotificationDb": "Server=localhost;Database=NotificationServiceDB;User Id=sa;Password=123580;Encrypt=Mandatory;TrustServerCertificate=True;MultipleActiveResultSets=true",
     "PunchDataDb": "Server=localhost;Database=PunchDataDB;User Id=sa;Password=123580;Encrypt=Mandatory;TrustServerCertificate=True;MultipleActiveResultSets=true",
     "RemoteZktecoDb": "Server=localhost;Database=zkteco;User Id=sa;Password=123580;Encrypt=Mandatory;TrustServerCertificate=True;MultipleActiveResultSets=true",
-    "LocalZktecoMdbPath": "C:\\Program Files (x86)\\ZKTeco\\att2000.mdb",
+    "LocalZktecoMdbPath": "C:\\Program Files (x86)\\ZKTime5.0\\att2000.mdb",
     "ImportExportDb": "Server=localhost;Database=ImportExportDB;User Id=sa;Password=123580;Encrypt=Mandatory;TrustServerCertificate=True;MultipleActiveResultSets=true",
     "QualityDb": "Server=localhost;Database=QualityServiceDB;User Id=sa;Password=123580;Encrypt=Mandatory;TrustServerCertificate=True;MultipleActiveResultSets=true",
     "FinishingDb": "Server=localhost;Database=FinishingServiceDB;User Id=sa;Password=123580;Encrypt=Mandatory;TrustServerCertificate=True;MultipleActiveResultSets=true",
