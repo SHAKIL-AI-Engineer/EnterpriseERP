@@ -12,7 +12,8 @@ public record GetDailyAttendanceQuery(
     Guid CompanyId,
     DateTime FromDate,
     DateTime ToDate,
-    string? EmployeeID = null) : IRequest<IEnumerable<DailyAttendanceDto>>;
+    string? EmployeeID = null,
+    bool CapOvertimeAtComplianceLimit = false) : IRequest<IEnumerable<DailyAttendanceDto>>;
 
 public class AttendanceQueryHandlers(IAttendanceDbContext db, IEmployeeDirectory employeeDirectory) :
     IRequestHandler<GetDailyAttendanceQuery, IEnumerable<DailyAttendanceDto>>
@@ -53,8 +54,12 @@ public class AttendanceQueryHandlers(IAttendanceDbContext db, IEmployeeDirectory
             a.OutTime,
             a.ShiftName,
             a.LateMinutes,
-            a.OvertimeMinutes,
-            a.WorkingMinutes,
+            AttendanceReportHelper.ResolveOtMinutes(
+                a.OvertimeMinutes,
+                request.CapOvertimeAtComplianceLimit),
+            AttendanceReportHelper.ResolveWorkingMinutes(
+                a.WorkingMinutes,
+                request.CapOvertimeAtComplianceLimit),
             a.Status.ToString(),
             a.Remarks));
     }
@@ -90,7 +95,8 @@ public record GetAttendanceSummaryQuery(
     Guid CompanyId,
     DateTime FromDate,
     DateTime ToDate,
-    string? EmployeeID = null) : IRequest<IEnumerable<AttendanceSummaryDto>>;
+    string? EmployeeID = null,
+    bool CapOvertimeAtComplianceLimit = false) : IRequest<IEnumerable<AttendanceSummaryDto>>;
 
 public class AttendanceSummaryQueryHandler(IAttendanceDbContext db, IEmployeeDirectory employeeDirectory) :
     IRequestHandler<GetAttendanceSummaryQuery, IEnumerable<AttendanceSummaryDto>>
@@ -146,8 +152,12 @@ public class AttendanceSummaryQueryHandler(IAttendanceDbContext db, IEmployeeDir
                     g.Count(x => AttendanceReportHelper.IsAbsent(x.Status)),
                     g.Count(x => x.Status == AttendanceStatus.Late),
                     g.Count(x => x.Status == AttendanceStatus.EarlyOut),
-                    g.Sum(x => x.OvertimeMinutes),
-                    g.Sum(x => x.WorkingMinutes),
+                    g.Sum(x => AttendanceReportHelper.ResolveOtMinutes(
+                        x.OvertimeMinutes,
+                        request.CapOvertimeAtComplianceLimit)),
+                    g.Sum(x => AttendanceReportHelper.ResolveWorkingMinutes(
+                        x.WorkingMinutes,
+                        request.CapOvertimeAtComplianceLimit)),
                     g.Count(x => x.DayType == DayType.Holiday),
                     g.Count(x => x.DayType == DayType.WeeklyOff));
             })

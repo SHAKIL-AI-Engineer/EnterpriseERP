@@ -242,6 +242,32 @@ func (h *ReportExportHandler) exportExcel(c *gin.Context, letterhead reportexpor
 
 func (h *ReportExportHandler) exportPDF(c *gin.Context, letterhead reportexport.ReportLetterhead, req ReportExportRequest) {
 
+	// A grouped report sends its rows as a sheet; the PDF prints its first sheet with group bands.
+	if len(req.Columns) == 0 && len(req.Sheets) > 0 {
+		sheet := req.Sheets[0]
+		spec := reportexport.WorkbookSheet{Name: sheet.SheetName, Title: sheet.SheetTitle, HeaderColor: sheet.HeaderColor, Columns: sheet.Columns}
+		rowCount := 0
+		for _, group := range sheet.Groups {
+			spec.Groups = append(spec.Groups, reportexport.WorkbookGroup{Label: group.Label, Rows: group.Rows})
+			rowCount += len(group.Rows)
+		}
+		if rowCount > reportexport.DefaultMaxRows {
+			response.FailWithStatus(c, http.StatusRequestEntityTooLarge, response.Err("REPORT_EXPORT",
+				fmt.Sprintf("row count %d exceeds limit %d; narrow filters or use async export", rowCount, reportexport.DefaultMaxRows)))
+			return
+		}
+		bytes, err := reportexport.BuildGroupedPDF(letterhead, spec, req.Meta)
+		if err != nil {
+			response.FailWithStatus(c, http.StatusBadRequest, response.Err("REPORT_EXPORT", err.Error()))
+			return
+		}
+		c.Header("X-Export-Row-Count", fmt.Sprintf("%d", rowCount))
+		c.Header("X-Export-Layout", "grouped-v1")
+		c.Header("Content-Disposition", "attachment; filename="+reportexport.SafeFileName(req.Title)+".pdf")
+		c.Data(http.StatusOK, "application/pdf", bytes)
+		return
+	}
+
 	if len(req.Columns) == 0 {
 
 		response.FailWithStatus(c, http.StatusBadRequest, response.Err("REPORT_EXPORT", "columns are required for PDF export"))

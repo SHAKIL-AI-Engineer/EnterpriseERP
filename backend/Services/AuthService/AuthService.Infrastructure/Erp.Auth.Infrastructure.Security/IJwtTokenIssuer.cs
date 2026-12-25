@@ -11,5 +11,6 @@ public interface IJwtTokenIssuer
 		IReadOnlyList<string> roles,
 		IReadOnlyList<string> permissions,
 		TenantTokenContext tenant,
-		string accessMode = "Full");
+		string accessMode = "Full",
+		DateTime? notAfterUtc = null);
 }

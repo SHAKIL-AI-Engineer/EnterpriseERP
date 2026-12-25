@@ -17,7 +17,7 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -152,6 +152,26 @@ namespace AttendanceService.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("AttendanceBillRecords", (string)null);
+                });
+
+            modelBuilder.Entity("AttendanceService.Domain.Entities.AttendanceBillSetting", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly>("NightBillCutoff")
+                        .HasColumnType("time");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("CompanyId");
+
+                    b.ToTable("AttendanceBillSettings", (string)null);
                 });
 
             modelBuilder.Entity("AttendanceService.Domain.Entities.AttendanceBillSheetRun", b =>

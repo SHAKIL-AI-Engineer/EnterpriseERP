@@ -54,13 +54,27 @@ public sealed class PayrollPolicyAdminHandlers(
             return ApiResponse<CompanyPayrollPolicySummaryDto?>.Ok(null);
         }
 
+        // The same rate card the bill sheets and salary processing use.
+        var card = PayrollPolicyRules.RateCard(resolved.Template);
+        var billRates = new CompanyBillRatesDto(
+            card.DefaultNightBillRate,
+            card.DefaultHolidayBillRate,
+            card.NightBillPayMode,
+            card.HolidayBillPayMode,
+            card.ByDesignation.Values
+                .Where(x => x.NightBillRate is not null || x.HolidayBillRate is not null)
+                .OrderBy(x => x.Designation, StringComparer.OrdinalIgnoreCase)
+                .Select(x => new DesignationBillRateDto(x.Designation, x.NightBillRate, x.HolidayBillRate))
+                .ToList());
+
         return ApiResponse<CompanyPayrollPolicySummaryDto?>.Ok(new CompanyPayrollPolicySummaryDto(
             query.CompanyId,
             resolved.Template.PolicyCode,
             resolved.Template.PolicyName,
             resolved.Template.Version,
             resolved.Assignment.FixedOvertimeRate,
-            resolved.Assignment.EffectiveFrom));
+            resolved.Assignment.EffectiveFrom,
+            billRates));
     }
 
     public async Task<ApiResponse<CompanyPayrollPolicyAssignmentDto>> Handle(

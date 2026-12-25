@@ -1,4 +1,5 @@
 using Erp.BuildingBlocks.Contracts.Pagination;
+using Erp.BuildingBlocks.SharedKernel;
 using HRService.Application.Employees;
 using HRService.Domain.Entities;
 using HRService.Infrastructure.Persistence;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HRService.Infrastructure.Services;
 
-public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
+public sealed class EmployeeReadService(HrDbContext db, IEmployeeShiftLookup? shifts = null) : IEmployeeReadService
 {
     public async Task<IReadOnlyList<EmployeeLookupDto>> ListLookupsByIdsAsync(
         IReadOnlyList<Guid> ids,
@@ -77,6 +78,23 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
             .ToListAsync(cancellationToken);
     }
 
+    private async Task<IQueryable<Employee>> ApplyFiltersAsync(IQueryable<Employee> q, EmployeeListQuery query, CancellationToken cancellationToken)
+    {
+        q = ApplyManpowerFilters(q, query);
+        if (!query.WithoutShift && !query.ShiftId.HasValue)
+            return q;
+
+        if (shifts is null)
+            throw new InvalidOperationException("The shift filter needs an IEmployeeShiftLookup (registered by Platform.Host).");
+
+        var match = await shifts.MatchAsync(query.CompanyId, query.WithoutShift ? null : query.ShiftId, cancellationToken);
+        var ids = match.EmployeeIds;
+        // One JSON parameter: the list can be longer than SQL Server's parameter limit.
+        return match.Exclude
+            ? q.Where(e => !EF.Parameter(ids).Contains(e.Id))
+            : q.Where(e => EF.Parameter(ids).Contains(e.Id));
+    }
+
     private static IQueryable<Employee> ApplyManpowerFilters(IQueryable<Employee> q, EmployeeListQuery query)
     {
         if (query.CompanyId.HasValue)
@@ -90,6 +108,15 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
 
         if (query.DesignationId.HasValue)
             q = q.Where(e => e.JobInfos.Any(j => j.IsCurrent && j.DesignationId == query.DesignationId));
+
+        if (query.GroupId.HasValue)
+            q = q.Where(e => e.JobInfos.Any(j => j.IsCurrent && j.GroupId == query.GroupId));
+
+        if (!string.IsNullOrWhiteSpace(query.Line))
+        {
+            var line = query.Line.Trim();
+            q = q.Where(e => e.JobInfos.Any(j => j.IsCurrent && j.WorkLocation == line));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Status) && !string.Equals(query.Status, "all", StringComparison.OrdinalIgnoreCase))
             q = q.Where(e => e.Status.ToLower() == query.Status.Trim().ToLower());
@@ -203,9 +230,10 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
     {
         query.Normalize();
 
-        var q = ApplyManpowerFilters(
+        var q = await ApplyFiltersAsync(
             db.Employees.AsNoTracking().Where(e => !e.IsDeleted),
-            query);
+            query,
+            cancellationToken);
 
         if (query.EmployedFrom.HasValue && query.EmployedTo.HasValue)
         {
@@ -399,7 +427,7 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
     {
         query.Normalize();
 
-        var q = ApplyManpowerFilters(db.Employees.AsNoTracking().Where(e => !e.IsDeleted), query);
+        var q = await ApplyFiltersAsync(db.Employees.AsNoTracking().Where(e => !e.IsDeleted), query, cancellationToken);
         q = ApplyEmployeeListSort(q, query);
 
         var total = await q.CountAsync(cancellationToken);
@@ -462,7 +490,7 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
         ManpowerSummaryQuery query,
         CancellationToken cancellationToken = default)
     {
-        var q = ApplyManpowerFilters(db.Employees.AsNoTracking().Where(e => !e.IsDeleted), query);
+        var q = await ApplyFiltersAsync(db.Employees.AsNoTracking().Where(e => !e.IsDeleted), query, cancellationToken);
 
         var snapshots = await q
             .Select(e => new EmployeeSnapshot(
@@ -542,19 +570,21 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
         return await MapTransfersAsync(rows, cancellationToken);
     }
 
-    public async Task<PaginatedList<EmployeeTransferDto>> ListTransfersAsync(
-        EmployeeTransferListQuery query,
-        CancellationToken cancellationToken = default)
+    private sealed class TransferRow
     {
-        query.Normalize();
+        public required EmployeeTransfer Transfer { get; init; }
+        public required Employee Employee { get; init; }
+    }
 
+    private IQueryable<TransferRow> FilterTransfers(EmployeeTransferListQuery query)
+    {
         var q = db.EmployeeTransfers.AsNoTracking()
             .Where(t => !t.IsDeleted)
             .Join(
                 db.Employees.AsNoTracking().Where(e => !e.IsDeleted),
                 t => t.EmployeeId,
                 e => e.Id,
-                (t, e) => new { Transfer = t, Employee = e });
+                (t, e) => new TransferRow { Transfer = t, Employee = e });
 
         if (query.CompanyId.HasValue)
             q = q.Where(x => x.Employee.CompanyId == query.CompanyId);
@@ -571,24 +601,85 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
             q = q.Where(x => x.Transfer.EffectiveDate < end);
         }
 
-        var total = await q.CountAsync(cancellationToken);
-        var page = query.Page;
-        var pageSize = query.PageSize;
-        var getAll = query.GetAll;
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim().ToLower();
+            q = q.Where(x => x.Employee.FullName.ToLower().Contains(term)
+                || x.Employee.EmployeeID.ToLower().Contains(term)
+                || (x.Transfer.Reason != null && x.Transfer.Reason.ToLower().Contains(term)));
+        }
 
-        var ordered = q.OrderByDescending(x => x.Transfer.EffectiveDate);
-        var paged = getAll
-            ? ordered
-            : ordered
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize);
+        var direction = query.Direction?.Trim().ToLowerInvariant();
+        var from = direction != "to";
+        var to = direction != "from";
+        // All placement filters must match on the same side of the move.
+        if (query.DepartmentId.HasValue || query.SectionId.HasValue || query.DesignationId.HasValue)
+        {
+            var (dept, section, designation) = (query.DepartmentId, query.SectionId, query.DesignationId);
+            q = q.Where(x =>
+                (from && (dept == null || x.Transfer.FromDepartmentId == dept)
+                      && (section == null || x.Transfer.FromSectionId == section)
+                      && (designation == null || x.Transfer.FromDesignationId == designation))
+                || (to && (dept == null || x.Transfer.ToDepartmentId == dept)
+                       && (section == null || x.Transfer.ToSectionId == section)
+                       && (designation == null || x.Transfer.ToDesignationId == designation)));
+        }
+
+        return query.Change?.Trim().ToLowerInvariant() switch
+        {
+            "department" => q.Where(x => x.Transfer.FromDepartmentId != x.Transfer.ToDepartmentId),
+            "section" => q.Where(x => x.Transfer.FromSectionId != x.Transfer.ToSectionId),
+            "designation" => q.Where(x => x.Transfer.FromDesignationId != x.Transfer.ToDesignationId),
+            "grade" => q.Where(x => x.Transfer.FromGradeId != x.Transfer.ToGradeId),
+            "line" => q.Where(x => x.Transfer.FromWorkLocation != x.Transfer.ToWorkLocation),
+            "supervisor" => q.Where(x => x.Transfer.FromSupervisorId != x.Transfer.ToSupervisorId),
+            _ => q,
+        };
+    }
+
+    public async Task<EmployeeTransferSummaryDto> TransferSummaryAsync(
+        EmployeeTransferListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var q = FilterTransfers(query);
+        var today = BusinessTime.Now.Date;
+        var month = new DateTime(today.Year, today.Month, 1);
+        var nextMonth = month.AddMonths(1);
+        return new EmployeeTransferSummaryDto(
+            await q.CountAsync(cancellationToken),
+            await q.Select(x => x.Transfer.EmployeeId).Distinct().CountAsync(cancellationToken),
+            await q.CountAsync(x => x.Transfer.EffectiveDate >= month && x.Transfer.EffectiveDate < nextMonth, cancellationToken),
+            await q.CountAsync(x => x.Transfer.FromDepartmentId != x.Transfer.ToDepartmentId, cancellationToken),
+            await q.CountAsync(x => x.Transfer.FromDesignationId != x.Transfer.ToDesignationId, cancellationToken));
+    }
+
+    public async Task<PaginatedList<EmployeeTransferDto>> ListTransfersAsync(
+        EmployeeTransferListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        query.Normalize();
+        var q = FilterTransfers(query);
+        var total = await q.CountAsync(cancellationToken);
+
+        var desc = query.SortDescending;
+        var ordered = query.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "employeename" => desc ? q.OrderByDescending(x => x.Employee.FullName) : q.OrderBy(x => x.Employee.FullName),
+            "createdat" => desc ? q.OrderByDescending(x => x.Transfer.CreatedAt) : q.OrderBy(x => x.Transfer.CreatedAt),
+            "transferdate" when !desc => q.OrderBy(x => x.Transfer.EffectiveDate),
+            _ => q.OrderByDescending(x => x.Transfer.EffectiveDate),
+        };
+        // A bulk move shares one date: break ties so pages never repeat or skip a row.
+        IQueryable<TransferRow> paged = ordered.ThenByDescending(x => x.Transfer.CreatedAt).ThenBy(x => x.Transfer.Id);
+        if (!query.GetAll)
+            paged = paged.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize);
 
         var rows = await paged
             .Select(x => x.Transfer)
             .ToListAsync(cancellationToken);
 
         var items = await MapTransfersAsync(rows, cancellationToken);
-        var pagination = PaginationMetadata.Create(page, pageSize, total, getAll);
+        var pagination = PaginationMetadata.Create(query.Page, query.PageSize, total, query.GetAll);
         return PaginatedList<EmployeeTransferDto>.From(items, pagination);
     }
 
@@ -605,34 +696,37 @@ public sealed class EmployeeReadService(HrDbContext db) : IEmployeeReadService
             .Select(e => new { e.Id, e.EmployeeID, e.FullName })
             .ToDictionaryAsync(e => e.Id, cancellationToken);
 
-        var deptIds = rows
-            .SelectMany(r => new[] { r.FromDepartmentId, r.ToDepartmentId })
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value)
-            .Distinct()
-            .ToList();
-
-        var deptNames = await db.Departments.AsNoTracking()
-            .Where(d => deptIds.Contains(d.Id))
-            .ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
+        static PlacementIds From(EmployeeTransfer t) =>
+            new(t.FromDepartmentId, t.FromSectionId, t.FromDesignationId, t.FromGradeId, t.FromSupervisorId, t.FromWorkLocation);
+        static PlacementIds To(EmployeeTransfer t) =>
+            new(t.ToDepartmentId, t.ToSectionId, t.ToDesignationId, t.ToGradeId, t.ToSupervisorId, t.ToWorkLocation);
+        var names = await PlacementNames.LoadAsync(db, rows.SelectMany(t => new[] { From(t), To(t) }), cancellationToken);
 
         return rows.Select(t =>
         {
             employees.TryGetValue(t.EmployeeId, out var emp);
+            var from = names.Describe(From(t));
+            var to = names.Describe(To(t));
             return new EmployeeTransferDto
             {
                 Id = t.Id,
                 EmployeeEntityId = t.EmployeeId,
                 EmployeeCode = emp?.EmployeeID ?? string.Empty,
                 FullName = emp?.FullName ?? string.Empty,
-                FromDepartmentId = t.FromDepartmentId,
-                FromDepartmentName = t.FromDepartmentId.HasValue
-                    ? deptNames.GetValueOrDefault(t.FromDepartmentId.Value)
-                    : null,
-                ToDepartmentId = t.ToDepartmentId,
-                ToDepartmentName = t.ToDepartmentId.HasValue
-                    ? deptNames.GetValueOrDefault(t.ToDepartmentId.Value)
-                    : null,
+                FromDepartmentId = from.DepartmentId,
+                FromDepartmentName = from.DepartmentName,
+                ToDepartmentId = to.DepartmentId,
+                ToDepartmentName = to.DepartmentName,
+                FromSectionName = from.SectionName,
+                ToSectionName = to.SectionName,
+                FromDesignationName = from.DesignationName,
+                ToDesignationName = to.DesignationName,
+                FromGradeName = from.GradeName,
+                ToGradeName = to.GradeName,
+                FromWorkLocation = from.WorkLocation,
+                ToWorkLocation = to.WorkLocation,
+                FromSupervisorName = from.SupervisorName,
+                ToSupervisorName = to.SupervisorName,
                 EffectiveDate = t.EffectiveDate,
                 Reason = t.Reason,
                 CreatedAt = t.CreatedAt,

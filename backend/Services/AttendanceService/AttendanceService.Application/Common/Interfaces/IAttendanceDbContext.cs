@@ -11,6 +11,7 @@ public interface IAttendanceDbContext
     DbSet<AttendanceProcessError> AttendanceProcessErrors { get; }
     DbSet<AttendanceBillRecord> AttendanceBillRecords { get; }
     DbSet<AttendanceBillSheetRun> AttendanceBillSheetRuns { get; }
+    DbSet<AttendanceBillSetting> AttendanceBillSettings { get; }
     DbSet<ExtraOtEntry> ExtraOtEntries { get; }
     DbSet<RosterAssignment> RosterAssignments { get; }
     DbSet<EarlyDepartureApproval> EarlyDepartureApprovals { get; }

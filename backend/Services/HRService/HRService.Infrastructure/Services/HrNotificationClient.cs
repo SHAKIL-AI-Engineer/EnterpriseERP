@@ -1,37 +1,28 @@
-using System.Net.Http.Json;
 using HRService.Application.Employees;
+using Microsoft.Extensions.Logging;
 
 namespace HRService.Infrastructure.Services;
 
-public sealed class HrNotificationClient(HttpClient httpClient) : IHrNotificationClient
+/// <summary>
+/// Used when HR runs as a standalone service. It can't see user accounts or roles (they live in AuthService),
+/// so it can't work out who the HR team is and sends nothing. Platform.Host replaces it with an in-process
+/// notifier that does.
+/// </summary>
+public sealed class HrNotificationClient(ILogger<HrNotificationClient> logger) : IHrNotificationClient
 {
-    public async Task SendEmployeeOnboardedAsync(Guid employeeId, string fullName, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await httpClient.PostAsJsonAsync("/api/v1/notification/send", new
-            {
-                recipientId = employeeId,
-                type = "InApp",
-                subject = "Welcome to the Team!",
-                body = $"Welcome {fullName}! Your HR account has been set up. Please complete your profile."
-            }, cancellationToken);
-        }
-        catch { /* notification failure must not block onboarding */ }
-    }
+    public Task EmployeeAddedAsync(Guid employeeId, CancellationToken cancellationToken = default) => Skip("employee added");
 
-    public async Task SendEmployeeTransferredAsync(Guid employeeId, string fullName, string? toDepartment, CancellationToken cancellationToken = default)
+    public Task EmployeeTransferredAsync(Guid employeeId, CancellationToken cancellationToken = default) => Skip("employee transferred");
+
+    public Task EmployeesTransferredAsync(Guid companyId, int count, DateTime effectiveDate, string? reason, CancellationToken cancellationToken = default) =>
+        Skip("employees transferred");
+
+    public Task EmployeesImportedAsync(Guid companyId, int created, int updated, int failed, CancellationToken cancellationToken = default) =>
+        Skip("employees imported");
+
+    private Task Skip(string what)
     {
-        try
-        {
-            await httpClient.PostAsJsonAsync("/api/v1/notification/send", new
-            {
-                recipientId = employeeId,
-                type = "InApp",
-                subject = "Department Transfer",
-                body = $"Dear {fullName}, you have been transferred to {toDepartment ?? "a new department"}."
-            }, cancellationToken);
-        }
-        catch { /* notification failure must not block transfer */ }
+        logger.LogDebug("HR notification '{What}' skipped: standalone HR service has no recipient directory.", what);
+        return Task.CompletedTask;
     }
 }

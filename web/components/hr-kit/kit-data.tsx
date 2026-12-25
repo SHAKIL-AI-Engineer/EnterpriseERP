@@ -24,7 +24,7 @@ import type { LetterheadCompany } from "./print"
 export function useKitData<T>(load: () => Promise<T>, key: string, initial: T) {
   const [reloadTick, setReloadTick] = React.useState(0)
   const fullKey = `${key}#${reloadTick}`
-  const [state, setState] = React.useState<{ key: string | null; data: T }>({ key: null, data: initial })
+  const [state, setState] = React.useState<{ key: string | null; data: T; error?: unknown }>({ key: null, data: initial })
   const loadRef = React.useRef(load)
 
   React.useEffect(() => {
@@ -37,8 +37,8 @@ export function useKitData<T>(load: () => Promise<T>, key: string, initial: T) {
       (data) => {
         if (alive) setState({ key: fullKey, data })
       },
-      () => {
-        if (alive) setState((s) => ({ ...s, key: fullKey }))
+      (error: unknown) => {
+        if (alive) setState((s) => ({ ...s, key: fullKey, error }))
       },
     )
     return () => {
@@ -49,7 +49,10 @@ export function useKitData<T>(load: () => Promise<T>, key: string, initial: T) {
   const setData = React.useCallback((update: (data: T) => T) => setState((s) => ({ ...s, data: update(s.data) })), [])
   const reload = React.useCallback(() => setReloadTick((n) => n + 1), [])
 
-  return { data: state.data, loading: state.key !== fullKey, reload, setData }
+  /** Set when the last load failed; `data` is then the previous result. */
+  const error = state.key === fullKey ? state.error : undefined
+
+  return { data: state.data, error, loading: state.key !== fullKey, reload, setData }
 }
 
 // ---------------------------------------------------------------------------

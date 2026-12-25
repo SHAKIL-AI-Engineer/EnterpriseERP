@@ -2,11 +2,16 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 )
+
+// PlaceholderSigningKey is the development key shipped in appsettings; it must never be used in production.
+const PlaceholderSigningKey = "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET_KEY_32+"
 
 type JwtConfig struct {
 	Issuer     string `json:"Issuer"`
@@ -92,4 +97,32 @@ func resolveConnectionString(key string) string {
 		return cs
 	}
 	return ""
+}
+
+// CheckSigningKey fails when the key is too short, or (in release mode) still the shipped placeholder:
+// anyone who knows it could forge tokens and read every user's notifications.
+func (c *Config) CheckSigningKey(release bool) error {
+	if len(c.Jwt.SigningKey) < 32 {
+		return errors.New("JWT signing key must be at least 32 characters (set JWT_SIGNING_KEY)")
+	}
+	if release && c.Jwt.SigningKey == PlaceholderSigningKey {
+		return errors.New("JWT signing key is the development placeholder; set JWT_SIGNING_KEY to the same key as Platform.Host")
+	}
+	return nil
+}
+
+// AllowedOriginSet returns the browser origins allowed to call this service directly
+// (NOTIFICATION_ALLOWED_ORIGINS, comma-separated; defaults to the local web app).
+func (c *Config) AllowedOriginSet() map[string]struct{} {
+	raw := os.Getenv("NOTIFICATION_ALLOWED_ORIGINS")
+	if strings.TrimSpace(raw) == "" {
+		raw = "http://localhost:3000,http://127.0.0.1:3000"
+	}
+	out := map[string]struct{}{}
+	for _, o := range strings.Split(raw, ",") {
+		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
+			out[o] = struct{}{}
+		}
+	}
+	return out
 }

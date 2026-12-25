@@ -7,9 +7,6 @@ namespace AttendanceService.Infrastructure.Services;
 
 public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmployeeQuery
 {
-    /// <summary>Same separation rule as HR's employee list: approved or completed, on or after joining.</summary>
-    private static readonly string[] FinalSeparationStatuses = ["Approved", "Completed"];
-
     public async Task<IReadOnlyDictionary<Guid, EmployeeEmployment>> GetEmploymentAsync(
         Guid companyId,
         IReadOnlyCollection<Guid> employeeIds,
@@ -27,7 +24,7 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
             .ToListAsync(cancellationToken);
 
         var separations = (await db.EmployeeSeparations.AsNoTracking()
-                .Where(s => s.CompanyId == companyId && !s.IsDeleted && FinalSeparationStatuses.Contains(s.Status) && ids.Contains(s.EmployeeId))
+                .Where(s => s.CompanyId == companyId && !s.IsDeleted && EmployeeEmployment.FinalSeparationStatuses.Contains(s.Status) && ids.Contains(s.EmployeeId))
                 .Select(s => new { s.EmployeeId, s.LastWorkingDate })
                 .ToListAsync(cancellationToken))
             .ToLookup(s => s.EmployeeId, s => s.LastWorkingDate);
@@ -55,7 +52,8 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
                 e.Id,
                 e.PunchNumber,
                 e.EmployeeID,
-                e.FullName
+                e.FullName,
+                e.JoinDate
             })
             .ToListAsync(cancellationToken);
 
@@ -73,6 +71,7 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
                 j.DepartmentId,
                 j.SectionId,
                 j.DesignationId,
+                j.GradeId,
                 j.WorkLocation
             })
             .ToListAsync(cancellationToken);
@@ -95,6 +94,14 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
         var sectionNames = await ResolveSectionNamesAsync(
             jobRows.Where(j => j.SectionId.HasValue).Select(j => j.SectionId!.Value).Distinct(),
             cancellationToken);
+
+        var gradeByDesignation = desigIds.Count == 0
+            ? new Dictionary<Guid, Guid?>()
+            : await db.Designations.AsNoTracking()
+                .Where(d => desigIds.Contains(d.Id))
+                .ToDictionaryAsync(d => d.Id, d => d.GradeId, cancellationToken);
+        // Grades are a short list.
+        var grades = await db.Grades.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.Name, cancellationToken);
 
         var jobByEmployee = jobRows.GroupBy(j => j.EmployeeId).ToDictionary(g => g.Key, g => g.First());
 
@@ -130,6 +137,9 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
                 }
             }
 
+            var gradeId = job?.GradeId
+                ?? (desigId is { } designation ? gradeByDesignation.GetValueOrDefault(designation) : null);
+
             var lineName = string.IsNullOrWhiteSpace(job?.WorkLocation) ? null : job!.WorkLocation!.Trim();
 
             result[row.Id] = new AttendanceEmployeeProfile(
@@ -143,7 +153,9 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
                 sectionName,
                 desigId,
                 desigName,
-                lineName);
+                lineName,
+                row.JoinDate,
+                gradeId is { } grade ? grades.GetValueOrDefault(grade) : null);
         }
 
         return result;
@@ -263,6 +275,19 @@ public sealed class AttendanceEmployeeQuery(HrReadDbContext db) : IAttendanceEmp
     {
         var query = db.Employees.AsNoTracking()
             .Where(e => e.CompanyId == filter.CompanyId && !e.IsDeleted);
+
+        if (filter.EmployeeIds is not null)
+        {
+            // One JSON parameter: the list can be longer than SQL Server's parameter limit.
+            var ids = filter.EmployeeIds.ToList();
+            query = query.Where(e => EF.Parameter(ids).Contains(e.Id));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.EmployeeStatus))
+        {
+            var status = filter.EmployeeStatus.Trim();
+            query = query.Where(e => e.Status == status);
+        }
 
         if (!string.IsNullOrWhiteSpace(filter.EmployeeID))
         {

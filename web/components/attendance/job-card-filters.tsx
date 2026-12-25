@@ -15,6 +15,9 @@ import {
   type Department,
   type Section,
   type Designation,
+  type Group,
+  type Line,
+  type Shift,
 } from "@/lib/services/organogram";
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope";
 import type { DateRange } from "react-day-picker";
@@ -29,8 +32,17 @@ export interface JobCardFilterState {
   legacyDepartmentId?: number;
   legacySectionId?: number;
   legacyDesignationId?: number;
+  /** Empty means all, for the three below. */
+  lineName: string;
+  shiftEntityId: string;
+  groupEntityId: string;
+  /** HR status, or "All". */
+  status: string;
   employeeID: string;
 }
+
+/** The statuses HR records, including those written when a separation is approved. */
+const EMPLOYEE_STATUSES = ["Active", "On Leave", "Probation", "Inactive", "Resigned", "Terminated", "Retired"];
 
 function currentMonthRange(): { start: string; end: string } {
   const now = new Date();
@@ -51,6 +63,10 @@ export const defaultJobCardFilters = (): JobCardFilterState => {
     departmentEntityId: "",
     sectionEntityId: "",
     designationEntityId: "",
+    lineName: "",
+    shiftEntityId: "",
+    groupEntityId: "",
+    status: "Active",
     employeeID: "",
   };
 };
@@ -79,6 +95,9 @@ export function JobCardFilters({
   const [departments, setDepartments] = React.useState<Department[]>([]);
   const [sections, setSections] = React.useState<Section[]>([]);
   const [designations, setDesignations] = React.useState<Designation[]>([]);
+  const [lines, setLines] = React.useState<Line[]>([]);
+  const [shifts, setShifts] = React.useState<Shift[]>([]);
+  const [groups, setGroups] = React.useState<Group[]>([]);
 
   const dateRange: DateRange | undefined = React.useMemo(() => {
     if (!filters.startDate) return undefined;
@@ -118,6 +137,29 @@ export function JobCardFilters({
     organogramService.getDepartments({ companyId: filters.companyEntityId }).then(setDepartments);
   }, [filters.companyEntityId]);
 
+  const legacyCompanyId = companies.find((c) => c.entityId === filters.companyEntityId)?.id;
+  React.useEffect(() => {
+    setShifts([]);
+    setGroups([]);
+    if (legacyCompanyId === undefined) return;
+    let alive = true;
+    organogramService.getShifts({ companyId: legacyCompanyId }).then((s) => alive && setShifts(s)).catch(() => {});
+    organogramService.getGroups({ companyId: legacyCompanyId }).then((g) => alive && setGroups(g)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [legacyCompanyId]);
+
+  React.useEffect(() => {
+    setLines([]);
+    if (!filters.legacySectionId) return;
+    let alive = true;
+    organogramService.getLines({ sectionId: filters.legacySectionId }).then((l) => alive && setLines(l)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [filters.legacySectionId]);
+
   React.useEffect(() => {
     if (!filters.legacyDepartmentId) {
       setSections([]);
@@ -143,6 +185,9 @@ export function JobCardFilters({
     setFilters((f) => ({
       ...f,
       companyEntityId: entityId,
+      lineName: "",
+      shiftEntityId: "",
+      groupEntityId: "",
       departmentEntityId: "",
       sectionEntityId: "",
       designationEntityId: "",
@@ -157,6 +202,7 @@ export function JobCardFilters({
       setFilters((f) => ({
         ...f,
         departmentEntityId: "",
+        lineName: "",
         sectionEntityId: "",
         designationEntityId: "",
         legacyDepartmentId: undefined,
@@ -170,6 +216,7 @@ export function JobCardFilters({
     setFilters((f) => ({
       ...f,
       legacyDepartmentId: id,
+      lineName: "",
       departmentEntityId: dept?.entityId ?? "",
       sectionEntityId: "",
       designationEntityId: "",
@@ -182,6 +229,7 @@ export function JobCardFilters({
     if (value === "all") {
       setFilters((f) => ({
         ...f,
+        lineName: "",
         sectionEntityId: "",
         designationEntityId: "",
         legacySectionId: undefined,
@@ -194,6 +242,7 @@ export function JobCardFilters({
     setFilters((f) => ({
       ...f,
       legacySectionId: id,
+      lineName: "",
       sectionEntityId: sec?.entityId ?? "",
       designationEntityId: "",
       legacyDesignationId: undefined,
@@ -367,6 +416,72 @@ export function JobCardFilters({
               {designations.map((d) => (
                 <option key={d.entityId} value={d.id}>
                   {d.nameEn}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-card-line" className="text-[10px] uppercase font-bold text-muted-foreground">Line</Label>
+            <NativeSelect
+              id="job-card-line"
+              value={filters.lineName}
+              onChange={(e) => setFilters((f) => ({ ...f, lineName: e.target.value }))}
+              className="h-9"
+              disabled={!filters.legacySectionId || isLoading}
+            >
+              <option value="">All Lines</option>
+              {lines.map((x) => (
+                <option key={x.entityId} value={x.nameEn}>{x.nameEn}</option>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-card-shift" className="text-[10px] uppercase font-bold text-muted-foreground">Shift</Label>
+            <NativeSelect
+              id="job-card-shift"
+              value={filters.shiftEntityId}
+              onChange={(e) => setFilters((f) => ({ ...f, shiftEntityId: e.target.value }))}
+              className="h-9"
+              disabled={!filters.companyEntityId || isLoading}
+            >
+              <option value="">All Shifts</option>
+              {shifts.map((x) => (
+                <option key={x.entityId} value={x.entityId}>{x.nameEn} ({x.inTime.slice(0, 5)}–{x.outTime.slice(0, 5)})</option>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-card-group" className="text-[10px] uppercase font-bold text-muted-foreground">Group</Label>
+            <NativeSelect
+              id="job-card-group"
+              value={filters.groupEntityId}
+              onChange={(e) => setFilters((f) => ({ ...f, groupEntityId: e.target.value }))}
+              className="h-9"
+              disabled={!filters.companyEntityId || isLoading}
+            >
+              <option value="">All Groups</option>
+              {groups.map((x) => (
+                <option key={x.entityId} value={x.entityId}>{x.nameEn}</option>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="job-card-status" className="text-[10px] uppercase font-bold text-muted-foreground">Status</Label>
+            <NativeSelect
+              id="job-card-status"
+              value={filters.status}
+              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+              className="h-9"
+              disabled={isLoading}
+            >
+              <option value="All">All Statuses</option>
+              {EMPLOYEE_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
                 </option>
               ))}
             </NativeSelect>

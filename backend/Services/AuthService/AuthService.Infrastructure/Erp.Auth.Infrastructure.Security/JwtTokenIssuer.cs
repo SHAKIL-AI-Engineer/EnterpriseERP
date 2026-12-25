@@ -20,7 +20,8 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : IJwtTokenIssu
 		IReadOnlyList<string> roles,
 		IReadOnlyList<string> permissions,
 		TenantTokenContext tenant,
-		string accessMode = "Full")
+		string accessMode = "Full",
+		DateTime? notAfterUtc = null)
 	{
 		if (string.IsNullOrWhiteSpace(_options.SigningKey) || _options.SigningKey.Length < 32)
 		{
@@ -28,6 +29,11 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : IJwtTokenIssu
 		}
 
 		var expiresAtUtc = DateTime.UtcNow.AddMinutes((_options.AccessTokenMinutes <= 0) ? 15 : Math.Min(_options.AccessTokenMinutes, 60));
+		// An access token never outlives the sign-in session it belongs to.
+		if (notAfterUtc.HasValue && notAfterUtc.Value < expiresAtUtc)
+		{
+			expiresAtUtc = notAfterUtc.Value;
+		}
 		var claims = new List<Claim>
 		{
 			new(ClaimTypes.NameIdentifier, user.Id.ToString()),

@@ -42,6 +42,22 @@ public class ShiftRosterController(IMediator mediator) : ControllerBase
         }
     }
 
+    /// <summary>A regular shift from a date with no end date, for the chosen employees.</summary>
+    [HttpPost("permanent")]
+    [Authorize(Roles = ShiftWriteRoles.All)]
+    public async Task<ActionResult<ApiResponse<AssignPermanentShiftResult>>> AssignPermanent(AssignPermanentShiftRequest request)
+    {
+        try
+        {
+            var data = await mediator.Send(new AssignPermanentShiftCommand(request, CurrentUserId()));
+            return Ok(ApiResponse<AssignPermanentShiftResult>.Ok(data, HttpContext.TraceIdentifier));
+        }
+        catch (ShiftRosterValidationException ex)
+        {
+            return BadRequest(ApiResponse<AssignPermanentShiftResult>.Fail([ex.Message], HttpContext.TraceIdentifier));
+        }
+    }
+
     private Guid? CurrentUserId()
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");

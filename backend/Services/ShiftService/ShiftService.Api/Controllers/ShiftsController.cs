@@ -75,6 +75,22 @@ public class ShiftsController(IMediator mediator) : ControllerBase
         return Ok(ApiResponse<ShiftDetailDto>.Ok(data, HttpContext.TraceIdentifier));
     }
 
+    /// <summary>Saves the order of the company's shift list.</summary>
+    [HttpPut("order")]
+    [Authorize(Roles = ShiftWriteRoles.All)]
+    public async Task<ActionResult<ApiResponse<bool>>> Reorder(ReorderShiftsCommand command)
+    {
+        try
+        {
+            var success = await mediator.Send(command);
+            return Ok(ApiResponse<bool>.Ok(success, HttpContext.TraceIdentifier));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<bool>.Fail([ex.Message], HttpContext.TraceIdentifier));
+        }
+    }
+
     [HttpPut("{id:guid}")]
 
     [Authorize(Roles = ShiftWriteRoles.All)]

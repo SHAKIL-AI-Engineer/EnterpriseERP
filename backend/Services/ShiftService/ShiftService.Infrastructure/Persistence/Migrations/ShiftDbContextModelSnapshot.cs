@@ -17,7 +17,7 @@ namespace ShiftService.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -122,6 +122,9 @@ namespace ShiftService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("time");
 
@@ -157,6 +160,7 @@ namespace ShiftService.Infrastructure.Persistence.Migrations
                             ShiftCategory = 0,
                             ShiftName = "Unity General Duty",
                             ShiftType = "GeneralDuty",
+                            SortOrder = 0,
                             StartTime = new TimeSpan(0, 8, 0, 0, 0)
                         },
                         new
@@ -174,6 +178,7 @@ namespace ShiftService.Infrastructure.Persistence.Migrations
                             ShiftCategory = 0,
                             ShiftName = "Ekushe General Duty",
                             ShiftType = "GeneralDuty",
+                            SortOrder = 0,
                             StartTime = new TimeSpan(0, 8, 0, 0, 0)
                         },
                         new
@@ -191,6 +196,7 @@ namespace ShiftService.Infrastructure.Persistence.Migrations
                             ShiftCategory = 1,
                             ShiftName = "Dyeing Day Shift",
                             ShiftType = "Day",
+                            SortOrder = 0,
                             StartTime = new TimeSpan(0, 8, 0, 0, 0)
                         },
                         new
@@ -208,6 +214,7 @@ namespace ShiftService.Infrastructure.Persistence.Migrations
                             ShiftCategory = 2,
                             ShiftName = "Dyeing Night Shift",
                             ShiftType = "Night",
+                            SortOrder = 0,
                             StartTime = new TimeSpan(0, 20, 0, 0, 0)
                         });
                 });

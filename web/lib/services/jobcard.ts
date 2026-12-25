@@ -16,6 +16,12 @@ export interface JobCardParams {
   departmentId?: string;
   sectionId?: string;
   designationId?: string;
+  lineName?: string;
+  groupId?: string;
+  /** Employees who worked this shift in the period. */
+  shiftId?: string;
+  /** HR status, e.g. "Active"; leave out for everyone. */
+  employeeStatus?: string;
   employeeID?: string;
 }
 
@@ -27,6 +33,10 @@ function toAttendanceQuery(params: JobCardParams): AttendanceQuery {
     departmentId: params.departmentId,
     sectionId: params.sectionId,
     designationId: params.designationId,
+    lineName: params.lineName,
+    groupId: params.groupId,
+    shiftId: params.shiftId,
+    employeeStatus: params.employeeStatus,
     employeeID: params.employeeID,
   };
 }

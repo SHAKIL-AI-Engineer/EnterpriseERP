@@ -146,6 +146,9 @@ public sealed class PayrollMonthlyAttendanceQueryHandlers(
 
         var overtimeMinutes = isOtEnabled ? rows.Sum(x => x.OvertimeMinutes) : 0;
         var overtimeHours = rows.Sum(r => OvertimeHourRules.ResolveOtHours(r.OvertimeMinutes, isOtEnabled));
+        // Job Card rule for Compliance readers: each day's OT is capped at 2 hours before bucketing.
+        var complianceOvertimeHours = rows.Sum(r =>
+            OvertimeHourRules.ResolveOtHours(r.OvertimeMinutes, isOtEnabled, capAtComplianceLimit: true));
 
         return new PayrollMonthlyAttendanceSummaryDto(
             companyId,
@@ -166,7 +169,8 @@ public sealed class PayrollMonthlyAttendanceQueryHandlers(
             overtimeHours,
             0,
             0,
-            Missing());
+            Missing(),
+            complianceOvertimeHours);
     }
 
     /// <summary>

@@ -46,7 +46,7 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
         [FromQuery] string? employeeID = null)
     {
         companyId = TenantCompanyResolver.ResolveCompanyId(tenant, companyId);
-        var data = await mediator.Send(new GetDailyAttendanceQuery(companyId, fromDate, toDate, employeeID));
+        var data = await mediator.Send(new GetDailyAttendanceQuery(companyId, fromDate, toDate, employeeID, CapOvertimeAtComplianceLimit));
         return Ok(ApiResponse<IEnumerable<DailyAttendanceDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
@@ -116,7 +116,7 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     {
         if (q.RangeTooLong)
             return BadRequest(ApiResponse<MissingEntriesReportDto>.Fail($"Choose at most {AttendanceReportQueryParams.MaxListDays} days.", []));
-        var data = await mediator.Send(new GetMissingEntriesQuery(q.ToFilter()));
+        var data = await mediator.Send(new GetMissingEntriesQuery(q.ToFilter(), q.MissingType));
         return Ok(ApiResponse<MissingEntriesReportDto>.Ok(data, HttpContext.TraceIdentifier));
     }
 
@@ -128,7 +128,7 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
     {
         if (q.RangeTooLong)
             return BadRequest(ApiResponse<IReadOnlyList<CustomAttendanceRowDto>>.Fail($"Choose at most {AttendanceReportQueryParams.MaxListDays} days.", []));
-        var data = await mediator.Send(new GetCustomAttendanceQuery(q.ToFilter()));
+        var data = await mediator.Send(new GetCustomAttendanceQuery(q.ToFilter(CapOvertimeAtComplianceLimit)));
         return Ok(ApiResponse<IReadOnlyList<CustomAttendanceRowDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
@@ -288,7 +288,7 @@ public class AttendanceController(IMediator mediator, ITenantContext tenant) : C
         [FromQuery] DateTime toDate,
         [FromQuery] string? employeeID = null)
     {
-        var data = await mediator.Send(new GetAttendanceSummaryQuery(companyId, fromDate, toDate, employeeID));
+        var data = await mediator.Send(new GetAttendanceSummaryQuery(companyId, fromDate, toDate, employeeID, CapOvertimeAtComplianceLimit));
         return Ok(ApiResponse<IEnumerable<AttendanceSummaryDto>>.Ok(data, HttpContext.TraceIdentifier));
     }
 
@@ -377,7 +377,13 @@ public sealed class AttendanceReportQueryParams
     public Guid? DesignationId { get; set; }
     public Guid? GroupId { get; set; }
     public string? LineName { get; set; }
+    /// <summary>Job card list only: employees who worked this shift in the period.</summary>
+    public Guid? ShiftId { get; set; }
+    /// <summary>Missing punches only: InTime or OutTime; empty for both.</summary>
+    public string? MissingType { get; set; }
     public string? AttendanceStatus { get; set; }
+    /// <summary>The employee's HR status, e.g. Active; empty for everyone.</summary>
+    public string? EmployeeStatus { get; set; }
     public string? EmployeeID { get; set; }
     public string? SearchTerm { get; set; }
 
@@ -409,7 +415,9 @@ public sealed class AttendanceReportQueryParams
             string.IsNullOrWhiteSpace(EmployeeID) ? null : EmployeeID.Trim(),
             string.IsNullOrWhiteSpace(SearchTerm) ? null : SearchTerm.Trim(),
             day ?? (from == to ? from : null),
-            capOvertimeAtComplianceLimit);
+            capOvertimeAtComplianceLimit,
+            string.IsNullOrWhiteSpace(EmployeeStatus) ? null : EmployeeStatus.Trim(),
+            ShiftId);
     }
 }
 

@@ -40,6 +40,8 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeReadService, EmployeeReadService>();
         services.AddScoped<HRService.Application.Letters.ILetterProfileService, LetterProfileService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
+        services.AddScoped<IPlacementCatalog, PlacementCatalog>();
+        services.AddScoped<IEmployeeTransferService, EmployeeTransferService>();
         services.AddScoped<IEmployeeImageStorage, EmployeeImageStorage>();
         services.AddScoped<IEmployeeImageService, EmployeeImageService>();
         services.AddScoped<EmployeeOrganogramResolver>();
@@ -49,10 +51,8 @@ public static class DependencyInjection
         services.AddScoped<ISeparationService, SeparationService>();
         services.AddReportExportClient(configuration, "hr");
 
-        services.AddHttpClient<IHrNotificationClient, HrNotificationClient>("Hr.IHrNotificationClient", c =>
-        {
-            c.BaseAddress = new Uri(configuration["Services:NotificationService"] ?? "http://127.0.0.1:5047/");
-        });
+        // Platform.Host replaces this with an in-process notifier that can find the HR team.
+        services.AddScoped<IHrNotificationClient, HrNotificationClient>();
 
         return services;
     }

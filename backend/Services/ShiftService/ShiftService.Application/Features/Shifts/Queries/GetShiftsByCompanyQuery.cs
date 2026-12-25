@@ -14,6 +14,7 @@ public class GetShiftsByCompanyQueryHandler(IShiftDbContext db) : IRequestHandle
         var shifts = await db.Shifts
             .AsNoTracking()
             .Where(s => s.CompanyId == request.CompanyId)
+            .OrderBy(s => s.SortOrder).ThenBy(s => s.ShiftName)
             .ToListAsync(cancellationToken);
         return shifts.Select(ShiftDtoMapping.ToDto);
     }

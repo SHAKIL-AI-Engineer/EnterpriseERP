@@ -60,4 +60,24 @@ public class OvertimeHourRulesTests
             expectedHours,
             OvertimeHourRules.ResolveOtHours(minutes, isOtEnabled: true, capAtComplianceLimit: true));
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(360, 360)]
+    [InlineData(540, 540)]
+    [InlineData(600, 600)]
+    [InlineData(720, 600)]
+    [InlineData(840, 600)]
+    public void ResolveWorkingMinutes_WhenCapped_LimitsToStandardPlusTwoHours(int minutes, int expected)
+    {
+        Assert.Equal(expected, OvertimeHourRules.ResolveWorkingMinutes(minutes, capAtComplianceLimit: true));
+    }
+
+    [Theory]
+    [InlineData(720)]
+    [InlineData(840)]
+    public void ResolveWorkingMinutes_WhenNotCapped_ReturnsRawMinutes(int minutes)
+    {
+        Assert.Equal(minutes, OvertimeHourRules.ResolveWorkingMinutes(minutes));
+    }
 }

@@ -8,7 +8,8 @@ public interface IEmployeeService
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
     // Job & Status Management
-    Task TransferAsync(Guid id, TransferEmployeeDto dto, CancellationToken cancellationToken = default);
+    /// <summary>Returns true when the employee moved to a new placement (a transfer record was written).</summary>
+    Task<bool> TransferAsync(Guid id, TransferEmployeeDto dto, CancellationToken cancellationToken = default);
     Task ChangeStatusAsync(Guid id, ChangeStatusDto dto, CancellationToken cancellationToken = default);
     Task UpdateSalaryAsync(Guid id, UpdateSalaryDto dto, CancellationToken cancellationToken = default);
 

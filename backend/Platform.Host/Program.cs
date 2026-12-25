@@ -96,6 +96,16 @@ builder.Services.AddCompanyInfrastructure(builder.Configuration);
 builder.Services.AddScoped<CompanyOrganogramImportService>();
 builder.Services.AddScoped<AddressImportService>();
 builder.Services.AddHrInfrastructure(builder.Configuration);
+builder.Services.AddScoped<HRService.Application.Employees.IEmployeeShiftLookup, EnterpriseERP.Platform.Host.Integration.EmployeeShiftLookup>();
+// HR change notifications go to the company's HR team via the Go NotificationService.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient(EnterpriseERP.Platform.Host.Integration.HrTeamNotifier.HttpClientName, c =>
+{
+    var baseUrl = builder.Configuration["Services:NotificationService"] ?? "http://127.0.0.1:5047";
+    c.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+    c.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddScoped<HRService.Application.Employees.IHrNotificationClient, EnterpriseERP.Platform.Host.Integration.HrTeamNotifier>();
 builder.Services.AddAttendanceApplication();
 builder.Services.AddAttendanceInfrastructure(builder.Configuration);
 builder.Services.AddScoped<AttendanceService.Application.Common.Interfaces.IShiftServiceClient,

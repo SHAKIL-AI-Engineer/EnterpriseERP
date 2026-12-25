@@ -20,6 +20,7 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
     public DbSet<AttendanceProcessError> AttendanceProcessErrors => Set<AttendanceProcessError>();
     public DbSet<AttendanceBillRecord> AttendanceBillRecords => Set<AttendanceBillRecord>();
     public DbSet<AttendanceBillSheetRun> AttendanceBillSheetRuns => Set<AttendanceBillSheetRun>();
+    public DbSet<AttendanceBillSetting> AttendanceBillSettings => Set<AttendanceBillSetting>();
     public DbSet<ExtraOtEntry> ExtraOtEntries => Set<ExtraOtEntry>();
     public DbSet<RosterAssignment> RosterAssignments => Set<RosterAssignment>();
     public DbSet<EarlyDepartureApproval> EarlyDepartureApprovals => Set<EarlyDepartureApproval>();
@@ -76,6 +77,13 @@ public class AttendanceDbContext : TenantDbContext, IAttendanceDbContext
             entity.ToTable("AttendanceBillSheetRuns");
             entity.Property(e => e.BillType).HasMaxLength(20);
             entity.HasIndex(e => new { e.CompanyId, e.BillType, e.FromDate, e.ToDate });
+        });
+        modelBuilder.Entity<AttendanceBillSetting>(entity =>
+        {
+            entity.ToTable("AttendanceBillSettings");
+            entity.HasKey(e => e.CompanyId);
+            entity.Property(e => e.CompanyId).ValueGeneratedNever();
+            entity.Property(e => e.UpdatedBy).HasMaxLength(200);
         });
         modelBuilder.Entity<ExtraOtEntry>(entity =>
         {

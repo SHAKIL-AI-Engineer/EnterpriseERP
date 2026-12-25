@@ -7,6 +7,7 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
     public DbSet<HrEmployeeEntity> Employees => Set<HrEmployeeEntity>();
     public DbSet<HrEmployeeJobInfoEntity> EmployeeJobInfos => Set<HrEmployeeJobInfoEntity>();
     public DbSet<HrDepartmentEntity> Departments => Set<HrDepartmentEntity>();
+    public DbSet<HrGradeEntity> Grades => Set<HrGradeEntity>();
     public DbSet<HrDesignationEntity> Designations => Set<HrDesignationEntity>();
     public DbSet<HrEmployeeSalaryInfoEntity> EmployeeSalaryInfos => Set<HrEmployeeSalaryInfoEntity>();
     public DbSet<HrEmployeeSeparationEntity> EmployeeSeparations => Set<HrEmployeeSeparationEntity>();
@@ -38,6 +39,12 @@ public sealed class HrReadDbContext(DbContextOptions<HrReadDbContext> options) :
             entity.ToTable("Departments");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Name).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<HrGradeEntity>(entity =>
+        {
+            entity.ToTable("Grades");
+            entity.HasKey(x => x.Id);
         });
 
         modelBuilder.Entity<HrDesignationEntity>(entity =>

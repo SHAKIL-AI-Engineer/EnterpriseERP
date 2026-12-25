@@ -622,6 +622,16 @@ export interface CompanyPayrollPolicySummaryDto {
   version: number;
   fixedOvertimeRate?: number | null;
   effectiveFrom?: string | null;
+  billRates?: CompanyBillRatesDto | null;
+}
+
+/** Night and holiday bill rates the company's policy pays. A null designation rate uses the default. */
+export interface CompanyBillRatesDto {
+  nightRate: number;
+  holidayRate: number;
+  nightPayMode: BillPayMode;
+  holidayPayMode: BillPayMode;
+  designations: { designation: string; nightRate?: number | null; holidayRate?: number | null }[];
 }
 
 export interface AssignCompanyPayrollPolicyRequest {

@@ -178,6 +178,7 @@ export function DataTable<TData extends { id?: string | number }>({
   showColumnCustomizer = true,
   enableSelection = false,
   enableDrag = false,
+  onReorder,
   onAddClick,
   onEditClick,
   onDelete,
@@ -209,6 +210,8 @@ export function DataTable<TData extends { id?: string | number }>({
   showColumnCustomizer?: boolean
   enableSelection?: boolean
   enableDrag?: boolean
+  /** Called with the rows in their new order after a drag. */
+  onReorder?: (rows: TData[]) => void
   onAddClick?: () => void
   onEditClick?: (row: TData) => void
   onDelete?: (row: TData) => void
@@ -452,11 +455,9 @@ export function DataTable<TData extends { id?: string | number }>({
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
     if (active && over && active.id !== over.id) {
-      setData((data) => {
-        const oldIndex = dataIds.indexOf(active.id)
-        const newIndex = dataIds.indexOf(over.id)
-        return arrayMove(data, oldIndex, newIndex)
-      })
+      const next = arrayMove(data, dataIds.indexOf(active.id), dataIds.indexOf(over.id))
+      setData(next)
+      onReorder?.(next)
     }
   }
 

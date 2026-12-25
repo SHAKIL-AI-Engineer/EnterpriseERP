@@ -17,7 +17,7 @@ namespace HRService.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -707,6 +707,22 @@ namespace HRService.Infrastructure.Migrations
                     b.Property<Guid?>("FromDepartmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("FromDesignationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FromGradeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FromSectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FromSupervisorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FromWorkLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -717,6 +733,22 @@ namespace HRService.Infrastructure.Migrations
                     b.Property<Guid?>("ToDepartmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ToDesignationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ToGradeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ToSectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ToSupervisorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ToWorkLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -724,6 +756,8 @@ namespace HRService.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EffectiveDate");
 
                     b.HasIndex("EmployeeId");
 

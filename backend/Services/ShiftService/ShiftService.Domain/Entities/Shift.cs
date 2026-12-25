@@ -18,6 +18,8 @@ public sealed class Shift : AuditableEntity
     public bool IsDefault { get; set; }
     public bool IsActive { get; set; } = true;
     public int? WeeklyOffDayOfWeek { get; set; }
+    /// <summary>Place in the company's shift list; equal places go by name.</summary>
+    public int SortOrder { get; set; }
 
     // Navigation properties
     public ShiftRule? Rule { get; set; }

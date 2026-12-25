@@ -1,0 +1,747 @@
+﻿Employee ID,Name,Designation,Regular shift
+CLR0001,Ayesha Akter,Cleaner,No shift assigned
+CLR0005,Mst Salina,Cleaner,No shift assigned
+CLR0008,Mst Rezia Khatun,Cleaner,No shift assigned
+CLR0015,Rani Begum,Cleaner,No shift assigned
+CLR0017,Mst Begum,Cleaner,No shift assigned
+CLR0019,Firoza Begum,Cleaner,No shift assigned
+CLR0029,Modina Khatun,Cleaner,No shift assigned
+CLR0037,Mst Sahena Begum,Cleaner,No shift assigned
+CLR0041,Zobeda Khatun,Cleaner,No shift assigned
+CLR0043,Mst Hosne Ara,Cleaner,No shift assigned
+CLR0044,Rasida Begum,Cleaner,No shift assigned
+CLR0049,Sree Moti Lokkhi Rani Pal,Cleaner,No shift assigned
+CLR0050,Mohon Bormon,Sweeper,No shift assigned
+CLR0052,Md Aksed Ali,Cleaner,No shift assigned
+CLR0059,Mst Shahida,Sweeper,No shift assigned
+CLR0060,Mst Khodeja Begum,Cleaner,No shift assigned
+CLR0061,Babul Chondro Sutrodor,Cleaner,No shift assigned
+CLR0062,Msthasina Begum,Cleaner,No shift assigned
+CLR0063,Johura Khatun,Cleaner,No shift assigned
+CLR0067,MST. SHELIMA BEGUM,Cleaner,No shift assigned
+LO0006,Md Halal Maji,Loader,No shift assigned
+LO0091,Mdhossain,Loader,No shift assigned
+LO0092,Md Nurul Islam,Loader,No shift assigned
+LO0101,Sibu Chandro Das,Loader,No shift assigned
+LO0102,Usman Goni,Loader,No shift assigned
+LO0103,Mdabdul Sattar,Loader,No shift assigned
+LO0106,MD. ATABUR RAHMAN,Loader,No shift assigned
+LO0107,MD. ALHAJ OPU,Loader,No shift assigned
+OS0503,SHAMIMA AKTHER,Asst. Store,No shift assigned
+OS0504,MAHDI HASAN,Asst. Store,No shift assigned
+OS0505,MD. ARIFUR RAHMAN,Electrician,No shift assigned
+OS0506,MD. RASHEL RANA,Electrical Incharge,No shift assigned
+OS0510,MD. NASIM UDDIN,Commercial Officer,No shift assigned
+OS0511,MD. RAKIBUL HASAN RAKIB,Supervisor (Fire & Safety),No shift assigned
+PIN000001,Rita Begum,Operator,No shift assigned
+PIN000004,Minara Khatun,Jr. Operator,No shift assigned
+PIN000006,Farida Akter,Operator,No shift assigned
+PIN000007,Rousanara Begum,Jr. Operator,No shift assigned
+PIN000012,Mst Bakul,Jr. Operator,No shift assigned
+PIN000014,Alpona Akter,Operator,No shift assigned
+PIN000016,Ayuab Ali,Sr. Operator,No shift assigned
+PIN000017,Mst Rina Akter,Operator,No shift assigned
+PIN000046,Md Harun Mia Paik,Jr. Operator,No shift assigned
+PIN000047,Auwal,Sr. Operator,No shift assigned
+PIN000072,Mst Juhora Khatun,Operator,No shift assigned
+PIN000105,Shahin,Operator,No shift assigned
+PIN000117,Mst Mosena Khatun,Jr. Operator,No shift assigned
+PIN000125,Mst Afroza,Jr. Operator,No shift assigned
+PIN000149,Begum,Operator,No shift assigned
+PIN000215,Md Liton Mia,Operator,No shift assigned
+PIN000216,Jahangir Hossain,Operator,No shift assigned
+PIN000228,Mst Rabeya Bewa,Jr. Operator,No shift assigned
+PIN000252,Md Shaha Ali,Operator,No shift assigned
+PIN000255,Aklima,Operator,No shift assigned
+PIN000277,Md Taiz Uddin,Operator,No shift assigned
+PIN000556,Saiful Islam,Operator,No shift assigned
+PIN000733,Tarikul Miah,Cutting Asst.,No shift assigned
+PIN000934,Mst Amina Khatun,Jr. Operator,No shift assigned
+PIN001164,Mdmomin Mia,Jr. Operator,No shift assigned
+PIN001207,Md Abbach Ali,Foldingman,No shift assigned
+PIN001265,Marium Akter,Quality Inspector,No shift assigned
+PIN001405,Mst Farzana Khatun,Operator,No shift assigned
+PIN001543,Laily Begum,Jr. Operator,No shift assigned
+PIN002116,Akhi,Operator,No shift assigned
+PIN002335,Md Liton Mollah,Operator,No shift assigned
+PIN002513,Md Nayan Sidker,Quality Inspector,No shift assigned
+PIN002613,Rokea Begum,Jr. Operator,No shift assigned
+PIN002623,Anamul Haque,Operator,No shift assigned
+PIN002631,Asma Akter,Quality Inspector,No shift assigned
+PIN002635,Sadona Bormon,Operator,No shift assigned
+pin002639,Md Hafizul Islam,Jr. Packingman,No shift assigned
+PIN002647,Mst Alaya Akhter,Jr. Operator,No shift assigned
+PIN002648,Rashida Akter,Operator,No shift assigned
+PIN002654,MD. SALLAH UDDIN,Quality Inspector,No shift assigned
+PIN002671,Dholoar Hosan Sazib,Jr. Operator,No shift assigned
+PIN002736,Mst Ismotara Begum,Asst. Operator,No shift assigned
+PIN002752,Solaiman,Quality Inspector,No shift assigned
+PIN002865,Mst Farida Akter,Operator,No shift assigned
+PIN002932,Md Aynul Haque,Jr. Operator,No shift assigned
+PIN002942,Mst Lalbanu Begum,Jr. Operator,No shift assigned
+PIN002987,Hena Akter,Jr. Operator,No shift assigned
+PIN003038,Md Abu Kowser,Jr. Operator,No shift assigned
+PIN003108,Asma,Jr. Operator,No shift assigned
+PIN003117,Mst Fatama Khatun,Operator,No shift assigned
+PIN003164,Nasrin,Operator,No shift assigned
+PIN003182,Mst Maseda Begum,Jr. Operator,No shift assigned
+PIN003192,Kaleda Akter Kalpona,Jr. Operator,No shift assigned
+PIN003238,Mst Mousumi Khatun,Hang Tagman,No shift assigned
+PIN003239,Hafsa Begum,Operator,No shift assigned
+PIN003294,Mst Nadira Begum,Jr. Operator,No shift assigned
+PIN003409,Mst Nilufa,Asst. Operator,No shift assigned
+PIN003453,Chamely,Asst. Operator,No shift assigned
+PIN003459,Jikrul,Jr. Scissorman,No shift assigned
+PIN003470,Md Anawarul Islam,Jr. Sampleman,No shift assigned
+PIN003537,Neli Akter,Quality Inspector,No shift assigned
+PIN003545,Md Ismail Hossan,Quality Inspector,No shift assigned
+PIN003553,Mst Shahanaj Begum,Asst. Operator,No shift assigned
+PIN003555,Nupur Akter,Polyman,No shift assigned
+PIN003562,Md Shakil Haque,Jr. Operator,No shift assigned
+PIN003570,Md Panna Hossain,Operator (Needle Detector),No shift assigned
+PIN003599,Faridul Islam,Quality Inspector,No shift assigned
+PIN003607,Md Omar Faruk,Quality Inspector,No shift assigned
+PIN003649,Mst Lata Akter,Operator,No shift assigned
+PIN003663,Md Alamin,Cutterman,No shift assigned
+PIN003702,Mst Anjura Begum,Jr. Operator,No shift assigned
+PIN003759,Md Ainul Haque,Jr. Operator,No shift assigned
+PIN003818,Md Abul Hashem,Operator,No shift assigned
+PIN003844,Mst Rubina Akter,Jr. Operator,No shift assigned
+PIN003850,Rakib Hossain,Scissorman,No shift assigned
+PIN003869,Mst Khaleda Akter,Jr. Operator,No shift assigned
+PIN003880,Mst Aklima Khatun,Jr. Operator,No shift assigned
+PIN003883,Mst Sampa Begum,Jr. Operator,No shift assigned
+PIN003893,Md Ab Hamid,Jr. Thread Saker Operator,No shift assigned
+PIN003896,Mst Asma Khatun,Operator,No shift assigned
+PIN003976,Mst Morjina Begum,Jr. Operator,No shift assigned
+PIN003979,Shofiqul,Jr. Operator,No shift assigned
+PIN004013,Mst Marina Begum,Operator,No shift assigned
+PIN004057,Niloy Bormon,Quality Inspector,No shift assigned
+PIN004079,Mst Mina Akter,Jr. Operator,No shift assigned
+PIN004108,Md Khurshed Alam,Quality Inspector,No shift assigned
+PIN004115,Jhorna Rani,Foldingman,No shift assigned
+PIN004137,Md Amirul Hosen,Jr. Cutterman,No shift assigned
+PIN004169,Md Babul Miah,Scissorman,No shift assigned
+PIN004183,Md Sobuj Rana,Jr. Q.I,No shift assigned
+PIN004208,Al Amin,Operator,No shift assigned
+PIN004236,Kumari Sujoti Rani Pal,Asst. Operator,No shift assigned
+PIN004284,Md Saidar Rahman,Quality Inspector,No shift assigned
+PIN004353,Sono Sarkar,Jr. Stickerman,No shift assigned
+PIN004404,Md Jasim Uddin,Jr. Q.I,No shift assigned
+PIN004442,Md Rupchan Ali,Jr. Operator,No shift assigned
+PIN004450,Khorsheda Khatun,Jr. Operator,No shift assigned
+PIN004575,Akbar Ali,Ironman,No shift assigned
+PIN004653,Jaida Hasan Srity,Jr. Operator,No shift assigned
+PIN004673,Mst Parvin Akter,Jr. Operator,No shift assigned
+PIN004694,Kolpona,Jr. Operator,No shift assigned
+PIN004701,Sreemoti Tulshi Rani,Jr. Operator,No shift assigned
+PIN004809,Selina,Jr. Operator,No shift assigned
+PIN004844,Mst Murtuja Begum,Foldingman,No shift assigned
+PIN004845,Mst Marufa Akter,Jr. Operator,No shift assigned
+PIN004879,Sabina,Operator,No shift assigned
+PIN004914,Shamim Mia,Quality Inspector,No shift assigned
+PIN004966,Banesa Khatun,Jr. Foldingman,No shift assigned
+PIN004968,Md Sumon,Operator,No shift assigned
+PIN004969,Mst Laki Begum,Jr. Operator,No shift assigned
+PIN004981,Julekha Khatun,Jr. Operator,No shift assigned
+PIN005001,Mst Lipy Begum,Jr. Operator,No shift assigned
+PIN005010,Mst Rubina Khatun,Jr. Operator,No shift assigned
+PIN005011,Mst Rupa Begum,Operator,No shift assigned
+PIN005067,Rina Akter,Jr. Operator,No shift assigned
+PIN005086,Md Abdul Kaium,Quality Inspector,No shift assigned
+PIN005103,Mst Rashida Begum,Jr. Operator,No shift assigned
+PIN005109,Md Abdul Sobahan,Jr. Operator,No shift assigned
+PIN005131,Anik Rai,Jr. Q.I,No shift assigned
+PIN005197,Achia Khatun,Jr. Operator,No shift assigned
+PIN005201,Md Aminul Islam,Asst. Numberingman,No shift assigned
+PIN005214,Mst Sonia Akter,Operator,No shift assigned
+pin005222,Mst Shereen,Jr. Operator,No shift assigned
+PIN005259,Mst Ruma Akter,Jr. Operator,No shift assigned
+PIN005277,Sufia Begum,Jr. Foldingman,No shift assigned
+PIN005323,Mdmasud Karim,Quality Inspector,No shift assigned
+PIN005328,Mdjalal Uddin,Ironman,No shift assigned
+PIN005333,Mst Moyna Khatun,Operator,No shift assigned
+PIN005342,Jahingir Alam,Jr. Q.I,No shift assigned
+PIN005346,Mstshanaz,Jr. Operator,No shift assigned
+PIN005355,Md Anowar Hossain,Jr. Inputman,No shift assigned
+PIN005380,Mst Sajeda Begum,Asst. Operator,No shift assigned
+PIN005393,Awolad Hosen,Asst. Cutterman,No shift assigned
+PIN005398,Dalim Khanom,Operator,No shift assigned
+PIN005424,Mdkhadija Begum,Operator,No shift assigned
+PIN005437,Rojina Begum,Quality Inspector,No shift assigned
+PIN005442,Md Nur Ahammad,Jr. Operator,No shift assigned
+PIN005457,Shipon Chandro Barmon,Jr. Q.I,No shift assigned
+PIN005460,Anjana Akter,Jr. Q.I,No shift assigned
+PIN005464,Nasir Uddin,Ironman,No shift assigned
+PIN005467,Md Tariqul Islam Roni,Operator,No shift assigned
+PIN005476,Mst Fatema Akter,Jr. Tagman,No shift assigned
+PIN005516,Md Rana Mia,Packingman,No shift assigned
+PIN005599,Md Abdullah,Quality Inspector,No shift assigned
+PIN005617,Rana Mondal,Jr. Q.I,No shift assigned
+PIN005652,Munmuni Akter,Jr. Operator,No shift assigned
+PIN005666,Parvin Akter,Operator,No shift assigned
+PIN005720,Asma Begum,Jr. Operator,No shift assigned
+PIN005787,MST. KHUADAJA BEGUM,Operator,No shift assigned
+PIN005841,Mst Bilkis,Operator,No shift assigned
+PIN005855,Salina Akter,Jr. Foldingman,No shift assigned
+PIN005857,Md Abul Anas,Packingman,No shift assigned
+PIN005862,Rashedul Islam,Jr. Q.I,No shift assigned
+PIN005864,Lanju Mia,Quality Inspector,No shift assigned
+PIN005884,Mst Ruma Akter,Jr. Polyman,No shift assigned
+PIN005899,Md Jibon Sarder,Jr. Operator,No shift assigned
+pin005942,Asha Khatun,Operator,No shift assigned
+PIN006003,Md Shohidul Islam,Jr. Q.I,No shift assigned
+PIN006004,Md Lanju Miah,Quality Inspector,No shift assigned
+PIN006016,Abdul Motaleb,Jr. Q.I,No shift assigned
+PIN006040,Fatema Khatun,Jr. Polyman,No shift assigned
+PIN006107,Sanjoy Kumar Roy,Quality Inspector,No shift assigned
+PIN006133,Mdismail Hossain,Ironman,No shift assigned
+PIN006147,Abul Bashar,Jr. Sampleman,No shift assigned
+PIN006157,Md Sohel Rana,Quality Inspector,No shift assigned
+PIN006167,Md Suzon Mia,Jr. Q.I,No shift assigned
+PIN006173,Md Lablu Sikder,Jr. Q.I,No shift assigned
+PIN006235,Md Foysal Sikder,Jr. Q.I,No shift assigned
+PIN006368,Mst Kamrunnahar Begum,Jr. Operator,No shift assigned
+PIN006370,Mst Julekha,Jr. Operator,No shift assigned
+PIN006463,Mst Nasima,Jr. Operator,No shift assigned
+PIN006483,Sabina Khatun,Jr. Operator,No shift assigned
+PIN006500,Alpona Akther,Jr. Operator,No shift assigned
+PIN006505,MD SHABUL,Asst. Cutterman,No shift assigned
+PIN006548,Md Abdur Jobbar Liton,Jr. Q.I,No shift assigned
+PIN006610,Mstshadina Khatun,Asst. Operator,No shift assigned
+pin006644,Rejaul Hasan Joy,Jr. Operator,No shift assigned
+PIN006651,Mstrina Akter,Jr. Operator,No shift assigned
+pin006671,Md Lutfor Rahman,Operator,No shift assigned
+PIN006673,Md Sumon Hasan,Jr. Writterman,No shift assigned
+PIN006675,Salma Khatun,Jr. Operator,No shift assigned
+PIN006683,Md Mizanur Rahman,Quality Inspector,No shift assigned
+PIN006692,Shohidullah,Jr. Q.I,No shift assigned
+PIN006720,Popy Khatun,Jr. Q.I,No shift assigned
+pin006780,Md Sanoar,Operator,No shift assigned
+pin006784,Arif Ali,Jr. Operator,No shift assigned
+pin006786,Md Al - Mamun,Quality Inspector,No shift assigned
+PIN006789,Md Robin Mia,Jr. Operator,No shift assigned
+PIN006845,Md Al Amin Islam,Operator,No shift assigned
+PIN006852,Mst Momotaj,Jr. Operator,No shift assigned
+PIN006855,Mstmahmuda,Asst. Operator,No shift assigned
+PIN006883,Mst Peyara Akter,Finishing Asst.,No shift assigned
+pin006891,Mdmanirujjaman,Jr. Operator,No shift assigned
+PIN006926,Mdrabbi Hasan,Jr. Cutterman,No shift assigned
+PIN006927,Mehedi Hasan,Jr. Scissorman,No shift assigned
+PIN006964,Md Nur Islam,Jr. Sampleman,No shift assigned
+pin006991,Md Baharul Islam,Jr. Q.I,No shift assigned
+PIN007009,Prodip Chondro Das,Jr. Q.I,No shift assigned
+PIN007043,Mstlimu Akter,Jr. Q.I,No shift assigned
+PIN007061,Dolena,Operator,No shift assigned
+PIN007087,Mdrahim Uddin,Jr. Scissorman,No shift assigned
+PIN007108,Md Amir Hossain,Jr. Operator,No shift assigned
+PIN007115,Mst Shopna Khatun,Asst. Operator,No shift assigned
+PIN007121,Md Johurul Islam,Jr. Q.I,No shift assigned
+PIN007153,Md Rahmatullah Hanif,Quality Inspector,No shift assigned
+pin007162,Mdsahadat Hosen,Operator,No shift assigned
+PIN007202,Rahima Khatun,Asst. Operator,No shift assigned
+PIN007226,Mst Shefali Khatun,Jr. Operator,No shift assigned
+PIN007234,Mst Parvin Akter,Finishing Asst.,No shift assigned
+PIN007262,Md Motaleb Hossain,Jr. Packingman,No shift assigned
+PIN007303,Md Ismail Hussain,Quality Inspector,No shift assigned
+PIN007321,Mst Nupur Akter,Operator,No shift assigned
+PIN007342,Md Selim Miah,Asst. Cutterman,No shift assigned
+PIN007389,Nahidur Islam,Sr. Q.I,No shift assigned
+PIN007390,Amrul Miah,Jr. Q.I,No shift assigned
+PIN007405,Md Lovelu Sarder,Asst. Cutterman,No shift assigned
+PIN007436,Parvin Akter,Hang Tagman,No shift assigned
+PIN007437,Md Sentu Miah,Jr. Q.I,No shift assigned
+PIN007492,Md Kajol Miah,Jr. Inputman,No shift assigned
+PIN007493,Md Ashraful Islam,Jr. Operator,No shift assigned
+PIN007497,Sree Palash Chondro Sarker,Quality Inspector,No shift assigned
+PIN007506,Md Rukon,Asst. Cutterman,No shift assigned
+PIN007507,Nishat Akter,Jr. Needleman,No shift assigned
+PIN007510,Md Liton Hawlader,Jr. Scissorman,No shift assigned
+PIN007529,Md Shahadat Hossain,Jr. Cutterman,No shift assigned
+PIN007556,Johura Khatun,Finishing Asst.,No shift assigned
+PIN007560,Md Shakil Khan,Jr. Spotman,No shift assigned
+PIN007571,Mst Sabina Akter,Asst. Sampleman,No shift assigned
+PIN007574,Sojol Sarker,Cutterman,No shift assigned
+PIN007608,Rekha,Jr. Operator,No shift assigned
+PIN007670,Didar Hossain,Asst. Stickerman,No shift assigned
+PIN007675,Mst Sathi Akter,Jr. Operator,No shift assigned
+PIN007678,Taslima Akter,Asst. Operator,No shift assigned
+pin007683,Mdsihab Mollah,Asst. Operator,No shift assigned
+pin007687,Md Sahin Alom,Jr. Inputman,No shift assigned
+PIN007691,Tamanna Akter,Jr. Operator,No shift assigned
+pin007707,Mdsamiul Islam,Jr. Operator,No shift assigned
+pin007719,Md Sajjad Khan,Operator,No shift assigned
+PIN007723,Mst Helena Khatun,Jr. Operator,No shift assigned
+PIN007755,Md Fazol Haque,Jr. Operator,No shift assigned
+pin007759,Hasibur Rohman,Finishing Asst.,No shift assigned
+PIN007762,Nasima,Jr. Operator,No shift assigned
+PIN007769,Shakil Sheik,Jr. Writterman,No shift assigned
+PIN007770,Md Sohel Rana,Jr. Operator,No shift assigned
+PIN007772,Mst Hashi Khatun,Jr. Operator,No shift assigned
+PIN007773,Mst Bristy Akter,Jr. Operator,No shift assigned
+PIN007783,Mst Shilpi Akter,Jr. Operator,No shift assigned
+PIN007807,Mst Sabina Akter,Hang Tagman,No shift assigned
+PIN007808,Hasna Hena,Foldingman,No shift assigned
+PIN007830,Md Moynul Haque,Packingman,No shift assigned
+PIN007836,Rubi Akter,Operator,No shift assigned
+PIN007873,Sujon Miah,Jr. Receiveman,No shift assigned
+PIN007897,Abdur Momin,Scissorman,No shift assigned
+PIN007931,Md Ziarul Hossain,Jr. Cutterman,No shift assigned
+pin007965,Md Bipul Mia,Jr. Operator,No shift assigned
+PIN007973,Md Mohosin Miah,Writerman,No shift assigned
+PIN007977,Paromita Rani,Asst. Operator,No shift assigned
+pin007981,Mst Rohima Akter,Asst. Operator,No shift assigned
+pin007985,Sarmina,Jr. Operator,No shift assigned
+pin007991,Mst Sorifa Akter,Jr. Operator,No shift assigned
+PIN008035,Ismotara,Jr. Q.I,No shift assigned
+PIN008061,Md Farid Hossain,Operator,No shift assigned
+PIN008063,Md Tofayel Ahmed,Jr. Operator,No shift assigned
+pin008111,Md Mizan,Jr. Operator,No shift assigned
+PIN008120,Md Ahsan Habib,Quality Inspector,No shift assigned
+PIN008130,Lopa Akter,Jr. Operator,No shift assigned
+PIN008134,Rina Khatun,Asst. Operator,No shift assigned
+PIN008138,Mst Sultana Akter,Jr. Operator,No shift assigned
+pin008148,Md Ariful Islam,Jr. Inputman,No shift assigned
+PIN008184,Md Jamal Uddin,Jr. Cutterman,No shift assigned
+PIN008185,Mdshohidul Islam,Quality Inspector,No shift assigned
+pin008207,Jakir Hossin,Operator,No shift assigned
+PIN008212,Sree Moti Anita Rani,Jr. Operator,No shift assigned
+PIN008214,Sathi Akter,Asst. Operator,No shift assigned
+PIN008215,Mst Roji Begum,Asst. Operator,No shift assigned
+PIN008238,Sonia Parvin,Quality Inspector,No shift assigned
+PIN008239,Md Salman Farshi,Operator,No shift assigned
+PIN008262,Md Kamrul Hasan,Packingman,No shift assigned
+PIN008313,Md Atoar Ali,Quality Inspector,No shift assigned
+PIN008328,Merina Begum,Asst. Operator,No shift assigned
+pin008335,Maksuda Begum,Asst. Operator,No shift assigned
+pin008336,Md Rabbi Khan,Jr. Operator,No shift assigned
+PIN008354,Mdmizan,Ironman,No shift assigned
+PIN008355,Mdmojammel Hossain,Jr. Operator,No shift assigned
+PIN008409,Md Rubel Sikder,Operator,No shift assigned
+PIN008423,Md Yasin,Jr. Scissorman,No shift assigned
+PIN008443,Soniya Akter,Asst. Operator,No shift assigned
+PIN008506,Mdemran,Packingman,No shift assigned
+PIN008513,Mdmehedi Hasan,Jr. Receiveman,No shift assigned
+PIN008543,Mst Rojina Akter,Asst. Operator,No shift assigned
+PIN008547,Nure Alam Sardar Wasi,Scissorman,No shift assigned
+PIN008553,Shuvo Chondro Sha,Quality Inspector,No shift assigned
+PIN008554,Nazmul Islam,Quality Inspector,No shift assigned
+PIN008561,Mdshohidullah,Stickerman,No shift assigned
+PIN008565,Mdmosarof Hossain,Jr. Operator,No shift assigned
+PIN008581,Mdjoy Hossain Ripon,Ironman,No shift assigned
+PIN008583,Mdrabbi Hasan,Jr. Q.I,No shift assigned
+PIN008611,Aysha Akter,Jr. Operator,No shift assigned
+PIN008633,Mdriyal Hossian,Jr. Operator,No shift assigned
+PIN008641,Kohinur,Operator,No shift assigned
+PIN008643,Md Emdadul Haque,Packingman,No shift assigned
+PIN008648,Md Nur Shah Alam,Ironman,No shift assigned
+PIN008659,Mst Srity Akter,Operator,No shift assigned
+PIN008660,Rashmi Akter,Jr. Operator,No shift assigned
+PIN008667,Firoj Madbor,Jr. Ironman,No shift assigned
+PIN008671,Rahima,Foldingman,No shift assigned
+PIN008672,Mst Jahanara Begum,Jr. Operator,No shift assigned
+PIN008689,Sheikh Imon,Jr. Operator,No shift assigned
+PIN008697,Md Hafijur Rahman,Quality Inspector,No shift assigned
+PIN008700,Saddam Hossain,Quality Inspector,No shift assigned
+PIN008718,Mstbithi Akter,Asst. Operator,No shift assigned
+PIN008725,Mdrasedul Islam,Jr. Operator,No shift assigned
+PIN008727,Mstshapla Khatun,Jr. Operator,No shift assigned
+PIN008729,Mstsuborna Banu,Jr. Operator,No shift assigned
+PIN008744,Mst Musra Jahan Manmun,Jr. Operator,No shift assigned
+PIN008751,Parvez Alam,Quality Inspector,No shift assigned
+PIN008755,Mdshakib,Scissorman,No shift assigned
+PIN008768,Rocky Mondol,Jr. Ironman,No shift assigned
+PIN008775,Md Khairul Islam,Quality Inspector,No shift assigned
+PIN008783,Monirul Islam,Quality Inspector,No shift assigned
+PIN008784,Mstmorseda Akter,Operator,No shift assigned
+PIN008796,Md Robin Hossain,Jr. Operator,No shift assigned
+PIN008817,Mehedi Hasan,Quality Inspector,No shift assigned
+PIN008828,Md Anisur Rahman Selim,Operator,No shift assigned
+PIN008856,Md Jolil,Operator,No shift assigned
+PIN008871,Mst Tahmina Akter,Jr. Operator,No shift assigned
+PIN008873,Md Maruf Miah,Operator,No shift assigned
+PIN008874,Shakil Hossain,Jr. Operator,No shift assigned
+PIN008884,Sagor Chondro Bormon,Asst. Cutterman,No shift assigned
+PIN008905,Md Milon Miah,Ironman,No shift assigned
+PIN008906,Mdsamiul Shek,Jr. Scissorman,No shift assigned
+PIN008911,Mdminhaj,Asst. Scissorman,No shift assigned
+PIN008912,Mstsamima Yeasmin Munni,Jr. Operator,No shift assigned
+PIN008915,Mstrujina Khatun,Operator,No shift assigned
+PIN008929,Rehena Akter,Asst. Operator,No shift assigned
+PIN008935,Tahomina,Jr. Operator,No shift assigned
+PIN008940,Mdanamul Haque,Operator,No shift assigned
+PIN008943,Rejaul Karim,Jr. Ironman,No shift assigned
+PIN008946,Md Naim Islam,Jr. Q.I,No shift assigned
+PIN008949,Mst Rupa,Finishing Asst.,No shift assigned
+PIN008950,Md Nasir Uddin,Jr. Cutterman,No shift assigned
+PIN008951,Md Rukon Miah,Jr. Scissorman,No shift assigned
+PIN008957,Badol Sarker,Asst. Scissorman,No shift assigned
+PIN008958,Rayhan,Asst. Cutterman,No shift assigned
+PIN008961,Mdrakib Sikder,Jr. Ironman,No shift assigned
+PIN008963,Mst. Aklima Akter,Jr. Operator,No shift assigned
+PIN008965,Mdjohirul Islam,Operator,No shift assigned
+PIN008973,Mstdholi Akter Jorna,Asst. Operator,No shift assigned
+PIN008978,Mstsumaiya Akter,Asst. Operator,No shift assigned
+PIN008979,Kawsar Khan,Asst. Scissorman,No shift assigned
+PIN008983,Mdshirajul Islam,Jr. Q.I,No shift assigned
+PIN008987,Hridoy Ahmed,Jr. Q.I,No shift assigned
+PIN008995,Mdsujat Ali,Asst. Scissorman,No shift assigned
+PIN008996,Miss Aliza Begum,Asst. Sampleman,No shift assigned
+PIN009002,Mdnaimur Rahman Ramij,Jr. Operator,No shift assigned
+PIN009004,Mstmafuja Begum,Asst. Operator,No shift assigned
+PIN009008,Mdrubel Hossain,Jr. Scissorman,No shift assigned
+PIN009010,Mdmoniruzzaman,Jr. Q.I,No shift assigned
+PIN009011,Zahagir Alam,Jr. Q.I,No shift assigned
+PIN009012,Mdkhokon,Jr. Operator,No shift assigned
+PIN009017,Mstsabana Khanom,Asst. Operator,No shift assigned
+PIN009019,Mdminal Miah,Operator,No shift assigned
+PIN009024,Mstkhadizatul Jannat,Jr. Operator,No shift assigned
+PIN009026,Mstjohura Begum,Operator,No shift assigned
+PIN009028,Sathi Khatun,Jr. Q.I,No shift assigned
+PIN009033,Mddelowar Hossain,Operator,No shift assigned
+PIN009039,Mdajijul,Operator,No shift assigned
+PIN009040,Mstliza Begum,Jr. Operator,No shift assigned
+PIN009046,Jesmin Akter,Operator,No shift assigned
+PIN009048,Mdmosarof Hossain,Operator,No shift assigned
+PIN009064,Sumaiya Akter Beauty,Operator,No shift assigned
+PIN009070,Omar Faruk,Jr. Q.I,No shift assigned
+PIN009071,Sihab Miah,Line Ironman,No shift assigned
+PIN009072,Mst Hasina Akter,Jr. Operator,No shift assigned
+PIN009084,Jerin Akter,Jr. Operator,No shift assigned
+PIN009087,Mdarif Miah,Jr. Operator,No shift assigned
+PIN009088,Mdripon Hossain,Jr. Q.I,No shift assigned
+PIN009090,Nasrin Akter,Asst. Operator,No shift assigned
+PIN009107,Md Mamun Miah,Sr. Operator,No shift assigned
+PIN009132,Mehedi Hasan,Operator,No shift assigned
+PIN009145,Mstakhi Begum,Operator,No shift assigned
+PIN009146,Mdhafizul Shek,Packingman,No shift assigned
+PIN009152,Md Rimon,Asst. Operator,No shift assigned
+PIN009155,Mst Dulaly Begum,Hang Tagman,No shift assigned
+PIN009159,Aklima Khatun,Operator,No shift assigned
+PIN009162,Mstraseda Begum,Jr. Operator,No shift assigned
+PIN009165,Jorna Akter,Asst. Operator,No shift assigned
+PIN009167,Nargis,Operator,No shift assigned
+PIN009168,Salma Akter,Asst. Operator,No shift assigned
+PIN009169,Mstselina Khatun,Operator,No shift assigned
+PIN009172,Mdliton Ahmed,Operator,No shift assigned
+PIN009176,Mstrojina Khatun,Hang Tagman,No shift assigned
+PIN009177,Mst Aklima Khatun,Operator,No shift assigned
+PIN009179,Habibur Rahman,Jr. Scissorman,No shift assigned
+PIN009180,Mdakash Miah,Jr. Scissorman,No shift assigned
+PIN009181,Mominul Islam Mumin,Asst. Scissorman,No shift assigned
+PIN009182,Mdatikul Islam,Asst. Inputman,No shift assigned
+PIN009183,Mdnoyon Miah,Jr. Scissorman,No shift assigned
+PIN009184,Mdnur Islam,Ironman,No shift assigned
+PIN009187,Mdarafat Sarker,Asst. Sampleman,No shift assigned
+PIN009188,Mstmorjina Akter,Hang Tagman,No shift assigned
+PIN009189,Mstnazma Akter,Operator,No shift assigned
+PIN009193,Mdjony,Jr. Q.I,No shift assigned
+PIN009203,Mstsumaiya,Asst. Operator,No shift assigned
+PIN009204,Mdminhaj Uddin,Asst. Operator,No shift assigned
+PIN009217,Sabbir Ahosan Ruman,Operator,No shift assigned
+PIN009223,Mdmizanur Rahman,Jr. Q.I,No shift assigned
+PIN009236,Shohag,Jr. Q.I,No shift assigned
+PIN009239,Mdshamim Ali,Cutterman,No shift assigned
+PIN009243,Silpi Akter,Asst. Operator,No shift assigned
+PIN009244,Sonali Rani Das,Hang Tagman,No shift assigned
+PIN009246,Msthamida,Polyman,No shift assigned
+PIN009247,Mdmizanur Rahman,Ironman,No shift assigned
+PIN009251,Shanaz,Operator,No shift assigned
+PIN009258,Mstnazma Khatun,Operator,No shift assigned
+PIN009259,Zahangir Alam,Quality Inspector,No shift assigned
+PIN009272,Sayim,Asst. Inputman,No shift assigned
+PIN009275,Mdemon Talukder,Asst. Operator,No shift assigned
+PIN009278,Mstruma Akter,Foldingman,No shift assigned
+PIN009285,Mdsaiful Islam Sakib,Asst. Operator,No shift assigned
+PIN009286,Mosharof Hossain,Packingman,No shift assigned
+PIN009289,Mdsani Miah,Jr. Operator,No shift assigned
+PIN009293,Hira Moni,Asst. Operator,No shift assigned
+PIN009294,Mstaruna Akter Khatun,Asst. Operator,No shift assigned
+PIN009299,Mdparanto Hossain,Asst. Operator,No shift assigned
+PIN009300,Mdmostofa Kamal,Ironman,No shift assigned
+PIN009313,Mintu Chandro Sarker,Asst. Cutterman,No shift assigned
+PIN009324,Mdasik Islam,Asst. Scissorman,No shift assigned
+PIN009325,Monirul Kha,Jr. OP. (Needle detector),No shift assigned
+PIN009328,Najmul Hossain,Jr. Spotman,No shift assigned
+PIN009329,Mstfiroza Khatun,Finishing Asst.,No shift assigned
+PIN009341,Sumi Akter,Asst. Operator,No shift assigned
+PIN009342,Rima,Asst. Operator,No shift assigned
+PIN009344,Mdraju,Asst. Operator,No shift assigned
+PIN009346,Mdnur Islam,Sr. Operator,No shift assigned
+PIN009352,Md:Shorifa,Operator,No shift assigned
+PIN009353,Msr:Mousumi Akhter,Asst. Operator,No shift assigned
+PIN009355,Mrs:Fatema Khatun,Asst. Operator,No shift assigned
+PIN009360,Md:Suleman Husen,Operator,No shift assigned
+PIN009361,Md:Kajol Miya,Sr. Operator,No shift assigned
+PIN009362,Md:Ratul Miya,Operator,No shift assigned
+PIN009365,Mrs:Saila Akhter,Jr. Operator,No shift assigned
+PIN009366,Hasan Haider,Jr. Operator,No shift assigned
+PIN009367,Md:Piyasuddin,Line Ironman,No shift assigned
+PIN009368,Maya Akhter,Asst. Operator,No shift assigned
+PIN009380,Mstsahida Akter,Jr. Operator,No shift assigned
+PIN009381,Bellal Husen Dulal,Scissorman,No shift assigned
+PIN009382,Atikur Rahman,Scissorman,No shift assigned
+PIN009392,Md:Humayun Kobir,Operator,No shift assigned
+PIN009395,Mrs:Hashi Akhter,Hang Tagman,No shift assigned
+PIN009398,Md:Sinbad,Jr. Operator,No shift assigned
+PIN009400,Md:Ashadul Islam,Jr. Operator,No shift assigned
+PIN009403,Mdanondho Miah,Jr. Operator,No shift assigned
+PIN009416,Md:Hedayetullah Fuad,Asst. Operator,No shift assigned
+PIN009417,Shakil Islam,Asst. Inputman,No shift assigned
+PIN009425,Md:Mehedi Hasan,Jr. Q.I,No shift assigned
+PIN009432,Md:Rana Sarkar,Jr. Q.I,No shift assigned
+PIN009433,Mst:Niyasha Akhter Jui,Asst. Operator,No shift assigned
+PIN009434,Md:All-Ameen,Jr. Q.I,No shift assigned
+PIN009438,Mst:Mitu Moni,Jr. Q.I,No shift assigned
+PIN009444,Suranjit,Ironman,No shift assigned
+PIN009448,Mst:Kona Begum,Operator,No shift assigned
+PIN009455,Nazmul Haque,Jr. Inputman,No shift assigned
+PIN009456,Mdsahadat Ansari,Asst. Operator,No shift assigned
+PIN009458,Lily Akter,Asst. Operator,No shift assigned
+PIN009459,Mst Shabnaz Akhter Sima,Asst. Operator,No shift assigned
+PIN009469,Asraful,Packingman,No shift assigned
+PIN009478,Msthabiba Sultana Rumi,Operator,No shift assigned
+PIN009480,Nobi Hossain,Asst. Operator,No shift assigned
+PIN009486,Sha Alam,Operator,No shift assigned
+PIN009487,Mdhafijur Rahman,Asst. Cutterman,No shift assigned
+PIN009488,Mstnodi Begum,Operator,No shift assigned
+PIN009489,Rofiqul Islam,Sr. Operator,No shift assigned
+PIN009490,Mdanisur Rahman,Jr. Operator,No shift assigned
+PIN009498,Airin Akter Asha,Quality Inspector,No shift assigned
+PIN009500,Mdjasim Uddin,Jr. Q.I,No shift assigned
+PIN009507,Mdsayed Khan Maruf,Asst. Inputman,No shift assigned
+PIN009508,Sabbir Hossain,Operator,No shift assigned
+PIN009513,Mstsorna Akter,Operator,No shift assigned
+PIN009519,Mdrobiul Islam,Finishing Asst.,No shift assigned
+PIN009527,Mdhannan Miah,Operator,No shift assigned
+PIN009533,Mdamjat Hossain,Operator,No shift assigned
+PIN009535,Mdosman Goni,Asst. Operator,No shift assigned
+PIN009539,Mstjosna Begum,Asst. Operator,No shift assigned
+PIN009544,Mdsohan Ahmed,Finishing Asst.,No shift assigned
+PIN009547,Mstsumona Khatun,Jr. Operator,No shift assigned
+PIN009568,Shanta Akter,Asst. Operator,No shift assigned
+PIN009572,Msttamjina Khatun,Operator,No shift assigned
+PIN009589,Mdibrahim Hossain,Asst. Operator,No shift assigned
+PIN009600,Mdmojnu Miah,Scissorman,No shift assigned
+PIN009601,Mdaminul Islam,Asst. Scissorman,No shift assigned
+PIN009603,Rohima Khatun,Operator,No shift assigned
+PIN009608,Sima,Operator,No shift assigned
+PIN009609,Sathi Akter,Finishing Asst.,No shift assigned
+PIN009616,Mstalpona Khatun,Operator,No shift assigned
+PIN009622,Mdsafin Sikder,Asst. Operator,No shift assigned
+PIN009624,Kohinur Akter,Finishing Asst.,No shift assigned
+PIN009625,Holuda Khatun,Jr. Operator,No shift assigned
+PIN009629,Mstsathi Akter,Operator,No shift assigned
+PIN009633,MST. LUCKY AKTER,Asst. Operator,No shift assigned
+PIN009634,Tania Akter,Asst. Operator,No shift assigned
+PIN009642,Abedha Khatun,Operator,No shift assigned
+PIN009652,Mdatik Miah,Operator,No shift assigned
+PIN009664,Jorna Rani,Operator,No shift assigned
+PIN009670,Fatema Akter,Operator,No shift assigned
+PIN009671,Mdnazmul Hossain,Jr. Inputman,No shift assigned
+PIN009679,Riyad,Asst. Operator,No shift assigned
+PIN009680,Mita Khatun,Asst. Operator,No shift assigned
+PIN009683,Mdzaman Hossain,Operator,No shift assigned
+PIN009686,Kamrunnahar,Finishing Asst.,No shift assigned
+PIN009689,Mdmonju Miah,Asst. Cutterman,No shift assigned
+PIN009698,Mst Rumaya Akther,Finishing Asst.,No shift assigned
+PIN009702,Mst Akashi Akter,Asst. Operator,No shift assigned
+PIN009703,Mst Mamtaj,Jr. Operator,No shift assigned
+PIN009706,Borsa Rani Sarker,Finishing Asst.,No shift assigned
+PIN009717,Md Rasel Sorif,Operator,No shift assigned
+PIN009725,Md Jahidul Islam,Jr. Scissorman,No shift assigned
+PIN009726,Md Khorshed Alam,Jr. Scissorman,No shift assigned
+PIN009735,Md Apple Mahmud,Sr. Q.I,No shift assigned
+PIN009749,Showrna Akter,Operator,No shift assigned
+PIN009751,Mst Sahayna Khatun,Operator,No shift assigned
+PIN009760,Md Rajon Ali,Asst. Operator,No shift assigned
+PIN009762,Mst Suborna Khatun,Foldingman,No shift assigned
+PIN009767,Afsana Begum,Asst. Operator,No shift assigned
+PIN009775,Aytul Islam Shakib,Packingman,No shift assigned
+PIN009796,Md Robin,Operator,No shift assigned
+PIN009828,Yeamin Hossain,Operator,No shift assigned
+PIN009883,Md Faruk Shake,Packingman,No shift assigned
+PIN009893,Mst Rojifa Begum,Operator,No shift assigned
+PIN009899,MST. NOPUR AKTER,Jr. Q.I,No shift assigned
+PIN009910,"MD. JAHANGIR ALAM ,",Operator,No shift assigned
+PIN009914,"MD. LION MIA ,",Packingman,No shift assigned
+PIN009930,"MD. JAHANGIR ALAM ,",Operator,No shift assigned
+PIN009941,"MST. ASMA AKTER,",Operator,No shift assigned
+PIN009962,MD. ROBIN MIA,Operator,No shift assigned
+PIN009969,SELINA AKTER,JR Operator,No shift assigned
+PIN009970,ALAMGIR HOSAIN,Jr. Operator,No shift assigned
+PIN009975,MD. ABDUL HAKIM,Ironman,No shift assigned
+PIN009976,MD. NASIR ALI,Ironman,No shift assigned
+PIN009981,MD. RAYHAN,Ironman,No shift assigned
+PIN009986,MD. HABIBUR RAHMAN,Operator,No shift assigned
+PIN009988,MD. ATIQUR RAHMAN,Ironman,No shift assigned
+PIN009990,MST. ANTORI,Asst. Operator,No shift assigned
+PIN009991,Priyanka Sarker Ripa,Asst. Operator,No shift assigned
+PIN009993,MST. LIMA AKTER,Asst. Operator,No shift assigned
+PIN009995,Mdatikur Rahman,Operator,No shift assigned
+PIN009996,SABINA AKTER,Quality Inspector,No shift assigned
+PIN009997,MD. HAFIZUR RAHMAN,Asst. Cutterman,No shift assigned
+PIN009998,Mdrezaul Karim,Operator,No shift assigned
+PIN009999,SWEETY AKTER,Asst. Operator,No shift assigned
+PIN010000,MD. JIBON MIA,Quality Inspector,No shift assigned
+PIN010001,RUMANA AKHTER,Jr. Q.I,No shift assigned
+PIN010003,LIPI RANI DAS,Quality Inspector,No shift assigned
+PIN010005,ALIM,Operator,No shift assigned
+PIN010011,MD. ASIF,Jr. Inputman,No shift assigned
+PIN010012,MST. RUNA AKTER,Asst. Operator,No shift assigned
+PIN010013,PAPIA AKTER,Asst. Operator,No shift assigned
+PIN010014,MD. TUHIN BABU,Asst. Operator,No shift assigned
+PIN010017,MD. NAKIB AHMED APON,Operator,No shift assigned
+PIN010018,SHILPI AKTER,Asst. Operator,No shift assigned
+PIN010019,MD. FARID HOSSAIN,Packingman,No shift assigned
+PIN010020,MST. LIMA,Foldingman,No shift assigned
+PIN010026,MD. RASHIDUL ISLAM,Quality Inspector,No shift assigned
+PIN010027,SHOMAN MANDAL,Jr. Q.I,No shift assigned
+PIN010029,MD. AKASH ALI,Asst. Operator,No shift assigned
+PIN010030,MST. PANNA AKTER,Asst. Operator,No shift assigned
+PIN010031,MST. AMENA KHATUN,Asst. Operator,No shift assigned
+PIN010032,MST. BAUTI AKTER,Asst. Operator,No shift assigned
+PIN010033,MD. RAHAMOT ALI RONY,Stickerman,No shift assigned
+PIN010034,UZZAL MIA,Asst. Operator,No shift assigned
+PIN010037,ANAMIKA RANI,Asst. Operator,No shift assigned
+PIN010039,MST. NUSRAT JAHAN AKHI,Asst. Operator,No shift assigned
+PIN010040,MD. JAMINUR ISLAM,Operator,No shift assigned
+PIN010042,FARUK MIA,Quality Inspector,No shift assigned
+PIN010044,MD. SIDRATUL MUNTAHAR,Packingman,No shift assigned
+PIN010045,MD. ALAM HOSSAIN,Operator,No shift assigned
+PIN010047,MD. ABDUL KAIUM,Asst. Operator,No shift assigned
+PIN010048,MD. ESRAFIL MIA,Operator,No shift assigned
+PIN010049,MRS. HASU BEGUM,Operator,No shift assigned
+PIN010050,MD. SHAHINUR,Operator,No shift assigned
+PIN010051,MD. SAYDULLAH,Operator,No shift assigned
+PIN010052,MD. SULTAN,Operator,No shift assigned
+PIN010053,OZIFA BEGUM,Operator,No shift assigned
+PIN010054,MD. RITON MIA,Operator,No shift assigned
+PIN010055,MD. RONI,Operator,No shift assigned
+PIN010056,BIBI KHODEJA,Operator,No shift assigned
+PIN010057,MRS. RUMA AKTHER,Asst. Operator,No shift assigned
+PIN010058,MD. FARHAT MIA,Quality Inspector,No shift assigned
+PIN010059,MST. SALMA AKTAR,Quality Inspector,No shift assigned
+PIN010061,MARUFA AKHTER SHANTONA,Operator,No shift assigned
+PIN010062,MST. RUMA BEGUM,Operator,No shift assigned
+PIN010063,MD. LIMON MIA,Operator,No shift assigned
+PIN010064,MD. MOBARAK HOSSAIN,Spotman,No shift assigned
+PIN010065,MD. SALIM HOSEN,Operator,No shift assigned
+PIN010067,TITHI RANI,Jr. Q.I,No shift assigned
+PIN010068,MD. RATAN HOSSAIN,Operator,No shift assigned
+PIN010069,RESHMA AKTER,Asst. Operator,No shift assigned
+PIN010072,MD. HASAN ALI,Jr. Operator,No shift assigned
+PIN010074,LOVELY AKTER,Asst. Operator,No shift assigned
+PIN010075,MD. TARIKUL ISLAM,Receiveman,No shift assigned
+PIN010076,MD. KHAIRUL ISLAM,Jr. Q.I,No shift assigned
+PIN010078,MST. RUNA AKTER,Quality Inspector,No shift assigned
+PIN010082,MST. LIMA AKTER,Finishing Asst.,No shift assigned
+PIN010083,MST. ASHA AKTER,Polyman,No shift assigned
+PIN010084,MST. SHAMIN AKTER,Polyman,No shift assigned
+PIN010086,MITHU,Receiveman,No shift assigned
+PIN010087,SAKIB HASAN,Operator,No shift assigned
+PIN010089,MD. GABED HOWLADER,Jr. Inputman,No shift assigned
+PIN010093,MD. WAJED ALI,Operator,No shift assigned
+PIN010094,ROMA AKTER,Operator,No shift assigned
+PIN010096,MST. SUMAIYA AKTHER,Quality Inspector,No shift assigned
+PIN010097,MST. MEHERIN,Jr. Q.I,No shift assigned
+PIN010098,MOST JOYTI AKTER,Quality Inspector,No shift assigned
+PIN010100,JOYNOB BIBI,Hang Tagman,No shift assigned
+PIN010102,MD. ARIFUR RAHMAN,Finishing Asst.,No shift assigned
+PIN010104,MD. IMRAN ALI,Asst. Operator,No shift assigned
+PIN010105,MAFUZA AKTER,Asst. Operator,No shift assigned
+PIN010107,MD. SHA ALOM,Jr. Scissorman,No shift assigned
+PIN010109,MST. MACKJUBA KHATUN,Quality Inspector,No shift assigned
+PIN010110,MST. SHAPLA,Asst. Operator,No shift assigned
+PIN010111,RUNA RANI,Asst. Operator,No shift assigned
+PIN010112,MD. SHAKIL ISLAM SHAMIM,Quality Inspector,No shift assigned
+PIN010114,HRIDAY MIA,Operator,No shift assigned
+PIN010116,MD. MARUF HOSAN,Operator,No shift assigned
+PIN010120,MD. ATIKUR RAHMAN,Packingman,No shift assigned
+PIN010121,MD. RAKIBUL ISLAM RAKIB,Operator,No shift assigned
+PIN010122,SUBORNA RANI BO,Finishing Asst.,No shift assigned
+PIN010123,MST. JOSNA BEGUM,Operator,No shift assigned
+PIN010126,MD. SHAMIM HOSSAIN,Jr. Q.I,No shift assigned
+PIN010127,MST. RUPSANA KHATUN,Operator,No shift assigned
+PIN010130,MD. AL AMIN,Operator,No shift assigned
+PIN010131,SAHIDA BEGUM,Finishing Asst.,No shift assigned
+PIN010132,DIP MOULIK,Finishing Asst.,No shift assigned
+PIN010133,MD. JAHANGIR ALAM,Jr. Packingman,No shift assigned
+PIN010134,MD. SYFUL ISLAM,Jr. Q.I,No shift assigned
+PIN010135,FARZANA AKTER JOSNA,Jr. Q.I,No shift assigned
+PIN010140,MD. TORIKUL ISLAM,Finishing Asst.,No shift assigned
+PS0831,AKASH TALUKDER,Sampleman,No shift assigned
+PS0833,MD. IQBAL KHAN,Manager,No shift assigned
+PS0834,MOHAMMAD ULLA,Mechanic,No shift assigned
+SEC0021,Md Abdul Hamid,Security Supervisor,No shift assigned
+SEC0023,Hasnain Mahfuz,Jnr. Security,No shift assigned
+SG0005,Suman Chandra Sarker,Security Guard,No shift assigned
+SG0008,Aytul Haque,Security Guard,No shift assigned
+SG0011,Md Serazul Islam,Security Guard,No shift assigned
+SG0029,Md Mahabur Rahman,Jnr. Security,No shift assigned
+SG0030,Noyon Kumar Pal,Jnr. Security,No shift assigned
+SG0037,Md Aroj Ali,Jnr. Security,No shift assigned
+SG0042,Md Mostofa,Jnr. Security,No shift assigned
+SG0043,Md Hazrat Ali,Jnr. Security,No shift assigned
+SG0044,Md Kamal Miah,Security,No shift assigned
+SG0045,Md Naser Uddin,Jnr. Security,No shift assigned
+SG0046,Mst Sahena Begum,Jnr. Security,No shift assigned
+SG0048,Md Robiul Karim,Jnr. Security,No shift assigned
+SG0050,Abdul Kaium,Jnr. Security,No shift assigned
+SG0051,Md Hasan Ali,Jnr. Security,No shift assigned
+SG0052,Md Alamgir,Jnr. Security,No shift assigned
+SG0057,Lutfor Rahman,Jnr. Security,No shift assigned
+SG0058,Md Golam Robbani,Jnr. Security,No shift assigned
+SG0059,Md Asraful Islam,Jnr. Security,No shift assigned
+SG0060,Md Taizul Islam,Jnr. Security,No shift assigned
+SG0061,Mst Asma Begum,Jnr. Security,No shift assigned
+SG0062,Taslima Begum,Jnr. Security,No shift assigned
+SG0064,Md Kamal Miah,Jnr. Security,No shift assigned
+SG0067,Md Ashraf Ali Baperi,Jnr. Security,No shift assigned
+SG0068,Mst Parul Akter,Jnr. Security,No shift assigned
+SG0069,Md Hamidul Islam,Supervisor,No shift assigned
+SG0070,Md Momin Uddin,Jnr. Security,No shift assigned
+SG0072,Sano,Jnr. Security,No shift assigned
+SG0073,Mst Mani Khatun,Jnr. Security,No shift assigned
+SG0074,Mst Morjina Khatun,Jnr. Security,No shift assigned
+SG0076,Md Kamal Hossain,Jnr. Security,No shift assigned
+SG0077,Md Jillur Rahman,Jnr. Security,No shift assigned
+SG0078,Md Chan Miah,Jnr. Security,No shift assigned
+SG0080,Md Abdur Rashid Khan,Jnr. Security,No shift assigned
+SG0081,Sree Komol Chondro Pal,Jnr. Security,No shift assigned
+SG0082,Sohidul Islam,Jnr. Security,No shift assigned
+SG0083,Md Josim,Jnr. Security,No shift assigned
+SG0084,Md Sujon Mia,Jnr. Security,No shift assigned
+SG0085,Johirul Islam,Jnr. Security,No shift assigned
+SG0086,Kazal Kumar Pal,Jnr. Security,No shift assigned
+SG0087,Md Anamul Haque,Jnr. Security,No shift assigned
+SG0088,Md Mojammel Haque,Jnr. Security,No shift assigned
+SG0089,Md Nurul Huq,Jnr. Security,No shift assigned
+SG0090,Md Motin Mia,Jnr. Security,No shift assigned
+SG0091,Md Afzal Hossain,Jnr. Security,No shift assigned
+SG0092,Md Abdul Aziz,Jnr. Security,No shift assigned
+SG0093,Rahadul Hasan Rahad,Jnr. Security,No shift assigned
+SG0095,Md Mehedi Hasan,Jnr. Security,No shift assigned
+SG0096,Noresh Chondro Sarker,Jnr. Security,No shift assigned
+SG0099,Shohid,Jnr. Security,No shift assigned
+SG0101,Md Hafiz Uddin,Jnr. Security,No shift assigned
+SG0102,Joyonto Kumar,Security Guard,No shift assigned
+SG0104,Rabeya Begum,Checker,No shift assigned
+SG0105,Rabiya Begum,Checker,No shift assigned
+SG0113,Md Selim Mollik,Jnr. Security,No shift assigned
+SG0114,Md Oyhiduzzaman Oyhid,Jnr. Security,No shift assigned
+SG0115,Md Omar Faruk,Jnr. Security,No shift assigned
+SG0116,Md Zahangir Alam,Jnr. Security,No shift assigned
+SG0117,Md Abdus Salam,Jnr. Security,No shift assigned
+SG0118,Md Rana Munshi,Jnr. Security,No shift assigned
+SG0119,Md Sakil Ahmed,Security Guard,No shift assigned
+SG0120,Md Habibullah,Security Guard,No shift assigned
+SG0121,Md Fezoz Hossain,Security Guard,No shift assigned
+SG0122,Md Ukil Uddin,Security Guard,No shift assigned
+SG0123,Md Rezaul Karim,Security Supervisor,No shift assigned
+SG0124,Munni Akter,Checker,No shift assigned
+SG0125,Mst Jesmin Nahar,Checker,No shift assigned
+SG0126,Md Abu Said,Security Guard,No shift assigned
+SG0127,Md Tanvir Rana,Security Guard,No shift assigned
+SG0128,Rakibul Islam,Security Guard,No shift assigned
+SG0129,Md Ahiduzzaman,Security Guard,No shift assigned

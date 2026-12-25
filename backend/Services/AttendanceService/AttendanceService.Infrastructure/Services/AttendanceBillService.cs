@@ -19,9 +19,6 @@ public sealed class AttendanceBillService(
     IBillRateProvider? rateProvider = null,
     IPayrollLockQuery? payrollLocks = null) : IAttendanceBillService
 {
-    /// <summary>Night bill: out punch at or after this time on the attendance day (an out after midnight also counts).</summary>
-    public static readonly TimeSpan NightBillCutoff = new(20, 0, 0);
-
     private static readonly string[] MonthlyBillTypes = ["Night", "Holiday"];
 
     private const decimal DefaultTiffinAmount = 30m;
@@ -33,6 +30,40 @@ public sealed class AttendanceBillService(
         var card = await RatesAsync(query.CompanyId, query.FromDate, cancellationToken);
         return ToResponse(records) with { PayMode = card.PayModeFor(NormalizeType(billType)) };
     }
+
+    public async Task<BillSettingsDto> GetSettingsAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        var row = await db.AttendanceBillSettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, cancellationToken);
+        return row is null
+            ? new BillSettingsDto(companyId, FormatTime(AttendanceBillSetting.DefaultNightBillCutoff))
+            : ToDto(row);
+    }
+
+    public async Task<BillSettingsDto> UpdateSettingsAsync(UpdateBillSettingsRequest request, string? updatedBy, CancellationToken cancellationToken = default)
+    {
+        // A morning time would count from the start of the attendance day and give everyone a night bill.
+        if (!TimeOnly.TryParseExact(request.NightBillCutoff, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var cutoff)
+            || cutoff.Hour < 12)
+            throw new Erp.BuildingBlocks.SharedKernel.BusinessRuleException("INVALID_NIGHT_BILL_CUTOFF",
+                "Enter the night bill cut-off as a time from 12:00 to 23:59.");
+
+        var row = await db.AttendanceBillSettings.FirstOrDefaultAsync(s => s.CompanyId == request.CompanyId, cancellationToken);
+        if (row is null)
+        {
+            row = new AttendanceBillSetting { CompanyId = request.CompanyId };
+            db.AttendanceBillSettings.Add(row);
+        }
+        row.NightBillCutoff = cutoff;
+        row.UpdatedBy = updatedBy;
+        row.UpdatedAt = Erp.BuildingBlocks.SharedKernel.BusinessTime.Now;
+        await db.SaveChangesAsync(cancellationToken);
+        return ToDto(row);
+    }
+
+    private static BillSettingsDto ToDto(AttendanceBillSetting s) =>
+        new(s.CompanyId, FormatTime(s.NightBillCutoff), s.UpdatedBy, s.UpdatedAt);
+
+    private static string FormatTime(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     public async Task<int> ProcessAsync(string billType, ProcessBillsRequest request, CancellationToken cancellationToken = default)
     {
@@ -84,12 +115,17 @@ public sealed class AttendanceBillService(
             return card;
         }
 
+        var nightCutoff = (await db.AttendanceBillSettings.AsNoTracking()
+            .Where(s => s.CompanyId == request.CompanyId)
+            .Select(s => (TimeOnly?)s.NightBillCutoff)
+            .FirstOrDefaultAsync(cancellationToken) ?? AttendanceBillSetting.DefaultNightBillCutoff).ToTimeSpan();
+
         var created = 0;
         foreach (var row in attendances)
         {
             if (!employeeIds.Contains(row.EmployeeId) || !profiles.TryGetValue(row.EmployeeId, out var profile)) continue;
 
-            var (include, amount, tiffinCount) = EvaluateRow(type, row);
+            var (include, amount, tiffinCount) = EvaluateRow(type, row, nightCutoff);
             if (!include) continue;
             if (type is "Night" or "Holiday")
             {
@@ -305,13 +341,13 @@ public sealed class AttendanceBillService(
         return new BillResponseDto(summary, dtos);
     }
 
-    private static (bool Include, decimal Amount, int TiffinCount) EvaluateRow(string billType, DailyAttendance row)
+    private static (bool Include, decimal Amount, int TiffinCount) EvaluateRow(string billType, DailyAttendance row, TimeSpan nightCutoff)
     {
         return billType switch
         {
             // Worked into the night: out at or after the cut-off on the attendance day, or any out on a later day.
             "Night" when AttendanceReportHelper.IsPresent(row.Status) && row.OutTime.HasValue
-                         && row.OutTime.Value >= row.AttendanceDate.Date + NightBillCutoff =>
+                         && row.OutTime.Value >= row.AttendanceDate.Date + nightCutoff =>
                 (true, BillRateCard.Defaults.NightRate, 0),
             "Tiffin" when AttendanceReportHelper.IsPresent(row.Status) =>
                 (true, DefaultTiffinAmount, 1),

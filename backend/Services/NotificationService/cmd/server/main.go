@@ -21,6 +21,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("config error: %v", err)
 	}
+	if err := cfg.CheckSigningKey(gin.Mode() == gin.ReleaseMode); err != nil {
+		log.Fatalf("config error: %v", err)
+	}
 
 	database, err := db.Open(cfg.ConnectionString)
 	if err != nil {
@@ -45,12 +48,19 @@ func main() {
 
 	r := gin.Default()
 
-	// CORS — allow same origins as Platform.Host
+	// CORS: browsers normally reach this service same-origin through Platform.Host, so only the
+	// configured origins (NOTIFICATION_ALLOWED_ORIGINS, comma-separated) get CORS headers.
+	allowed := cfg.AllowedOriginSet()
 	r.Use(func(c *gin.Context) {
-		c.Header("Access-Control-Allow-Origin", c.GetHeader("Origin"))
-		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Company-Id, X-Tenant-Id")
-		c.Header("Access-Control-Allow-Credentials", "true")
+		if origin := c.GetHeader("Origin"); origin != "" {
+			if _, ok := allowed[strings.TrimRight(origin, "/")]; ok {
+				c.Header("Access-Control-Allow-Origin", origin)
+				c.Header("Vary", "Origin")
+				c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+				c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Company-Id, X-Tenant-Id")
+				c.Header("Access-Control-Allow-Credentials", "true")
+			}
+		}
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)
 			return
@@ -75,21 +85,7 @@ func main() {
 	auth := middleware.JWTAuth(cfg.Jwt.SigningKey, cfg.Jwt.Issuer, cfg.Jwt.Audience)
 
 	v1 := r.Group("/api/v1/notification", auth)
-	{
-		v1.POST("/send", notifHandler.Send)
-		v1.GET("/recipient/:recipientId", notifHandler.ListByRecipient)
-		v1.PUT("/:id/read", notifHandler.MarkRead)
-		v1.DELETE("/:id", notifHandler.Delete)
-		v1.GET("/unread-count/:recipientId", notifHandler.UnreadCount)
-
-		// SSE — real-time stream
-		v1.GET("/stream/:recipientId", streamHandler.Stream)
-
-		// Templates
-		v1.GET("/templates", tmplHandler.List)
-		v1.GET("/templates/:id", tmplHandler.GetByID)
-		v1.POST("/templates", tmplHandler.Create)
-	}
+	registerRoutes(v1, notifHandler, streamHandler, tmplHandler)
 
 	host := strings.TrimSpace(os.Getenv("NOTIFICATION_HOST"))
 	if host == "" {
@@ -102,4 +98,27 @@ func main() {
 	if err := r.Run(addr); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
+}
+
+// registerRoutes wires the API. Every route needs a valid sign-in; the signed-in user only ever sees,
+// reads or deletes their own notifications. Sending and creating templates need an admin role.
+func registerRoutes(v1 *gin.RouterGroup, n *handlers.NotificationHandler, s *handlers.StreamHandler, t *handlers.TemplateHandler) {
+	// The signed-in user's own notifications.
+	v1.GET("/me", n.ListMine)
+	v1.GET("/me/unread-count", n.UnreadCountMine)
+	v1.PUT("/me/read-all", n.MarkAllRead)
+	v1.GET("/me/stream", s.StreamMine)
+	v1.PUT("/:id/read", n.MarkRead)
+	v1.DELETE("/:id", n.Delete)
+
+	// Older paths, kept for existing clients; the id must be the signed-in user's.
+	v1.GET("/recipient/:recipientId", n.ListByRecipient)
+	v1.GET("/unread-count/:recipientId", n.UnreadCount)
+	v1.GET("/stream/:recipientId", s.Stream)
+
+	v1.POST("/send", middleware.RequireRole(handlers.SenderRoles...), n.Send)
+
+	v1.GET("/templates", t.List)
+	v1.GET("/templates/:id", t.GetByID)
+	v1.POST("/templates", middleware.RequireRole(handlers.TemplateAdminRoles...), t.Create)
 }

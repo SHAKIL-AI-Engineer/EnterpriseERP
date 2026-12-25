@@ -14,6 +14,9 @@ namespace PayrollService.Api.Controllers;
 [Route("api/v1/payroll/export")]
 public sealed class PayrollExportsController(IMediator mediator, IReportExportClient exporter) : ControllerBase
 {
+    /// <summary>Compliance users see overtime capped at 2 hours per day in exports too.</summary>
+    private bool IsCompliance => User.IsInRole("Compliance");
+
     [HttpGet("salary-sheet")]
     [Authorize(Policy = PayrollPermissions.SalarySheetView)]
     public async Task<IActionResult> SalarySheetCsv(
@@ -40,7 +43,7 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         CancellationToken cancellationToken = default)
     {
         var response = await mediator.Send(new GetSalarySheetQuery(
-            companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm), cancellationToken);
+            companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm, IsCompliance), cancellationToken);
         if (!response.Success || response.Data is null)
             return BadRequest(response);
 
@@ -330,7 +333,7 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         string format,
         CancellationToken cancellationToken = default)
     {
-        var response = await mediator.Send(new GetEmployeePayrollQuery(companyId, yearNo, monthNo, null), cancellationToken);
+        var response = await mediator.Send(new GetEmployeePayrollQuery(companyId, yearNo, monthNo, null, IsCompliance: IsCompliance), cancellationToken);
         if (!response.Success || response.Data is null)
             return BadRequest(response);
 
@@ -374,7 +377,7 @@ public sealed class PayrollExportsController(IMediator mediator, IReportExportCl
         CancellationToken cancellationToken)
     {
         var response = await mediator.Send(new GetSalarySheetQuery(
-            companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm), cancellationToken);
+            companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm, IsCompliance), cancellationToken);
         if (!response.Success || response.Data is null)
             return BadRequest(response);
 

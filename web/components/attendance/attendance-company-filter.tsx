@@ -17,7 +17,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { MonthYearSelect } from "@/components/month-year-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { organogramService, type Department, type Section, type Designation } from "@/lib/services/organogram";
+import { organogramService, type Department, type Section, type Designation, type Group } from "@/lib/services/organogram";
 import { type AttendanceQuery } from "@/lib/services/attendance-api";
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,9 @@ interface AttendanceCompanyFilterProps {
   showDate?: boolean;
   showDateRange?: boolean;
   showMonth?: boolean;
+  showGroup?: boolean;
+  /** In time missing / Out time missing. */
+  showMissingType?: boolean;
   isLoading?: boolean;
 }
 
@@ -53,6 +56,8 @@ export function AttendanceCompanyFilter({
   showDate = true,
   showDateRange = false,
   showMonth = false,
+  showGroup = false,
+  showMissingType = false,
   isLoading = false,
 }: AttendanceCompanyFilterProps) {
   const { companies, isCompanyLocked, defaultCompany, loading: companiesLoading } =
@@ -74,6 +79,21 @@ export function AttendanceCompanyFilter({
   const [departments, setDepartments] = React.useState<Department[]>([]);
   const [sections, setSections] = React.useState<Section[]>([]);
   const [designations, setDesignations] = React.useState<Designation[]>([]);
+  const [groups, setGroups] = React.useState<Group[]>([]);
+  const [groupEntityId, setGroupEntityId] = React.useState("");
+  const [missingType, setMissingType] = React.useState<AttendanceQuery["missingType"]>();
+  const groupCompanyId = showGroup ? companies.find((c) => c.entityId === companyEntityId)?.id : undefined;
+
+  React.useEffect(() => {
+    setGroups([]);
+    if (groupCompanyId === undefined) return;
+    let alive = true;
+    organogramService.getGroups({ companyId: groupCompanyId }).then((g) => alive && setGroups(g)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [groupCompanyId]);
+
   React.useEffect(() => {
     if (companiesLoading || !defaultCompany) return;
     setCompanyEntityId((current) => current || defaultCompany.entityId);
@@ -119,6 +139,8 @@ export function AttendanceCompanyFilter({
         departmentId: departmentEntityId || undefined,
         sectionId: sectionEntityId || undefined,
         designationId: designationEntityId || undefined,
+        groupId: groupEntityId || undefined,
+        missingType,
         searchTerm: searchTerm.trim() || undefined,
       },
       legacy: {
@@ -135,9 +157,11 @@ export function AttendanceCompanyFilter({
     departmentEntityId,
     designationEntityId,
     endDate,
+    groupEntityId,
     legacyDeptId,
     legacyDesigId,
     legacySectionId,
+    missingType,
     onFilterChange,
     searchTerm,
     sectionEntityId,
@@ -166,6 +190,8 @@ export function AttendanceCompanyFilter({
     setDepartmentEntityId("");
     setSectionEntityId("");
     setDesignationEntityId("");
+    setGroupEntityId("");
+    setMissingType(undefined);
     setLegacyDeptId(undefined);
     setLegacySectionId(undefined);
     setLegacyDesigId(undefined);
@@ -242,7 +268,10 @@ export function AttendanceCompanyFilter({
             <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Company</Label>
             <NativeSelect
               value={companyEntityId || "all"}
-              onChange={(e) => setCompanyEntityId(e.target.value === "all" ? "" : e.target.value)}
+              onChange={(e) => {
+                setCompanyEntityId(e.target.value === "all" ? "" : e.target.value);
+                setGroupEntityId("");
+              }}
               className="h-10 rounded-xl"
               disabled={isCompanyDisabled}
             >
@@ -344,6 +373,42 @@ export function AttendanceCompanyFilter({
               ))}
             </NativeSelect>
           </div>
+
+          {showGroup && (
+            <div className="space-y-2">
+              <Label htmlFor="attendance-group" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Group</Label>
+              <NativeSelect
+                id="attendance-group"
+                value={groupEntityId}
+                onChange={(e) => setGroupEntityId(e.target.value)}
+                className="h-10 rounded-xl"
+                disabled={!companyEntityId}
+              >
+                <option value="">Every Group</option>
+                {groups.map((g) => (
+                  <option key={g.entityId} value={g.entityId}>
+                    {g.nameEn}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+
+          {showMissingType && (
+            <div className="space-y-2">
+              <Label htmlFor="attendance-missing" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Missing Punch</Label>
+              <NativeSelect
+                id="attendance-missing"
+                value={missingType ?? ""}
+                onChange={(e) => setMissingType((e.target.value || undefined) as AttendanceQuery["missingType"])}
+                className="h-10 rounded-xl"
+              >
+                <option value="">In or Out missing</option>
+                <option value="InTime">In Time missing</option>
+                <option value="OutTime">Out Time missing</option>
+              </NativeSelect>
+            </div>
+          )}
 
           <div className="space-y-2 lg:col-span-2">
             <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Search</Label>

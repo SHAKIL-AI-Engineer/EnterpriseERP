@@ -55,6 +55,7 @@ public sealed class ProcessDailyAttendanceRangeHandler(
         var skippedLockedCount = 0;
         var failedDays = 0;
 
+        var run = new DailyProcessRun(start, end);
         for (var day = start; day <= end; day = day.AddDays(1))
         {
             try
@@ -63,7 +64,9 @@ public sealed class ProcessDailyAttendanceRangeHandler(
                     request.CompanyId,
                     day,
                     request.EmployeeIDs,
-                    cancellationToken);
+                    cancellationToken,
+                    run);
+                ForgetSavedDay(batch);
                 daysProcessed++;
                 recordsProcessed += result.RecordsProcessed;
                 presentCount += result.PresentCount;
@@ -120,6 +123,26 @@ public sealed class ProcessDailyAttendanceRangeHandler(
             skippedLockedCount,
             batch.Id,
             errors);
+    }
+
+    /// <summary>
+    /// Stops tracking the saved day. Otherwise every later save would re-check all rows of the days before it,
+    /// and a long range would get slower with each day.
+    /// </summary>
+    private void ForgetSavedDay(AttendanceProcessBatch batch)
+    {
+        if (db is not DbContext ef)
+        {
+            return;
+        }
+
+        foreach (var entry in ef.ChangeTracker.Entries().ToList())
+        {
+            if (!ReferenceEquals(entry.Entity, batch) && entry.Entity is not AttendanceProcessError)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
     }
 
     /// <summary>Drops the failed day's unsaved inserts, edits and deletes; keeps the batch and earlier error rows.</summary>

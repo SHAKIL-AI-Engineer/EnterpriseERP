@@ -19,6 +19,7 @@ namespace PayrollService.Api.Controllers;
 public sealed class PayrollHrOpsController(IMediator mediator) : ControllerBase
 {
     private Guid? UserId => Guid.TryParse(User.FindFirstValue("sub"), out var id) ? id : null;
+    private bool IsCompliance => User.IsInRole("Compliance");
 
     private static IActionResult Result<T>(ControllerBase c, ApiResponse<T> r) => r.Success ? c.Ok(r) : c.BadRequest(r);
 
@@ -33,13 +34,13 @@ public sealed class PayrollHrOpsController(IMediator mediator) : ControllerBase
         [FromQuery] string? method, [FromQuery] int graceMinutes = 0, [FromQuery] decimal ratePerMinute = 0,
         [FromQuery] string? department = null, [FromQuery] string? search = null) =>
         Result(this, await mediator.Send(new GetSalarySheetQuery(companyId, year, month,
-            HrOpsRule(method, graceMinutes, ratePerMinute), department, search)));
+            HrOpsRule(method, graceMinutes, ratePerMinute), department, search, IsCompliance)));
 
     /// <summary>Department-wise totals of the processed month.</summary>
     [HttpGet("top-sheet")]
     [Authorize(Policy = PayrollPermissions.SalarySheetView)]
     public async Task<IActionResult> TopSheet([FromQuery] Guid companyId, [FromQuery] int year, [FromQuery] int month) =>
-        Result(this, await mediator.Send(new GetTopSheetQuery(companyId, year, month)));
+        Result(this, await mediator.Send(new GetTopSheetQuery(companyId, year, month, IsCompliance)));
 
     // ---- Early deduction -------------------------------------------------------------
 

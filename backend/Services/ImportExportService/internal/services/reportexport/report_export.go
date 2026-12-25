@@ -127,17 +127,7 @@ func BuildXLSXWithOptions(letterhead ReportLetterhead, columns []string, rows []
 		TopLeftCell: fmt.Sprintf("A%d", headerRow+1),
 		ActivePane:  "bottomLeft",
 	})
-	orientation := "landscape"
-	if len(columns) <= 6 {
-		orientation = "portrait"
-	}
-	_ = f.SetPageLayout(sheet, &excelize.PageLayoutOptions{
-		Orientation: &orientation,
-	})
-	leftM, rightM, topM, bottomM, headerM, footerM := 0.3, 0.3, 0.5, 0.5, 0.2, 0.2
-	_ = f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{
-		Left: &leftM, Right: &rightM, Top: &topM, Bottom: &bottomM, Header: &headerM, Footer: &footerM,
-	})
+	applyExcelPageSetup(f, sheet, isPortrait(meta, len(columns)), headerRow)
 
 	var buf bytes.Buffer
 	if err := f.Write(&buf); err != nil {
@@ -264,12 +254,20 @@ func BuildPDFWithOptions(letterhead ReportLetterhead, columns []string, rows [][
 	displayMeta := filterMetaForDisplay(meta)
 
 	orientation := "L"
-	if len(columns) <= 6 {
+	if isPortrait(meta, len(columns)) {
 		orientation = "P"
 	}
 	pdf := gofpdf.New(orientation, "mm", "A4", "")
 	pdf.SetMargins(10, 12, 10)
 	pdf.SetAutoPageBreak(true, 14)
+	pdf.AliasNbPages("{nb}")
+	generated := time.Now().Format("2006-01-02 15:04")
+	pdf.SetFooterFunc(func() {
+		pdf.SetY(-10)
+		pdf.SetFont("Helvetica", "I", 8)
+		pdf.SetTextColor(107, 114, 128)
+		pdf.CellFormat(0, 8, fmt.Sprintf("Generated %s  |  Page %d of {nb}", generated, pdf.PageNo()), "", 0, "C", false, 0, "")
+	})
 	pdf.AddPage()
 
 	writePDFLetterhead(pdf, letterhead)
@@ -367,10 +365,6 @@ func BuildPDFWithOptions(letterhead ReportLetterhead, columns []string, rows [][
 		pdf.CellFormat(0, 5, fmt.Sprintf("Showing first %d of %d rows. Export to Excel for full data or narrow filters.", maxRows, len(rows)), "", 1, "L", false, 0, "")
 	}
 
-	pdf.SetY(-10)
-	pdf.SetFont("Helvetica", "I", 8)
-	pdf.CellFormat(0, 8, fmt.Sprintf("Generated %s  |  Page %d", time.Now().Format("2006-01-02 15:04"), pdf.PageNo()), "", 0, "C", false, 0, "")
-
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {
 		return nil, err
@@ -427,7 +421,7 @@ func isExcludedMetaKey(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
 	case "sheetname", "companyid", "company", "totalcolumns",
 		"fromdate", "todate", "date", "generatedat",
-		"departmentid", "sectionid", "designationid", "employeeid", "search":
+		"departmentid", "sectionid", "designationid", "employeeid", "search", "orientation":
 		return true
 	default:
 		return false

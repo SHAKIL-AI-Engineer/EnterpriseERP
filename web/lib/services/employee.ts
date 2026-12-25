@@ -160,6 +160,10 @@ function mapHrListItemToMini(row: HrEmployeeListItem): EmployeeMini {
     employeeId: row.employeeID,
     punchNumber: row.punchNumber,
     fullNameEn: row.fullName,
+    departmentName: row.departmentName ?? undefined,
+    designationName: row.designationName ?? undefined,
+    joinDate: row.joinDate,
+    separationDate: row.separationDate,
   };
 }
 
@@ -495,6 +499,15 @@ async function resolveWorkLocation(
   return trimmed || undefined;
 }
 
+/** A new employee's placement starts on joining; a later change starts today, never before the placement it replaces. */
+function placementStartDate(joinDate?: string, currentSince?: string): string {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (!currentSince) return joinDate || today;
+  const since = currentSince.slice(0, 10);
+  return since > today ? since : today;
+}
+
 async function syncEmployeePlacement(
   employeeId: string,
   data: CreateEmployeeDto,
@@ -533,8 +546,12 @@ async function syncEmployeePlacement(
     sectionId: data.sectionId,
     designationId: data.designationId,
     groupGuid: nextGroupGuid,
+    // This call replaces the whole placement, so what the form doesn't edit must be sent back unchanged.
+    gradeId: data.gradeId || currentJob?.gradeId || undefined,
+    supervisorId: currentJob?.supervisorId || undefined,
     workLocation,
-    effectiveFrom: data.joinDate || new Date().toISOString(),
+    reason: existing ? "Changed in the employee form" : undefined,
+    effectiveFrom: placementStartDate(data.joinDate, currentJob?.effectiveFrom),
     companyId: data.companyId,
   });
 }
@@ -672,6 +689,46 @@ async function syncEmployeeSubResources(
   }
 }
 
+/** Filters on the employee's current job and regular shift. Legacy ids are resolved to what the API expects. */
+export type EmployeePlacementFilters = {
+  groupId?: number;
+  /** Needs sectionId: lines belong to a section. */
+  lineId?: number;
+  /** Regular shift. */
+  shiftId?: number;
+  /** Only employees without a regular shift. */
+  withoutShift?: boolean;
+};
+
+type ResolvedPlacementFilters = { groupId?: string; line?: string; shiftId?: string; withoutShift?: boolean };
+
+/** Throws when a chosen filter can't be resolved, so a filter is never silently ignored. */
+async function resolvePlacementFilters(
+  params?: EmployeePlacementFilters & { companyId?: number; sectionId?: number },
+): Promise<ResolvedPlacementFilters> {
+  const out: ResolvedPlacementFilters = {};
+  if (params?.groupId !== undefined) {
+    out.groupId = await resolveGroupGuid(params.groupId, params.companyId);
+    if (!out.groupId) throw new Error("The chosen group was not found.");
+  }
+  if (params?.lineId !== undefined) {
+    const lines =
+      params.sectionId === undefined
+        ? []
+        : await organogramService.getLines({ sectionId: params.sectionId });
+    out.line = lines.find((l) => l.id === params.lineId)?.nameEn;
+    if (!out.line) throw new Error("The chosen line was not found.");
+  }
+  if (params?.withoutShift) {
+    out.withoutShift = true;
+  } else if (params?.shiftId !== undefined) {
+    const shifts = await organogramService.getShifts({ companyId: params.companyId });
+    out.shiftId = shifts.find((s) => s.id === params.shiftId)?.entityId;
+    if (!out.shiftId) throw new Error("The chosen shift was not found.");
+  }
+  return out;
+}
+
 function needsManpowerListApi(params?: {
   sectionId?: number;
   designationId?: number;
@@ -704,10 +761,13 @@ async function fetchHrEmployeesPage(params?: {
   designationId?: number;
   joinDateFrom?: string;
   joinDateTo?: string;
+  /** With employedTo: only people employed on at least one day of the period (joining date to last working day). */
+  employedFrom?: string;
+  employedTo?: string;
   status?: string;
   gender?: string;
   religion?: string;
-}): Promise<PagedResult<HrEmployeeListItem>> {
+} & EmployeePlacementFilters): Promise<PagedResult<HrEmployeeListItem>> {
   const companyGuid =
     params?.companyEntityId ??
     (await resolveCompanyGuid(params?.companyId));
@@ -720,6 +780,8 @@ async function fetchHrEmployeesPage(params?: {
   const designationGuid = params?.designationId
     ? await resolveDesignationGuid(params.designationId)
     : undefined;
+
+  const placement = await resolvePlacementFilters(params);
 
   const response = await api.get("hr/Employees", {
     params: {
@@ -736,8 +798,11 @@ async function fetchHrEmployeesPage(params?: {
           departmentId: departmentGuid,
           sectionId: sectionGuid,
           designationId: designationGuid,
+          ...placement,
           joinDateFrom: params?.joinDateFrom,
           joinDateTo: params?.joinDateTo,
+          employedFrom: params?.employedFrom,
+          employedTo: params?.employedTo,
           status:
             params?.status && params.status.toLowerCase() !== "all"
               ? params.status
@@ -997,7 +1062,7 @@ export interface SummaryItem {
   percentage: number;
 }
 
-export type ManpowerFilterParams = {
+export type ManpowerFilterParams = EmployeePlacementFilters & {
   departmentId?: number;
   sectionId?: number;
   designationId?: number;
@@ -1025,7 +1090,6 @@ async function buildManpowerQueryParams(
   params?: ManpowerFilterParams,
   options?: {
     paging?: boolean;
-    summary?: boolean;
     page?: number;
     pageSize?: number;
     getAll?: boolean;
@@ -1092,14 +1156,14 @@ async function buildManpowerQueryParams(
     query.religion = params.religion;
   }
 
-  if (options?.summary) {
-    if (params?.joinDateFrom) {
-      query.joinDateFrom = params.joinDateFrom;
-    }
-    if (params?.joinDateTo) {
-      query.joinDateTo = params.joinDateTo;
-    }
+  if (params?.joinDateFrom) {
+    query.joinDateFrom = params.joinDateFrom;
   }
+  if (params?.joinDateTo) {
+    query.joinDateTo = params.joinDateTo;
+  }
+
+  Object.assign(query, await resolvePlacementFilters(params));
 
   return query;
 }
@@ -1121,6 +1185,9 @@ export interface EmployeeMini {
   lineName?: string;
   shiftName?: string;
   groupName?: string;
+  joinDate?: string;
+  /** Last working day of a final separation. */
+  separationDate?: string | null;
 }
 
 export interface EmployeeSimple {
@@ -1169,8 +1236,8 @@ export const employeeService = {
     designationId?: number;
     lineId?: number;
     shiftId?: number;
+    withoutShift?: boolean;
     groupId?: number;
-    floorId?: number;
     status?: string;
     isActive?: boolean;
     searchTerm?: string;
@@ -1194,6 +1261,10 @@ export const employeeService = {
       departmentId: params?.departmentId,
       sectionId: params?.sectionId,
       designationId: params?.designationId,
+      lineId: params?.lineId,
+      groupId: params?.groupId,
+      shiftId: params?.shiftId,
+      withoutShift: params?.withoutShift,
       status: params?.status,
       gender: params?.gender,
       religion: params?.religion,
@@ -1222,6 +1293,10 @@ export const employeeService = {
       departmentId: listParams.departmentId,
       sectionId: listParams.sectionId,
       designationId: listParams.designationId,
+      lineId: listParams.lineId,
+      groupId: listParams.groupId,
+      shiftId: listParams.shiftId,
+      withoutShift: listParams.withoutShift,
       joinDateFrom: listParams.joinDateFrom,
       joinDateTo: listParams.joinDateTo,
       status: listParams.status,
@@ -1305,7 +1380,12 @@ export const employeeService = {
     return page.items.map(mapHrListItemToEmployee);
   },
 
-  getEmployeesMini: async (params?: {
+  /** Every employee matching the filters who was employed during the period. */
+  getEmployeesMini: async (params: {
+    companyId?: number;
+    companyEntityId: string;
+    employedFrom: string;
+    employedTo: string;
     departmentId?: number;
     sectionId?: number;
     designationId?: number;
@@ -1315,8 +1395,10 @@ export const employeeService = {
     searchTerm?: string;
   }) => {
     const page = await fetchHrEmployeesPage({
-      searchTerm: params?.searchTerm,
-      pageSize: 10,
+      ...params,
+      getAll: true,
+      sortBy: "employeeId",
+      sortOrder: "asc",
     });
     return page.items.map(mapHrListItemToMini);
   },
@@ -2002,7 +2084,6 @@ export const employeeService = {
   getManpowerSummary: async (params?: ManpowerFilterParams) => {
     const query = await buildManpowerQueryParams(params, {
       paging: false,
-      summary: true,
     });
     const response = await api.get<unknown>("hr/Employees/manpower/summary", {
       params: query,

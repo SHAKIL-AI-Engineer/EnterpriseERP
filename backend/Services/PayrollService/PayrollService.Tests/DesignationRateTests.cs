@@ -41,6 +41,41 @@ public sealed class DesignationRateTests
     }
 
     [Fact]
+    public async Task Company_policy_summary_returns_the_bill_rates_that_are_paid()
+    {
+        await using var db = new PayrollDbContext(new DbContextOptionsBuilder<PayrollDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var template = new PayrollPolicyTemplate { Id = Guid.NewGuid(), Status = "Active" };
+        PayrollPolicyRules.Apply(Request() with
+        {
+            NightBillRatePerDay = 110,
+            HolidayBillRatePerDay = 160,
+            NightBillPayMode = "Salary",
+            DesignationRates =
+            [
+                new DesignationRateDto("Operator", NightBillRate: 120),
+                new DesignationRateDto("Helper", AttendanceBonus: 700), // no bill rate: not listed
+            ],
+        }, template);
+        db.PayrollPolicyTemplates.Add(template);
+        db.CompanyPayrollPolicyAssignments.Add(new CompanyPayrollPolicyAssignment
+        {
+            Id = Guid.NewGuid(), CompanyId = Company, PolicyTemplateId = template.Id, IsActive = true, EffectiveFrom = new DateOnly(2020, 1, 1),
+        });
+        await db.SaveChangesAsync();
+
+        var result = await new PayrollPolicyAdminHandlers(db, new SalaryStructureCalculator(),
+            new PayrollCalculationService(new OvertimeCalculationService(), new BonusCalculationService())).Handle(new GetCompanyPayrollPolicySummaryQuery(Company), default);
+
+        var rates = result.Data!.BillRates!;
+        Assert.Equal(110, rates.NightRate);
+        Assert.Equal(160, rates.HolidayRate);
+        Assert.Equal("Salary", rates.NightPayMode);
+        Assert.Equal("Daily", rates.HolidayPayMode);
+        Assert.Equal(new DesignationBillRateDto("Operator", 120, null), Assert.Single(rates.Designations));
+    }
+
+    [Fact]
     public void Validation_rejects_duplicate_designations_negative_rates_and_unknown_pay_modes()
     {
         var errors = PayrollPolicyRules.Validate(Request() with

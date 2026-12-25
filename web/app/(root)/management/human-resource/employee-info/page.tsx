@@ -24,7 +24,7 @@ import {
 } from "@tabler/icons-react"
 import { type ColumnDef } from "@tanstack/react-table"
 import { employeeService, type Employee } from "@/lib/services/employee"
-import { organogramService, type Department, type Section, type Designation, type Line, type Group, type Shift, type Floor } from "@/lib/services/organogram"
+import { organogramService, type Department, type Section, type Designation, type Line, type Group, type Shift } from "@/lib/services/organogram"
 import { ManagementLegacyCompanySelect } from "@/components/hr/management-legacy-company-select"
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope"
 import { toast } from "sonner"
@@ -43,8 +43,7 @@ type EmployeeListFilters = {
     designationFilter: number | "All"
     lineFilter: number | "All"
     groupFilter: number | "All"
-    shiftFilter: number | "All"
-    floorFilter: number | "All"
+    shiftFilter: number | "All" | "None"
     selectedCompanyId: number | "All"
     genderFilter: string
     religionFilter: string
@@ -60,7 +59,6 @@ const defaultEmployeeListFilters = (): EmployeeListFilters => ({
     lineFilter: "All",
     groupFilter: "All",
     shiftFilter: "All",
-    floorFilter: "All",
     selectedCompanyId: "All",
     genderFilter: "All",
     religionFilter: "All",
@@ -75,13 +73,13 @@ function buildEmployeeQueryParams(filters: EmployeeListFilters): Record<string, 
     if (filters.designationFilter !== "All") params.designationId = filters.designationFilter
     if (filters.lineFilter !== "All") params.lineId = filters.lineFilter
     if (filters.groupFilter !== "All") params.groupId = filters.groupFilter
-    if (filters.shiftFilter !== "All") params.shiftId = filters.shiftFilter
-    if (filters.floorFilter !== "All") params.floorId = filters.floorFilter
+    if (filters.shiftFilter === "None") params.withoutShift = true
+    else if (filters.shiftFilter !== "All") params.shiftId = filters.shiftFilter
     if (filters.selectedCompanyId !== "All") params.companyId = filters.selectedCompanyId
     if (filters.genderFilter !== "All") params.gender = filters.genderFilter
     if (filters.religionFilter !== "All") params.religion = filters.religionFilter
-    if (filters.dateRange.from) params.joinDateFrom = filters.dateRange.from.toISOString()
-    if (filters.dateRange.to) params.joinDateTo = filters.dateRange.to.toISOString()
+    if (filters.dateRange.from) params.joinDateFrom = format(filters.dateRange.from, "yyyy-MM-dd")
+    if (filters.dateRange.to) params.joinDateTo = format(filters.dateRange.to, "yyyy-MM-dd")
     if (filters.empIdSearch.length) params.employeeId = filters.empIdSearch.join(",")
     return params
 }
@@ -216,8 +214,7 @@ export default function EmployeeInfoPage() {
     const [designationFilter, setDesignationFilter] = React.useState<number | "All">("All")
     const [lineFilter, setLineFilter] = React.useState<number | "All">("All")
     const [groupFilter, setGroupFilter] = React.useState<number | "All">("All")
-    const [shiftFilter, setShiftFilter] = React.useState<number | "All">("All")
-    const [floorFilter, setFloorFilter] = React.useState<number | "All">("All")
+    const [shiftFilter, setShiftFilter] = React.useState<number | "All" | "None">("All")
     const [selectedCompanyId, setSelectedCompanyId] = React.useState<number | "All">("All")
     const [companyFilter, setCompanyFilter] = React.useState<string>("All")
     const [genderFilter, setGenderFilter] = React.useState<string>("All")
@@ -242,7 +239,6 @@ export default function EmployeeInfoPage() {
     const [lines, setLines] = React.useState<Line[]>([])
     const [groups, setGroupList] = React.useState<Group[]>([])
     const [shifts, setShiftList] = React.useState<Shift[]>([])
-    const [floors, setFloors] = React.useState<Floor[]>([])
     const { companies, isCompanyLocked, defaultCompany } = useCompanyFilterScope()
     const lockedInitRef = React.useRef(false)
 
@@ -250,14 +246,12 @@ export default function EmployeeInfoPage() {
     React.useEffect(() => {
         const loadRefs = async () => {
             try {
-                const [grps, shfts, flrs] = await Promise.all([
+                const [grps, shfts] = await Promise.all([
                     organogramService.getGroups(),
                     organogramService.getShifts(),
-                    organogramService.getFloors(),
                 ])
                 setGroupList(grps)
                 setShiftList(shfts)
-                setFloors(flrs)
             } catch (error) {
                 console.error("Failed to load reference data", error)
             }
@@ -325,7 +319,6 @@ export default function EmployeeInfoPage() {
             lineFilter,
             groupFilter,
             shiftFilter,
-            floorFilter,
             selectedCompanyId,
             genderFilter,
             religionFilter,
@@ -340,7 +333,6 @@ export default function EmployeeInfoPage() {
             lineFilter,
             groupFilter,
             shiftFilter,
-            floorFilter,
             selectedCompanyId,
             genderFilter,
             religionFilter,
@@ -416,7 +408,6 @@ export default function EmployeeInfoPage() {
         setLineFilter(defaults.lineFilter)
         setGroupFilter(defaults.groupFilter)
         setShiftFilter(defaults.shiftFilter)
-        setFloorFilter(defaults.floorFilter)
         if (isCompanyLocked && defaultCompany) {
             setSelectedCompanyId(defaultCompany.id)
             setCompanyFilter(defaultCompany.companyNameEn)
@@ -454,18 +445,32 @@ export default function EmployeeInfoPage() {
             const designation = designations.find((d) => d.id === appliedFilters.designationFilter)
             if (designation) params.designationId = designation.entityId
         }
+        if (appliedFilters.lineFilter !== "All") {
+            const line = lines.find((l) => l.id === appliedFilters.lineFilter)
+            if (line) params.line = line.nameEn
+        }
+        if (appliedFilters.groupFilter !== "All") {
+            const group = groups.find((g) => g.id === appliedFilters.groupFilter)
+            if (group) params.groupId = group.entityId
+        }
+        if (appliedFilters.shiftFilter === "None") {
+            params.withoutShift = true
+        } else if (appliedFilters.shiftFilter !== "All") {
+            const shift = shifts.find((s) => s.id === appliedFilters.shiftFilter)
+            if (shift) params.shiftId = shift.entityId
+        }
         if (appliedFilters.statusFilter !== "All") params.status = appliedFilters.statusFilter
         if (appliedFilters.genderFilter !== "All") params.gender = appliedFilters.genderFilter
         if (appliedFilters.religionFilter !== "All") params.religion = appliedFilters.religionFilter
         if (appliedFilters.dateRange.from) {
-            params.joinDateFrom = appliedFilters.dateRange.from.toISOString().slice(0, 10)
+            params.joinDateFrom = format(appliedFilters.dateRange.from, "yyyy-MM-dd")
         }
         if (appliedFilters.dateRange.to) {
-            params.joinDateTo = appliedFilters.dateRange.to.toISOString().slice(0, 10)
+            params.joinDateTo = format(appliedFilters.dateRange.to, "yyyy-MM-dd")
         }
         if (appliedFilters.empIdSearch.length) params.employeeId = appliedFilters.empIdSearch.join(",")
         return params
-    }, [appliedFilters, companies, departments, sections, designations])
+    }, [appliedFilters, companies, departments, sections, designations, lines, groups, shifts])
 
     const displayRecordCount = serverTable.rowCount > 0 ? serverTable.rowCount : employees.length
 
@@ -599,10 +604,11 @@ export default function EmployeeInfoPage() {
                                 <NativeSelect
                                     id="shift-filter"
                                     value={shiftFilter.toString()}
-                                    onChange={(e) => setShiftFilter(e.target.value === "All" ? "All" : parseInt(e.target.value))}
+                                    onChange={(e) => setShiftFilter(e.target.value === "All" || e.target.value === "None" ? e.target.value : parseInt(e.target.value))}
                                     className="h-9"
                                 >
                                     <option value="All">All Shifts</option>
+                                    <option value="None">No regular shift</option>
                                     {shifts.map(s => <option key={s.id} value={s.id}>{s.nameEn} ({s.inTime}-{s.outTime})</option>)}
                                 </NativeSelect>
                             </HrFilterField>
@@ -625,12 +631,12 @@ export default function EmployeeInfoPage() {
                             <HrFilterField label="Floor" htmlFor="floor-filter">
                                 <NativeSelect
                                     id="floor-filter"
-                                    value={floorFilter.toString()}
-                                    onChange={(e) => setFloorFilter(e.target.value === "All" ? "All" : parseInt(e.target.value))}
+                                    value="All"
+                                    disabled
+                                    title="Employees have no floor recorded, so there is nothing to filter by"
                                     className="h-9"
                                 >
                                     <option value="All">All Floors</option>
-                                    {floors.map(f => <option key={f.id} value={f.id}>{f.nameEn}</option>)}
                                 </NativeSelect>
                             </HrFilterField>
 

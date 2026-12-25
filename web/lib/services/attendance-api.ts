@@ -44,7 +44,13 @@ export interface AttendanceQuery {
   designationId?: string;
   groupId?: string;
   lineName?: string;
+  /** Job card list only: employees who worked this shift in the period. */
+  shiftId?: string;
+  /** Missing punches only; leave out for both. */
+  missingType?: "InTime" | "OutTime";
   attendanceStatus?: string;
+  /** HR status, e.g. "Active"; leave out for everyone. */
+  employeeStatus?: string;
   employeeID?: string;
   searchTerm?: string;
 }
@@ -439,6 +445,9 @@ function buildReportParams(q: AttendanceQuery): Record<string, string> {
   if (q.attendanceStatus?.trim() && q.attendanceStatus !== "all") {
     params.attendanceStatus = q.attendanceStatus.trim();
   }
+  if (q.shiftId) params.shiftId = q.shiftId;
+  if (q.missingType) params.missingType = q.missingType;
+  if (q.employeeStatus) params.employeeStatus = q.employeeStatus;
   if (q.employeeID?.trim()) params.employeeID = q.employeeID.trim();
   if (q.searchTerm?.trim()) params.searchTerm = q.searchTerm.trim();
   return params;

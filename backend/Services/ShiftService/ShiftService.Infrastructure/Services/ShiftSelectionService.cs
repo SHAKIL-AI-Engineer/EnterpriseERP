@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ShiftService.Application.Common;
 using ShiftService.Application.Common.Interfaces;
 using ShiftService.Domain.Entities;
 using ShiftService.Infrastructure.Persistence;
@@ -32,15 +33,14 @@ public class ShiftSelectionService(ShiftDbContext db) : IShiftSelectionService
             return new ShiftSelectionResult(temp.Shift, "Temporary");
         }
 
-        var regular = await db.EmployeeShiftAssignments
+        var regular = (await db.EmployeeShiftAssignments
             .AsNoTracking()
             .Include(a => a.Shift)
             .ThenInclude(s => s!.Rule)
-            .FirstOrDefaultAsync(a => a.CompanyId == companyId
-                && a.EmployeeId == employeeId
-                && a.IsCurrent
-                && a.EffectiveFrom <= date
-                && (a.EffectiveTo == null || a.EffectiveTo >= date));
+            .Where(a => a.CompanyId == companyId && a.EmployeeId == employeeId)
+            .Covering(date, date)
+            .ToListAsync())
+            .PickFor(date);
 
         if (regular?.Shift != null)
         {

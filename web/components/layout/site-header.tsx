@@ -36,7 +36,8 @@ import { resolveProfilePictureUrl } from "@/lib/profile-picture"
 import { sidebarData } from "./data/sidebar-data"
 import { GlobalCompanySelect } from "./global-company-select"
 import { ReadOnlyBanner } from "./read-only-banner"
-import { notificationService, type Notification } from "@/lib/services/notificationService"
+import { toast } from "sonner"
+import { notificationError, notificationService, type Notification } from "@/lib/services/notificationService"
 import { useNotificationStream } from "@/hooks/useNotificationStream"
 
 export function SiteHeader() {
@@ -98,41 +99,49 @@ export function SiteHeader() {
         return () => window.removeEventListener("profile-updated", loadUser)
     }, [loadUser])
 
-  // Load initial notifications from Go service
-  React.useEffect(() => {
-    const uid = (user as any)?.id || (user as any)?.userId
-    if (!uid) return
-    notificationService.fetchByRecipient(uid)
-      .then(list => {
-        setNotifications(list.slice(0, 20))
-        setUnreadCount(list.filter(n => n.status !== "Read").length)
-      })
-      .catch(() => { /* Go service may not be running — silent fallback */ })
-  }, [user])
-
-  // Real-time SSE bell
+  // Latest notifications and the true unread total (not just the ones loaded) from the Go service.
   const userId = (user as any)?.id || (user as any)?.userId || null
+  const seenIds = React.useRef(new Set<string>())
+  React.useEffect(() => {
+    if (!userId) return
+    Promise.all([notificationService.fetchMine({ limit: 20 }), notificationService.getUnreadCount()])
+      .then(([list, count]) => {
+        list.forEach(n => seenIds.current.add(n.id))
+        setNotifications(list)
+        setUnreadCount(count)
+      })
+      .catch(() => { /* notification service may not be running: the bell just stays empty */ })
+  }, [userId])
+
+  // Real-time SSE bell (a reconnect can replay one we already have, so skip duplicates).
   useNotificationStream({
     recipientId: userId,
     enabled: !!userId,
     onNotification: (n) => {
+      if (seenIds.current.has(n.id)) return
+      seenIds.current.add(n.id)
       setNotifications(prev => [n, ...prev].slice(0, 20))
       setUnreadCount(c => c + 1)
     },
   })
 
   const handleMarkAllRead = async () => {
-    const unread = notifications.filter(n => n.status !== "Read")
-    await Promise.allSettled(unread.map(n => notificationService.markRead(n.id)))
-    setNotifications(prev => prev.map(n => ({ ...n, status: "Read" as const })))
-    setUnreadCount(0)
+    try {
+      await notificationService.markAllRead()
+      setNotifications(prev => prev.map(n => ({ ...n, status: "Read" as const })))
+      setUnreadCount(0)
+    } catch (err) {
+      toast.error(notificationError(err, "Couldn't mark notifications as read"))
+    }
   }
 
   const handleNotifClick = async (n: Notification) => {
     if (n.status !== "Read") {
-      await notificationService.markRead(n.id).catch(() => {})
-      setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, status: "Read" as const } : x))
-      setUnreadCount(c => Math.max(0, c - 1))
+      try {
+        await notificationService.markRead(n.id)
+        setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, status: "Read" as const } : x))
+        setUnreadCount(c => Math.max(0, c - 1))
+      } catch { /* leave it unread */ }
     }
   }
 

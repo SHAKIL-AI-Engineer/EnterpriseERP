@@ -32,6 +32,7 @@ public sealed class HrEmployeeJobInfoEntity
     public Guid? DepartmentId { get; set; }
     public Guid? SectionId { get; set; }
     public Guid? DesignationId { get; set; }
+    public Guid? GradeId { get; set; }
     public Guid? GroupId { get; set; }
     public string? WorkLocation { get; set; }
     public bool IsCurrent { get; set; }
@@ -44,9 +45,16 @@ public sealed class HrDepartmentEntity
     public bool IsDeleted { get; set; }
 }
 
+public sealed class HrGradeEntity
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
 public sealed class HrDesignationEntity
 {
     public Guid Id { get; set; }
+    public Guid? GradeId { get; set; }
     public string Name { get; set; } = string.Empty;
     public bool IsDeleted { get; set; }
 }

@@ -165,3 +165,20 @@ export const nightBillService = createBillService("night-bills")
 export const tiffinBillService = createBillService("tiffin-bills")
 export const ifterBillService = createBillService("ifter-bills")
 export const holidayBillService = createBillService("holiday-bills")
+
+/** A company's bill sheet rules. `updatedAt` is null while the company uses the defaults. */
+export interface BillSettingsDto {
+  companyId: string
+  /** "HH:mm": an out time at or after this earns a night bill. */
+  nightBillCutoff: string
+  updatedBy?: string | null
+  updatedAt?: string | null
+}
+
+export const billSettingsService = {
+  get: (companyId: string) =>
+    api.get(platformApiUrl("/api/v1/bill-settings"), { params: { companyId } }).then((r) => unwrapResponse<BillSettingsDto>(r)),
+  /** Super Admin only. */
+  update: (companyId: string, nightBillCutoff: string) =>
+    api.put(platformApiUrl("/api/v1/bill-settings"), { companyId, nightBillCutoff }).then((r) => unwrapResponse<BillSettingsDto>(r)),
+}

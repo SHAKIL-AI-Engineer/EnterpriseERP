@@ -269,9 +269,6 @@ export default function TemporaryShiftPage() {
         .join(" ")
         .trim();
 
-      const needsLineGroupFilter =
-        filters.lineFilter !== "All" || filters.groupFilter !== "All";
-
       try {
         setLoadingEmployees(true);
         const page = await employeeService.getEmployeesPage({
@@ -282,52 +279,26 @@ export default function TemporaryShiftPage() {
           sectionId: filters.sectionFilter === "All" ? undefined : filters.sectionFilter,
           designationId:
             filters.designationFilter === "All" ? undefined : filters.designationFilter,
-          page: needsLineGroupFilter ? 1 : pageIndex + 1,
-          pageSize: needsLineGroupFilter ? 0 : pageSize,
+          lineId: filters.lineFilter === "All" ? undefined : filters.lineFilter,
+          groupId: filters.groupFilter === "All" ? undefined : filters.groupFilter,
+          page: pageIndex + 1,
+          pageSize,
         });
 
-        let items = page.items ?? [];
-
-        if (filters.lineFilter !== "All") {
-          items = items.filter((e) => e.lineId === filters.lineFilter);
-        }
-        if (filters.groupFilter !== "All") {
-          items = items.filter((e) => e.groupId === filters.groupFilter);
-        }
+        const items = page.items ?? [];
 
         const serverTotal = (page as { totalCount?: number }).totalCount ?? items.length;
-        let displayTotal = serverTotal;
-
-        if (needsLineGroupFilter) {
-          displayTotal = items.length;
-          if (pageSize === 0) {
-            setEmployees(
-              items.map(employeeToRow).filter((r): r is EmployeeRow => r !== null),
-            );
-            setEmployeeTotalCount(displayTotal);
-            setEmployeeTotalPages(1);
-          } else {
-            const start = pageIndex * pageSize;
-            const slice = items.slice(start, start + pageSize);
-            setEmployees(
-              slice.map(employeeToRow).filter((r): r is EmployeeRow => r !== null),
-            );
-            setEmployeeTotalCount(displayTotal);
-            setEmployeeTotalPages(Math.max(1, Math.ceil(displayTotal / pageSize)));
-          }
-        } else {
-          setEmployees(
-            items.map(employeeToRow).filter((r): r is EmployeeRow => r !== null),
-          );
-          setEmployeeTotalCount(serverTotal);
-          setEmployeeTotalPages((page as { totalPages?: number }).totalPages ?? 1);
-        }
+        setEmployees(
+          items.map(employeeToRow).filter((r): r is EmployeeRow => r !== null),
+        );
+        setEmployeeTotalCount(serverTotal);
+        setEmployeeTotalPages((page as { totalPages?: number }).totalPages ?? 1);
 
         if (!opts?.silent) {
           toast.success(
             combinedSearch
-              ? `Found ${displayTotal} employee(s)`
-              : `Showing ${displayTotal} active employee(s)`,
+              ? `Found ${serverTotal} employee(s)`
+              : `Showing ${serverTotal} active employee(s)`,
           );
         }
       } catch {

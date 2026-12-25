@@ -291,7 +291,18 @@ public sealed record CompanyPayrollPolicySummaryDto(
     string PolicyName,
     int Version,
     decimal? FixedOvertimeRate,
-    DateOnly? EffectiveFrom);
+    DateOnly? EffectiveFrom,
+    CompanyBillRatesDto? BillRates = null);
+
+/// <summary>Night and holiday bill rates the company's policy pays. Designation rates left null use the default.</summary>
+public sealed record CompanyBillRatesDto(
+    decimal NightRate,
+    decimal HolidayRate,
+    string NightPayMode,
+    string HolidayPayMode,
+    IReadOnlyList<DesignationBillRateDto> Designations);
+
+public sealed record DesignationBillRateDto(string Designation, decimal? NightRate, decimal? HolidayRate);
 
 public sealed record PolicyTestCalculateRequest(
     decimal GrossSalary,

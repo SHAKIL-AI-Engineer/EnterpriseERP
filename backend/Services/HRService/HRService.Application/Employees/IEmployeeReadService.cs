@@ -16,6 +16,7 @@ public interface IEmployeeReadService
     Task<IReadOnlyList<EmployeeStatusHistoryDto>> GetStatusHistoryAsync(Guid employeeId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EmployeeTransferDto>> GetEmployeeTransfersAsync(Guid employeeId, CancellationToken cancellationToken = default);
     Task<PaginatedList<EmployeeTransferDto>> ListTransfersAsync(EmployeeTransferListQuery query, CancellationToken cancellationToken = default);
+    Task<EmployeeTransferSummaryDto> TransferSummaryAsync(EmployeeTransferListQuery query, CancellationToken cancellationToken = default);
 }
 
 public class EmployeeTransferListQuery : PagedRequest
@@ -24,7 +25,18 @@ public class EmployeeTransferListQuery : PagedRequest
     public Guid? EmployeeId { get; set; }
     public DateTime? FromDate { get; set; }
     public DateTime? ToDate { get; set; }
+
+    /// <summary>Which side the placement filters below match: "from", "to", or either when empty.</summary>
+    public string? Direction { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public Guid? SectionId { get; set; }
+    public Guid? DesignationId { get; set; }
+    /// <summary>What the move changed: department, section, designation, grade, line or supervisor.</summary>
+    public string? Change { get; set; }
 }
+
+/// <summary>Counts for the same filters as the list.</summary>
+public sealed record EmployeeTransferSummaryDto(int Transfers, int Employees, int ThisMonth, int DepartmentChanges, int DesignationChanges);
 
 public class EmployeeListQuery : PagedRequest
 {
@@ -32,6 +44,13 @@ public class EmployeeListQuery : PagedRequest
     public Guid? DepartmentId { get; set; }
     public Guid? SectionId { get; set; }
     public Guid? DesignationId { get; set; }
+    public Guid? GroupId { get; set; }
+    /// <summary>Line name: the employee's current work location.</summary>
+    public string? Line { get; set; }
+    /// <summary>Regular shift.</summary>
+    public Guid? ShiftId { get; set; }
+    /// <summary>Only employees without a regular shift (ShiftId is ignored).</summary>
+    public bool WithoutShift { get; set; }
     public string? Status { get; set; }
     public string? Gender { get; set; }
     public string? Religion { get; set; }
@@ -199,6 +218,17 @@ public sealed class EmployeeTransferDto
     public string? FromDepartmentName { get; init; }
     public Guid? ToDepartmentId { get; init; }
     public string? ToDepartmentName { get; init; }
+    // Null on transfers recorded before these were kept.
+    public string? FromSectionName { get; init; }
+    public string? ToSectionName { get; init; }
+    public string? FromDesignationName { get; init; }
+    public string? ToDesignationName { get; init; }
+    public string? FromGradeName { get; init; }
+    public string? ToGradeName { get; init; }
+    public string? FromWorkLocation { get; init; }
+    public string? ToWorkLocation { get; init; }
+    public string? FromSupervisorName { get; init; }
+    public string? ToSupervisorName { get; init; }
     public DateTime EffectiveDate { get; init; }
     public string? Reason { get; init; }
     public DateTimeOffset CreatedAt { get; init; }

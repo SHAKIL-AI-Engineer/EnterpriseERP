@@ -156,6 +156,9 @@ public sealed class HrDbContext(DbContextOptions<HrDbContext> options, ITenantCo
 
         modelBuilder.Entity<EmployeeTransfer>(b =>
         {
+            b.Property(x => x.FromWorkLocation).HasMaxLength(200);
+            b.Property(x => x.ToWorkLocation).HasMaxLength(200);
+            b.HasIndex(x => x.EffectiveDate);
             b.Property(x => x.Reason).HasMaxLength(512);
             b.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
         });

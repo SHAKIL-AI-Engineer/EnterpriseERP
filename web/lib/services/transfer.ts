@@ -1,129 +1,117 @@
-import { employeeService } from "@/lib/services/employee";
-import type { HrTransferItem } from "@/lib/services/hr-types";
+import api from "@/lib/api";
+import { unwrapApiData } from "@/lib/api-response";
 import type { LegacyPagedResult } from "@/lib/pagination/types";
-import { organogramService } from "@/lib/services/organogram";
+import { toLegacyPagedResult, unwrapPaginatedApiData } from "@/lib/pagination/unwrap";
+import type { HrTransferItem } from "@/lib/services/hr-types";
 
-export interface Transfer {
-  id: string;
-  employeeId: string;
-  employeeName: string;
+const BASE = "hr/Employees/transfers";
+
+export type TransferChange = "department" | "section" | "designation" | "grade" | "line" | "supervisor";
+
+export interface TransferFilters {
+  /** Company entity id. */
+  companyId?: string;
+  search?: string;
+  fromDate?: string;
+  toDate?: string;
+  /** Which side the placement filters match; empty matches either. */
+  direction?: "" | "from" | "to";
+  /** Entity ids. */
+  departmentId?: string;
+  sectionId?: string;
+  designationId?: string;
+  change?: "" | TransferChange;
+}
+
+export interface TransferSummary {
+  transfers: number;
+  employees: number;
+  thisMonth: number;
+  departmentChanges: number;
+  designationChanges: number;
+}
+
+export interface Placement {
+  departmentId?: string | null;
+  departmentName?: string | null;
+  sectionId?: string | null;
+  sectionName?: string | null;
+  designationId?: string | null;
+  designationName?: string | null;
+  gradeId?: string | null;
+  gradeName?: string | null;
+  workLocation?: string | null;
+  supervisorId?: string | null;
+  supervisorName?: string | null;
+}
+
+/** What a move does (or would do) for one employee. */
+export interface TransferPlan {
   employeeCode: string;
-  fromDepartmentId?: string;
-  fromDepartmentName?: string;
-  fromDesignationName?: string;
-  toDepartmentId?: string;
-  toDepartmentName?: string;
-  toDesignationName?: string;
-  transferDate: string;
-  reason: string;
-  createdAt: string;
+  employeeEntityId?: string | null;
+  fullName: string;
+  currentSince?: string | null;
+  from?: Placement | null;
+  to?: Placement | null;
+  note?: string | null;
+  error?: string | null;
 }
 
-export interface CreateTransferDto {
-  employeeEntityId: string;
-  toDepartmentId: number;
-  toDesignationId: number;
+/** Fields left out keep their current value. */
+export interface TransferRequest {
+  companyId: string;
+  employeeCodes: string[];
+  effectiveDate: string;
+  reason?: string;
+  /** The department follows from the section. */
+  sectionId?: string;
+  designationId?: string;
   gradeId?: string;
-  transferDate: string;
-  reason: string;
-  companyId?: number;
+  /** Line name; an empty string clears the line. */
+  workLocation?: string;
+  supervisorCode?: string;
 }
 
-function mapHrTransfer(row: HrTransferItem): Transfer {
-  const entityId = row.employeeEntityId ?? row.employeeId ?? "";
-  const code = row.employeeCode ?? row.employeeID ?? "";
-  return {
-    id: row.id,
-    employeeId: entityId,
-    employeeName: row.fullName,
-    employeeCode: code,
-    fromDepartmentId: row.fromDepartmentId ?? undefined,
-    fromDepartmentName: row.fromDepartmentName ?? undefined,
-    toDepartmentId: row.toDepartmentId ?? undefined,
-    toDepartmentName: row.toDepartmentName ?? undefined,
-    transferDate: row.effectiveDate,
-    reason: row.reason ?? "",
-    createdAt: row.createdAt,
-  };
+export interface PlacementChange {
+  label: string;
+  from?: string | null;
+  to?: string | null;
 }
 
-export type TransferPage = LegacyPagedResult<Transfer>;
+/** Only the fields that differ, in a fixed order. */
+export function placementChanges(from?: Placement | null, to?: Placement | null): PlacementChange[] {
+  const rows: PlacementChange[] = [
+    { label: "Department", from: from?.departmentName, to: to?.departmentName },
+    { label: "Section", from: from?.sectionName, to: to?.sectionName },
+    { label: "Designation", from: from?.designationName, to: to?.designationName },
+    { label: "Grade", from: from?.gradeName, to: to?.gradeName },
+    { label: "Line", from: from?.workLocation, to: to?.workLocation },
+    { label: "Supervisor", from: from?.supervisorName, to: to?.supervisorName },
+  ];
+  return rows.filter((r) => (r.from ?? "").trim().toLowerCase() !== (r.to ?? "").trim().toLowerCase());
+}
+
+export function transferChanges(t: HrTransferItem): PlacementChange[] {
+  return placementChanges(
+    { departmentName: t.fromDepartmentName, sectionName: t.fromSectionName, designationName: t.fromDesignationName, gradeName: t.fromGradeName, workLocation: t.fromWorkLocation, supervisorName: t.fromSupervisorName },
+    { departmentName: t.toDepartmentName, sectionName: t.toSectionName, designationName: t.toDesignationName, gradeName: t.toGradeName, workLocation: t.toWorkLocation, supervisorName: t.toSupervisorName },
+  );
+}
+
+const filterParams = (f: TransferFilters) =>
+  Object.fromEntries(Object.entries({ ...f, search: f.search?.trim() }).filter(([, v]) => v !== undefined && v !== ""));
 
 export const transferService = {
-  getTransfersPage: async (params?: {
-    companyId?: number;
-    fromDate?: string;
-    toDate?: string;
-    page?: number;
-    pageSize?: number;
-    getAll?: boolean;
-    sortBy?: string;
-    sortOrder?: "asc" | "desc";
-  }): Promise<TransferPage> => {
-    const page = await employeeService.listTransfers({
-      companyId: params?.companyId,
-      fromDate: params?.fromDate,
-      toDate: params?.toDate,
-      page: params?.page,
-      pageSize: params?.pageSize,
-      getAll: params?.getAll,
-      sortBy: params?.sortBy,
-      sortOrder: params?.sortOrder,
-    });
-    return {
-      ...page,
-      items: (page.items ?? []).map(mapHrTransfer),
-    };
+  list: async (filters: TransferFilters, paging: Record<string, unknown>): Promise<LegacyPagedResult<HrTransferItem>> => {
+    const response = await api.get<unknown>(BASE, { params: { ...paging, ...filterParams(filters) } });
+    return toLegacyPagedResult(unwrapPaginatedApiData<HrTransferItem>(response.data));
   },
-
-  getTransfers: async (params?: {
-    companyId?: number;
-    fromDate?: string;
-    toDate?: string;
-  }) => {
-    const page = await transferService.getTransfersPage({
-      ...params,
-      getAll: true,
-    });
-    return page.items;
-  },
-
-  createTransfer: async (data: CreateTransferDto) => {
-    await employeeService.transferEmployee(data.employeeEntityId, {
-      departmentId: data.toDepartmentId,
-      designationId: data.toDesignationId,
-      gradeId: data.gradeId,
-      effectiveFrom: data.transferDate,
-      reason: data.reason,
-      companyId: data.companyId,
-    });
-
-    const profile = await employeeService.getEmployee(
-      data.employeeEntityId,
-      data.companyId ?? 0,
-    );
-    const [departments, designations] = await Promise.all([
-      organogramService.getDepartments(),
-      organogramService.getDesignations({ departmentId: data.toDepartmentId }),
-    ]);
-    const toDepartment = departments.find((d) => d.id === data.toDepartmentId);
-    const toDesignation = designations.find(
-      (d) => d.id === data.toDesignationId,
-    );
-
-    return {
-      id: crypto.randomUUID(),
-      employeeId: profile.entityId ?? data.employeeEntityId,
-      employeeName: profile.fullNameEn,
-      employeeCode: profile.employeeId,
-      fromDepartmentName: profile.departmentName,
-      fromDesignationName: profile.designationName,
-      toDepartmentId: String(data.toDepartmentId),
-      toDepartmentName: toDepartment?.nameEn,
-      toDesignationName: toDesignation?.nameEn,
-      transferDate: data.transferDate,
-      reason: data.reason,
-      createdAt: new Date().toISOString(),
-    };
-  },
+  summary: async (filters: TransferFilters): Promise<TransferSummary> =>
+    unwrapApiData<TransferSummary>((await api.get<unknown>(`${BASE}/summary`, { params: filterParams(filters) })).data),
+  /** Shows the result for each employee without saving. */
+  preview: async (request: TransferRequest, signal?: AbortSignal): Promise<TransferPlan[]> =>
+    unwrapApiData<TransferPlan[]>((await api.post<unknown>(`${BASE}/preview`, request, { signal })).data),
+  /** Saves every employee's move, or none. */
+  transfer: async (request: TransferRequest): Promise<TransferPlan[]> =>
+    unwrapApiData<TransferPlan[]>((await api.post<unknown>(BASE, request)).data),
 };

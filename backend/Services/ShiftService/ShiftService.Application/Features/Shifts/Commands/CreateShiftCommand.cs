@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using ShiftService.Application.Common;
 using ShiftService.Application.Common.Interfaces;
 using ShiftService.Domain.Entities;
@@ -32,6 +33,9 @@ public class CreateShiftCommandHandler(IShiftDbContext db) : IRequestHandler<Cre
             IsGeneralDuty = request.IsGeneralDuty,
             IsDefault = request.IsDefault,
             WeeklyOffDayOfWeek = request.WeeklyOffDayOfWeek,
+            // New shifts go last.
+            SortOrder = (await db.Shifts.Where(s => s.CompanyId == request.CompanyId)
+                .MaxAsync(s => (int?)s.SortOrder, cancellationToken) ?? 0) + 1,
             CreatedAt = BusinessTime.NowOffset
         };
 

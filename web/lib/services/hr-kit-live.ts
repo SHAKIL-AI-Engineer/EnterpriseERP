@@ -375,7 +375,15 @@ export const hrKitLive = {
   /** GET /api/v1/hr/employees/transfers */
   getTransfers: async (q: HrKitQuery): Promise<TransferRecord[]> => {
     const res = await api.get<unknown>(platformApiUrl("/api/v1/hr/employees/transfers"), {
-      params: { companyId: companyOf(q.companyId), fromDate: q.fromDate, toDate: q.toDate, getAll: true },
+      params: {
+        companyId: companyOf(q.companyId),
+        fromDate: q.fromDate,
+        toDate: q.toDate,
+        departmentId: q.departmentId || undefined,
+        sectionId: q.sectionId || undefined,
+        designationId: q.designationId || undefined,
+        getAll: true,
+      },
     })
     const rows = unwrapResponse<
       {
@@ -385,25 +393,42 @@ export const hrKitLive = {
         fullName: string
         fromDepartmentName?: string | null
         toDepartmentName?: string | null
+        fromSectionName?: string | null
+        toSectionName?: string | null
+        fromWorkLocation?: string | null
+        toWorkLocation?: string | null
+        fromDesignationName?: string | null
+        toDesignationName?: string | null
         effectiveDate: string
         reason?: string | null
       }[]
     >(res)
+    const typeOf = (t: (typeof rows)[number]): TransferRecord["type"] => {
+      const changed = (from?: string | null, to?: string | null) => (from ?? "") !== (to ?? "")
+      if (changed(t.fromDepartmentName, t.toDepartmentName)) return "Transfer"
+      if (changed(t.fromSectionName, t.toSectionName)) return "Section Change"
+      if (changed(t.fromWorkLocation, t.toWorkLocation)) return "Line Change"
+      if (changed(t.fromDesignationName, t.toDesignationName)) return "Designation Change"
+      return "Other"
+    }
     const mapped: TransferRecord[] = rows.map((t) => ({
       id: t.id,
       employee: { ...blankEmployee(), entityId: t.employeeEntityId, employeeId: t.employeeCode, nameEn: t.fullName },
       date: day(t.effectiveDate),
       fromDepartment: t.fromDepartmentName ?? "",
       toDepartment: t.toDepartmentName ?? "",
-      fromSection: "",
-      toSection: "",
-      fromLine: "",
-      toLine: "",
-      type: "Transfer",
-      approvedBy: "",
+      fromSection: t.fromSectionName ?? "",
+      toSection: t.toSectionName ?? "",
+      fromLine: t.fromWorkLocation ?? "",
+      toLine: t.toWorkLocation ?? "",
+      fromDesignation: t.fromDesignationName ?? "",
+      toDesignation: t.toDesignationName ?? "",
+      type: typeOf(t),
       remarks: t.reason ?? "",
     }))
-    return (await enrich(q.companyId, mapped)).filter((r) => matches(r.employee, q.searchTerm))
+    // Card numbers only: read-only accounts cannot load profiles, and the report must still show.
+    const full = await enrich(q.companyId, mapped).catch(() => mapped)
+    return full.filter((r) => matches(r.employee, q.searchTerm))
   },
 
   /** GET /api/v1/payroll/salary-sheet/detailed (rows with early deduction by rule) */

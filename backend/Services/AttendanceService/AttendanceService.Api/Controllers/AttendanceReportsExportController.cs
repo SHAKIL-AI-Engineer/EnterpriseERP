@@ -95,6 +95,8 @@ public sealed class AttendanceReportsExportController(
             {
                 ["Employee"] = $"{data.Employee.EmployeeName} ({data.Employee.EmployeeId})",
                 ["Department"] = data.Employee.Department,
+                ["Joining Date"] = data.Employee.JoiningDate ?? "",
+                ["Grade"] = data.Employee.Grade ?? "",
             }));
         return await this.ExportFileAsync(exporter, request, ct);
     }
@@ -103,7 +105,7 @@ public sealed class AttendanceReportsExportController(
     public Task<IActionResult> MissingEntries([FromQuery] AttendanceReportQueryParams q, string format, CancellationToken ct) =>
         ExportAsync("Missing Entries Report", q, format, ct, async () =>
         {
-            var data = await mediator.Send(new GetMissingEntriesQuery(q.ToFilter()), ct);
+            var data = await mediator.Send(new GetMissingEntriesQuery(q.ToFilter(), q.MissingType), ct);
             return ReportExportMapper.Build(
                 "Missing Entries Report",
                 ReportExportControllerExtensions.NormalizeFormat(format),

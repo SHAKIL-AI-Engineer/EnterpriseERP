@@ -59,8 +59,7 @@ SELECT TOP (%d)
   LTRIM(RTRIM(CAST(u.BADGENUMBER AS nvarchar(64)))),
   c.CHECKTIME,
   c.CHECKTYPE,
-  ISNULL(c.SENSORID, ''),
-  ISNULL(c.sn, '')
+  ISNULL(c.SENSORID, '')
 %s
 WHERE c.CHECKTIME > @p1 AND c.CHECKTIME <= @p2
 ORDER BY c.CHECKTIME ASC`, limit, checkInOutJoinFrom)
@@ -74,7 +73,7 @@ ORDER BY c.CHECKTIME ASC`, limit, checkInOutJoinFrom)
 	out := make([]RemotePunch, 0, 256)
 	for rows.Next() {
 		var p RemotePunch
-		if err := rows.Scan(&p.UserID, &p.BadgeNumber, &p.CheckTime, &p.CheckType, &p.SensorID, &p.SerialNo); err != nil {
+		if err := rows.Scan(&p.UserID, &p.BadgeNumber, &p.CheckTime, &p.CheckType, &p.SensorID); err != nil {
 			return nil, err
 		}
 		p.BadgeNumber = strings.TrimSpace(p.BadgeNumber)
@@ -129,7 +128,7 @@ func ToPunchRecords(logFileID uuid.UUID, companyID int, source string, rows []Re
 			device = strings.TrimSpace(row.SerialNo)
 		}
 		out.Records = append(out.Records, models.PunchRecord{
-			ID:          uuid.New(),
+			ID:          uuid.NewString(),
 			LogFileID:   logFileID,
 			CompanyID:   companyID,
 			PunchNumber: punchNumber,

@@ -13,8 +13,10 @@ namespace HRService.Api.Controllers;
 public sealed class EmployeesController(
     IEmployeeReadService employees,
     IEmployeeService employeeService,
+    IEmployeeTransferService transferService,
     IEmployeeImportService employeeImport,
     IEmployeeExcelImportService employeeExcelImport,
+    IHrNotificationClient hrNotifications,
     ITenantContext tenant) : ControllerBase
 {
     public sealed class EmployeeBatchRequest
@@ -109,6 +111,43 @@ public sealed class EmployeesController(
             result.Pagination,
             "Data loaded successfully",
             HttpContext.TraceIdentifier));
+    }
+
+    [HttpGet("transfers/summary")]
+    [Authorize(Policy = "Permission:hr.employees.read")]
+    public async Task<ActionResult<ApiResponse<EmployeeTransferSummaryDto>>> TransferSummary(
+        [FromQuery] EmployeeTransferListQuery query,
+        CancellationToken cancellationToken)
+    {
+        query.CompanyId = TenantCompanyResolver.ResolveCompanyId(tenant, query.CompanyId);
+        return Ok(ApiResponse<EmployeeTransferSummaryDto>.Ok(await employees.TransferSummaryAsync(query, cancellationToken), HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>Shows what a move would do for each employee. Saves nothing.</summary>
+    [HttpPost("transfers/preview")]
+    [Authorize(Policy = "Permission:hr.employees.write")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<TransferPlanDto>>>> PreviewTransfers(
+        [FromBody] TransferEmployeesRequest request,
+        CancellationToken cancellationToken)
+    {
+        tenant.EnsureCompanyAccess(request.CompanyId);
+        return Ok(ApiResponse<IReadOnlyList<TransferPlanDto>>.Ok(await transferService.PreviewAsync(request, cancellationToken), HttpContext.TraceIdentifier));
+    }
+
+    /// <summary>Moves one or more employees. All of them are saved, or none.</summary>
+    [HttpPost("transfers")]
+    [Authorize(Policy = "Permission:hr.employees.write")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<TransferPlanDto>>>> TransferMany(
+        [FromBody] TransferEmployeesRequest request,
+        CancellationToken cancellationToken)
+    {
+        tenant.EnsureCompanyAccess(request.CompanyId);
+        var moved = await transferService.TransferAsync(request, cancellationToken);
+        if (moved.Count == 1)
+            await hrNotifications.EmployeeTransferredAsync(moved[0].EmployeeEntityId!.Value, CancellationToken.None);
+        else
+            await hrNotifications.EmployeesTransferredAsync(request.CompanyId, moved.Count, request.EffectiveDate, request.Reason, CancellationToken.None);
+        return Ok(ApiResponse<IReadOnlyList<TransferPlanDto>>.Ok(moved, HttpContext.TraceIdentifier));
     }
 
     [HttpPut("addresses/{addressId:guid}")]
@@ -220,6 +259,11 @@ public sealed class EmployeesController(
         {
             var resolved = TenantCompanyResolver.ResolveCompanyId(tenant, companyId);
             var data = await employeeExcelImport.ConfirmAsync(resolved, request.SessionId, cancellationToken);
+            if (data.Created + data.Updated + data.Failed > 0)
+            {
+                await hrNotifications.EmployeesImportedAsync(resolved, data.Created, data.Updated, data.Failed, CancellationToken.None);
+            }
+
             return Ok(ApiResponse<EmployeeExcelImportConfirmResult>.Ok(data, HttpContext.TraceIdentifier));
         }
         catch (UnauthorizedAccessException ex)
@@ -247,6 +291,11 @@ public sealed class EmployeesController(
         {
             var resolved = TenantCompanyResolver.ResolveCompanyId(tenant, companyId);
             var result = await employeeImport.UpsertAsync(resolved, request, cancellationToken);
+            if (result.Created + result.Updated + result.Failed > 0)
+            {
+                await hrNotifications.EmployeesImportedAsync(resolved, result.Created, result.Updated, result.Failed, CancellationToken.None);
+            }
+
             return Ok(ApiResponse<EmployeeImportUpsertResult>.Ok(result, HttpContext.TraceIdentifier));
         }
         catch (UnauthorizedAccessException ex)
@@ -305,6 +354,7 @@ public sealed class EmployeesController(
         CancellationToken cancellationToken)
     {
         var id = await employeeService.CreateAsync(dto, cancellationToken);
+        await hrNotifications.EmployeeAddedAsync(id, CancellationToken.None);
         return CreatedAtAction(nameof(Get), new { id }, ApiResponse<Guid>.Ok(id, HttpContext.TraceIdentifier));
     }
 
@@ -335,7 +385,11 @@ public sealed class EmployeesController(
         [FromBody] TransferEmployeeDto dto,
         CancellationToken cancellationToken)
     {
-        await employeeService.TransferAsync(id, dto, cancellationToken);
+        if (await employeeService.TransferAsync(id, dto, cancellationToken))
+        {
+            await hrNotifications.EmployeeTransferredAsync(id, CancellationToken.None);
+        }
+
         return Ok(ApiResponse<string>.Ok("Employee transfer processed", HttpContext.TraceIdentifier));
     }
 

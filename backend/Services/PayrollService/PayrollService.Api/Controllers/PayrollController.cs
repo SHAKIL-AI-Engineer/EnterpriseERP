@@ -11,6 +11,9 @@ namespace PayrollService.Api.Controllers;
 [ApiController]
 public sealed class PayrollController(IMediator mediator) : ControllerBase
 {
+    /// <summary>Compliance users see overtime capped at 2 hours per day at read time.</summary>
+    private bool IsCompliance => User.IsInRole("Compliance");
+
     [HttpGet("api/v1/payroll/company-policy")]
     public async Task<IActionResult> GetCompanyPolicy([FromQuery] Guid companyId) =>
         Ok(await mediator.Send(new GetCompanyPayrollPolicySummaryQuery(companyId)));
@@ -44,7 +47,7 @@ public sealed class PayrollController(IMediator mediator) : ControllerBase
         [FromQuery] string? status,
         [FromQuery] string? searchTerm) =>
         Ok(await mediator.Send(new GetSalarySheetQuery(
-            companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm)));
+            companyId, yearNo, monthNo, departmentId, sectionId, designationId, lineId, status, searchTerm, IsCompliance)));
 
     /// <summary>Monthly payroll totals for employees active today (management dashboard).</summary>
     [HttpGet("api/v1/payroll/dashboard")]
@@ -97,7 +100,7 @@ public sealed class PayrollController(IMediator mediator) : ControllerBase
         [FromQuery] string? status,
         [FromQuery] string? searchTerm) =>
         Ok(await mediator.Send(new GetEmployeePayrollQuery(
-            companyId, yearNo, monthNo, null, departmentId, sectionId, designationId, lineId, status, searchTerm)));
+            companyId, yearNo, monthNo, null, departmentId, sectionId, designationId, lineId, status, searchTerm, IsCompliance)));
 
     [HttpGet("api/v1/payroll/employees/{employeeId:guid}")]
     public async Task<IActionResult> GetEmployee(
@@ -105,7 +108,7 @@ public sealed class PayrollController(IMediator mediator) : ControllerBase
         [FromQuery] int yearNo,
         [FromQuery] int monthNo,
         Guid employeeId) =>
-        Ok(await mediator.Send(new GetEmployeePayrollQuery(companyId, yearNo, monthNo, employeeId)));
+        Ok(await mediator.Send(new GetEmployeePayrollQuery(companyId, yearNo, monthNo, employeeId, IsCompliance: IsCompliance)));
 
     [HttpGet("api/v1/payroll/payslips")]
     [Authorize(Policy = PayrollPermissions.PayslipView)]
@@ -113,7 +116,7 @@ public sealed class PayrollController(IMediator mediator) : ControllerBase
         [FromQuery] Guid companyId,
         [FromQuery] int yearNo,
         [FromQuery] int monthNo) =>
-        Ok(await mediator.Send(new GetEmployeePayrollQuery(companyId, yearNo, monthNo, null)));
+        Ok(await mediator.Send(new GetEmployeePayrollQuery(companyId, yearNo, monthNo, null, IsCompliance: IsCompliance)));
 
     [HttpGet("api/v1/payroll/payslips/{employeeId:guid}")]
     [Authorize(Policy = PayrollPermissions.PayslipView)]
@@ -122,5 +125,5 @@ public sealed class PayrollController(IMediator mediator) : ControllerBase
         [FromQuery] int yearNo,
         [FromQuery] int monthNo,
         Guid employeeId) =>
-        Ok(await mediator.Send(new GetPayslipQuery(companyId, yearNo, monthNo, employeeId)));
+        Ok(await mediator.Send(new GetPayslipQuery(companyId, yearNo, monthNo, employeeId, IsCompliance)));
 }

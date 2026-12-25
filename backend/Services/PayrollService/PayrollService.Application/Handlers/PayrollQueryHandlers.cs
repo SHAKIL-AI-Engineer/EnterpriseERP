@@ -1,10 +1,14 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using PayrollService.Contracts;
 using PayrollService.Domain.Entities;
 
 namespace PayrollService.Application.Handlers;
 
-public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceClient employeeServiceClient) :
+public sealed class PayrollQueryHandlers(
+    IPayrollDbContext db,
+    IEmployeeServiceClient employeeServiceClient,
+    IAttendanceServiceClient attendanceServiceClient) :
     IRequestHandler<GetEmployeePayrollQuery, ApiResponse<IReadOnlyList<EmployeePayrollDto>>>,
     IRequestHandler<GetSalarySheetQuery, ApiResponse<IReadOnlyList<SalarySheetRowDto>>>,
     IRequestHandler<GetPayslipQuery, ApiResponse<PayslipDto>>,
@@ -20,7 +24,7 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
         var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, query.CompanyId, query.YearNo, query.MonthNo, cancellationToken);
         // Period roster: includes employees who left during the month.
 
-        var rows = db.EmployeePayrolls
+        var payrolls = db.EmployeePayrolls
             .Where(x => x.CompanyId == query.CompanyId && x.YearNo == query.YearNo && x.MonthNo == query.MonthNo &&
                         (!query.EmployeeId.HasValue || x.EmployeeId == query.EmployeeId))
             .ToList()
@@ -41,7 +45,13 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
                     query.LineId,
                     query.SearchTerm);
             })
-            .Select(ToPayrollDto)
+            .ToList();
+
+        var adjustments = await ResolveAdjustmentsAsync(
+            query.IsCompliance, query.CompanyId, query.YearNo, query.MonthNo, payrolls, employeeMap, cancellationToken);
+
+        var rows = payrolls
+            .Select(x => ToPayrollDto(x, adjustments.GetValueOrDefault(x.EmployeeId)))
             .ToList();
 
         return ApiResponse<IReadOnlyList<EmployeePayrollDto>>.Ok(rows);
@@ -77,6 +87,9 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
             })
             .ToList();
 
+        var adjustments = await ResolveAdjustmentsAsync(
+            query.IsCompliance, query.CompanyId, query.YearNo, query.MonthNo, result, employeeMap, cancellationToken);
+
         // Earnings lines for the listed payslips in one query, indexed by payslip.
         var payrollIds = result.Select(x => x.Id).ToList();
         var earnings = db.PayrollEarnings
@@ -89,7 +102,8 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
             .Select(x =>
             {
                 employeeMap.TryGetValue(x.EmployeeId, out var employee);
-                return PayrollEnrichmentHelper.ToSalarySheetRow(x, employee, earnings.GetValueOrDefault(x.Id));
+                var row = PayrollEnrichmentHelper.ToSalarySheetRow(x, employee, earnings.GetValueOrDefault(x.Id));
+                return ComplianceOvertimeAdjustment.Apply(row, adjustments.GetValueOrDefault(x.EmployeeId));
             })
             .ToList();
 
@@ -97,10 +111,10 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
     }
 
     public Task<ApiResponse<PayslipDto>> Handle(GetPayslipQuery query, CancellationToken cancellationToken) =>
-        GetPayslipAsync(query.CompanyId, query.YearNo, query.MonthNo, query.EmployeeId, cancellationToken);
+        GetPayslipAsync(query.CompanyId, query.YearNo, query.MonthNo, query.EmployeeId, query.IsCompliance, cancellationToken);
 
     public Task<ApiResponse<PayslipDto>> Handle(GeneratePayslipCommand command, CancellationToken cancellationToken) =>
-        GetPayslipAsync(command.CompanyId, command.YearNo, command.MonthNo, command.EmployeeId, cancellationToken);
+        GetPayslipAsync(command.CompanyId, command.YearNo, command.MonthNo, command.EmployeeId, false, cancellationToken);
 
     public async Task<ApiResponse<IReadOnlyList<BankSheetRowDto>>> Handle(
         GetBankSheetQuery query,
@@ -179,40 +193,70 @@ public sealed class PayrollQueryHandlers(IPayrollDbContext db, IEmployeeServiceC
         return ApiResponse<PayrollSummaryBreakdownDto>.Ok(breakdown);
     }
 
-    private Task<ApiResponse<PayslipDto>> GetPayslipAsync(
+    private async Task<IReadOnlyDictionary<Guid, PayrollComplianceAdjustment>> ResolveAdjustmentsAsync(
+        bool isCompliance,
+        Guid companyId,
+        int yearNo,
+        int monthNo,
+        IReadOnlyList<EmployeePayroll> payrolls,
+        IReadOnlyDictionary<Guid, EmployeeSnapshot> employeeMap,
+        CancellationToken cancellationToken) =>
+        isCompliance
+            ? await ComplianceOvertimeAdjustment.ResolveAsync(
+                attendanceServiceClient, companyId, yearNo, monthNo, payrolls, employeeMap, cancellationToken)
+            : new Dictionary<Guid, PayrollComplianceAdjustment>();
+
+    private async Task<ApiResponse<PayslipDto>> GetPayslipAsync(
         Guid companyId,
         int yearNo,
         int monthNo,
         Guid employeeId,
+        bool isCompliance,
         CancellationToken cancellationToken)
     {
-        var payroll = db.EmployeePayrolls.FirstOrDefault(x =>
-            x.CompanyId == companyId && x.YearNo == yearNo && x.MonthNo == monthNo && x.EmployeeId == employeeId);
+        var payroll = await db.EmployeePayrolls.FirstOrDefaultAsync(x =>
+            x.CompanyId == companyId && x.YearNo == yearNo && x.MonthNo == monthNo && x.EmployeeId == employeeId,
+            cancellationToken);
         if (payroll is null)
         {
-            return Task.FromResult(ApiResponse<PayslipDto>.Fail("Payslip not found."));
+            return ApiResponse<PayslipDto>.Fail("Payslip not found.");
         }
 
         var rows = db.EmployeePayrolls
             .Where(x => x.CompanyId == companyId && x.YearNo == yearNo && x.MonthNo == monthNo)
             .ToList();
+
+        IReadOnlyDictionary<Guid, PayrollComplianceAdjustment> adjustments = new Dictionary<Guid, PayrollComplianceAdjustment>();
+        if (isCompliance)
+        {
+            var employeeMap = await PayrollPeriodEmployees.LoadAsync(employeeServiceClient, companyId, yearNo, monthNo, cancellationToken);
+            adjustments = await ComplianceOvertimeAdjustment.ResolveAsync(
+                attendanceServiceClient, companyId, yearNo, monthNo, rows, employeeMap, cancellationToken);
+        }
+
+        decimal AdjustedEarnings(EmployeePayroll p) =>
+            adjustments.TryGetValue(p.EmployeeId, out var a) ? a.TotalEarnings : p.TotalEarnings;
+        decimal AdjustedNet(EmployeePayroll p) =>
+            adjustments.TryGetValue(p.EmployeeId, out var a) ? a.NetSalary : p.NetSalary;
+
         var summary = new PayrollSummaryDto(
             companyId,
             yearNo,
             monthNo,
             rows.Count,
             rows.Sum(x => x.GrossSalary),
-            rows.Sum(x => x.TotalEarnings),
+            rows.Sum(AdjustedEarnings),
             rows.Sum(x => x.TotalDeduction),
-            rows.Sum(x => x.NetSalary),
+            rows.Sum(AdjustedNet),
             "Processed");
-        return Task.FromResult(ApiResponse<PayslipDto>.Ok(new PayslipDto(ToPayrollDto(payroll), summary)));
+        return ApiResponse<PayslipDto>.Ok(new PayslipDto(
+            ToPayrollDto(payroll, adjustments.GetValueOrDefault(payroll.EmployeeId)), summary));
     }
 
-    private EmployeePayrollDto ToPayrollDto(EmployeePayroll payroll)
+    private EmployeePayrollDto ToPayrollDto(EmployeePayroll payroll, PayrollComplianceAdjustment? adjustment = null)
     {
         var earnings = db.PayrollEarnings.Where(x => x.EmployeePayrollId == payroll.Id).ToList();
         var deductions = db.PayrollDeductions.Where(x => x.EmployeePayrollId == payroll.Id).ToList();
-        return payroll.ToDto(earnings, deductions);
+        return ComplianceOvertimeAdjustment.Apply(payroll.ToDto(earnings, deductions), adjustment);
     }
 }

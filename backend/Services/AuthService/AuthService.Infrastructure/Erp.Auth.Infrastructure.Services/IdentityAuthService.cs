@@ -218,7 +218,8 @@ public sealed class IdentityAuthService(
 			IReadOnlyList<string> errors;
 			string? carryIp = context?.IpAddress ?? existing.IpAddress;
 			AuthRequestContext merged = new AuthRequestContext(carryIp, context?.MacAddress ?? existing.MacAddress, context?.DeviceFingerprint ?? existing.DeviceFingerprint, context?.UserAgent);
-			(response, newRefreshId, errors) = await IssueTokensAsync(user, roles, await LoadPermissionsForRolesAsync(roles, cancellationToken), companyRecords, merged, cancellationToken, existing.FamilyId);
+			(response, newRefreshId, errors) = await IssueTokensAsync(user, roles, await LoadPermissionsForRolesAsync(roles, cancellationToken), companyRecords, merged, cancellationToken, existing.FamilyId,
+				_jwt.SessionHours > 0 ? existing.ExpiresAt : null);
 			if (response == null || !newRefreshId.HasValue)
 			{
 				return ((LoginResponse?)null, errors);
@@ -603,24 +604,29 @@ public sealed class IdentityAuthService(
 		IReadOnlyList<UserCompanyAccessRecord> companyRecords,
 		AuthRequestContext? context,
 		CancellationToken cancellationToken,
-		Guid? familyId = null)
+		Guid? familyId = null,
+		DateTimeOffset? sessionExpiresAt = null)
 	{
 		var tenant = BuildTenantTokenContext(roles, companyRecords);
 		string accessMode = await ResolveAccessModeAsync(roles, cancellationToken);
-		(string, DateTime) tuple = jwtTokenIssuer.CreateAccessToken(user, roles, permissions, tenant, accessMode);
+		// With SessionHours set, a sign-in ends a fixed time after it started: renewals keep the original end.
+		DateTimeOffset refreshExpiresAt = sessionExpiresAt
+			?? (_jwt.SessionHours > 0
+				? DateTimeOffset.UtcNow.AddHours(_jwt.SessionHours)
+				: DateTimeOffset.UtcNow.AddDays((_jwt.RefreshTokenDays <= 0) ? 7 : _jwt.RefreshTokenDays));
+		(string, DateTime) tuple = jwtTokenIssuer.CreateAccessToken(user, roles, permissions, tenant, accessMode, refreshExpiresAt.UtcDateTime);
 		string accessToken = tuple.Item1;
 		DateTime expiresAtUtc = tuple.Item2;
 		string rawRefresh = JwtTokenIssuer.CreateRawRefreshToken();
 		string refreshHash = JwtTokenIssuer.HashRefreshToken(rawRefresh);
 		Guid family = familyId ?? Guid.NewGuid();
-		int refreshDays = ((_jwt.RefreshTokenDays <= 0) ? 7 : _jwt.RefreshTokenDays);
 		RefreshToken refreshEntity = new RefreshToken
 		{
 			Id = Guid.NewGuid(),
 			UserId = user.Id,
 			TokenHash = refreshHash,
 			FamilyId = family,
-			ExpiresAt = DateTimeOffset.UtcNow.AddDays(refreshDays),
+			ExpiresAt = refreshExpiresAt,
 			CreatedAt = BusinessTime.NowOffset,
 			IpAddress = context?.IpAddress,
 			MacAddress = context?.MacAddress,

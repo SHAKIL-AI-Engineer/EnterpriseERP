@@ -1,7 +1,9 @@
 package models
 
 import (
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -44,13 +46,15 @@ type Notification struct {
 
 func (Notification) TableName() string { return "Notifications" }
 
+// SendNotificationRequest sends to RecipientId and/or every id in RecipientIds.
 type SendNotificationRequest struct {
-	RecipientId    uuid.UUID `json:"recipientId" binding:"required"`
-	RecipientEmail string    `json:"recipientEmail"`
-	RecipientPhone string    `json:"recipientPhone"`
-	Type           string    `json:"type"`
-	Subject        string    `json:"subject" binding:"required"`
-	Body           string    `json:"body"`
+	RecipientId    uuid.UUID   `json:"recipientId"`
+	RecipientIds   []uuid.UUID `json:"recipientIds"`
+	RecipientEmail string      `json:"recipientEmail"`
+	RecipientPhone string      `json:"recipientPhone"`
+	Type           string      `json:"type"`
+	Subject        string      `json:"subject"`
+	Body           string      `json:"body"`
 }
 
 type NotificationTemplate struct {
@@ -70,3 +74,41 @@ type NotificationTemplate struct {
 }
 
 func (NotificationTemplate) TableName() string { return "NotificationTemplates" }
+
+// CreateTemplateRequest is what a client may set on a new template.
+type CreateTemplateRequest struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Subject  string `json:"subject"`
+	Body     string `json:"body"`
+	IsActive *bool  `json:"isActive"`
+}
+
+// ToTemplate validates the request and builds the template, or returns an error message.
+func (r CreateTemplateRequest) ToTemplate() (NotificationTemplate, string) {
+	t := NotificationTemplate{
+		Name:     strings.TrimSpace(r.Name),
+		Subject:  strings.TrimSpace(r.Subject),
+		Body:     strings.TrimSpace(r.Body),
+		IsActive: r.IsActive == nil || *r.IsActive,
+	}
+	switch strings.ToLower(strings.TrimSpace(r.Type)) {
+	case "", "inapp":
+		t.Type = TypeInApp
+	case "email":
+		t.Type = TypeEmail
+	case "sms":
+		t.Type = TypeSMS
+	default:
+		return t, "type must be InApp, Email or SMS"
+	}
+	switch {
+	case t.Name == "" || utf8.RuneCountInString(t.Name) > 255:
+		return t, "name is required (max 255 characters)"
+	case t.Subject == "" || utf8.RuneCountInString(t.Subject) > 500:
+		return t, "subject is required (max 500 characters)"
+	case utf8.RuneCountInString(t.Body) > 20000:
+		return t, "body is too long"
+	}
+	return t, ""
+}

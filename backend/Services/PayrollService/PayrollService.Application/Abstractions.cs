@@ -181,7 +181,12 @@ public sealed record AttendanceSummary(
     int OvertimeHours,
     decimal ApprovedTiffinDays,
     decimal ApprovedNightDutyDays,
-    decimal MissingPunchDays);
+    decimal MissingPunchDays,
+    /// <summary>
+    /// Monthly OT hours summed per day with each day capped at the Compliance limit (2 hours).
+    /// Null when an older Attendance service did not provide it, so read-time adjustments stay off.
+    /// </summary>
+    int? ComplianceOvertimeHours = null);
 
 public sealed record CompanySnapshot(Guid CompanyId, string CompanyCode, string CompanyName);
 

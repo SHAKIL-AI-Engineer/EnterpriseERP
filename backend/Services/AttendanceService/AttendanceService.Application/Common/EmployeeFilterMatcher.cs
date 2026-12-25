@@ -55,3 +55,26 @@ public static class EmployeeFilterMatcher
 
     private static string FormatEmpSequence(int punchNumber) => $"EMP-{punchNumber:D4}";
 }
+
+/// <summary>Many employee IDs at once, with the rules of <see cref="EmployeeFilterMatcher"/>: a hash lookup per employee.</summary>
+public sealed class EmployeeIdFilter
+{
+    private readonly HashSet<string> codes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<int> punchNumbers = [];
+
+    public EmployeeIdFilter(IEnumerable<string> tokens)
+    {
+        foreach (var token in tokens.Select(t => t.Trim()).Where(t => t.Length > 0))
+        {
+            codes.Add(token);
+            // Also covers "EMP-0012" for punch number 12.
+            if (EmployeeFilterMatcher.TryParseFilterPunchNumber(token, out var number))
+            {
+                punchNumbers.Add(number);
+            }
+        }
+    }
+
+    public bool Matches(EmployeeDirectoryEntry employee) =>
+        codes.Contains(employee.EmployeeID) || (employee.PunchNumber > 0 && punchNumbers.Contains(employee.PunchNumber));
+}

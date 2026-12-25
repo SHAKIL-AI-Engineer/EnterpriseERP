@@ -1,8 +1,9 @@
 # ============================================================================
-# Enterprise ERP - start ONLY the core four ports
+# Enterprise ERP - start ONLY the core services
 #
 #   3000  web (Next.js)            http://localhost:3000
 #   5000  Platform.Host            http://127.0.0.1:5000   (/health, /swagger)
+#   5047  NotificationService (Go) http://127.0.0.1:5047   (/health)
 #   5050  PunchDataService (Go)    http://127.0.0.1:5050   (/health)
 #   8060  ImportExportService (Go) http://127.0.0.1:8060   (/health)
 #
@@ -98,11 +99,11 @@ function Start-GoService {
 
 Write-Host "==============================================="
 Write-Host " Enterprise ERP - core ports only"
-Write-Host " 3000 web | 5000 host | 5050 punch | 8060 import"
+Write-Host " 3000 web | 5000 host | 5047 notify | 5050 punch | 8060 import"
 Write-Host "==============================================="
 
-# 1. Free only the four ports this script owns.
-foreach ($port in 3000, 5000, 5050, 8060) { Stop-Port -Port $port }
+# 1. Free only the ports this script owns.
+foreach ($port in 3000, 5000, 5047, 5050, 8060) { Stop-Port -Port $port }
 Start-Sleep -Seconds 1
 
 # 2. Build Platform.Host (the Go services are compiled by `go run`).
@@ -115,6 +116,7 @@ if (-not $SkipBuild) {
 # 3. Go services.
 Start-GoService -Label "ImportExportService" -ServiceDir "Services\ImportExportService" -MainPackage "./cmd/api"    -Port 8060
 Start-GoService -Label "PunchDataService"    -ServiceDir "Services\PunchDataService"    -MainPackage "./cmd/server" -Port 5050
+Start-GoService -Label "NotificationService" -ServiceDir "Services\NotificationService" -MainPackage "./cmd/server" -Port 5047
 
 # 4. Platform.Host.
 $hostFlags = if ($SkipBuild) { "-c Release" } else { "-c Release --no-build" }
@@ -134,6 +136,7 @@ Write-Host "==============================================="
 Write-Host " web              : http://localhost:3000"
 Write-Host " Platform.Host    : http://127.0.0.1:5000"
 Write-Host "   swagger        : http://127.0.0.1:5000/swagger"
+Write-Host " Notification     : http://127.0.0.1:5047"
 Write-Host " PunchDataService : http://127.0.0.1:5050"
 Write-Host " ImportExport     : http://127.0.0.1:8060"
 Write-Host "==============================================="

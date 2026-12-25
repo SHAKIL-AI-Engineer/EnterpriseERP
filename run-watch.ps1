@@ -1,9 +1,9 @@
 # ============================================================================
-# Enterprise ERP - run the four core services in WATCH mode (live reload)
+# Enterprise ERP - run the core services in WATCH mode (live reload)
 #
 #   3000  web (Next.js dev server, HMR)     http://localhost:3000
 #   5000  Platform.Host (dotnet watch)      http://127.0.0.1:5000
-#   5047  NotificationService (go run)      http://127.0.0.1:5047
+#   5047  NotificationService (air)         http://127.0.0.1:5047
 #   5050  PunchDataService (air)            http://127.0.0.1:5050
 #   8060  ImportExportService (air)         http://127.0.0.1:8060
 #
@@ -97,8 +97,7 @@ function Start-GoWatch {
         [string]$MainPackage,
         [int]$Port,
         [string]$AddressEnv,
-        [string]$AddressValue = "",
-        [switch]$NoAir
+        [string]$AddressValue = ""
     )
     if (-not $AddressValue) { $AddressValue = ":$Port" }
     $dir = Join-Path $Backend $ServiceDir
@@ -107,10 +106,7 @@ function Start-GoWatch {
         return
     }
 
-    if ($NoAir) {
-        Write-Host "Starting $Label (go run) on http://127.0.0.1:$Port ..."
-        $runner = "go run $MainPackage"
-    } elseif (Get-Command air -ErrorAction SilentlyContinue) {
+    if (Get-Command air -ErrorAction SilentlyContinue) {
         Write-Host "Starting $Label (air watch) on http://127.0.0.1:$Port ..."
         $runner = "air"
     } else {
@@ -130,7 +126,7 @@ Write-Host " Enterprise ERP - WATCH mode (live reload)"
 Write-Host " 3000 web | 5000 host | 5047 notify | 5050 punch | 8060 import"
 Write-Host "==============================================="
 
-# 1. Stop old watchers, then free only the four ports this script owns.
+# 1. Stop old watchers, then free only the ports this script owns.
 Stop-PreviousWatchers
 foreach ($port in 3000, 5000, 5047, 5050, 8060) { Stop-Port -Port $port }
 Start-Sleep -Seconds 1
@@ -138,8 +134,7 @@ Start-Sleep -Seconds 1
 # 2. Go services with air live reload.
 if (-not $SkipGo) {
     Start-GoWatch -Label "ImportExportService" -ServiceDir "Services\ImportExportService" -MainPackage "./cmd/api"    -Port 8060 -AddressEnv "IMPORTEXPORT_SERVER_ADDRESS"
-    # No .air.toml here (main package is ./cmd/server), so it runs with go run.
-    Start-GoWatch -Label "NotificationService" -ServiceDir "Services\NotificationService" -MainPackage "./cmd/server" -Port 5047 -AddressEnv "NOTIFICATION_PORT" -AddressValue "5047" -NoAir
+    Start-GoWatch -Label "NotificationService" -ServiceDir "Services\NotificationService" -MainPackage "./cmd/server" -Port 5047 -AddressEnv "NOTIFICATION_PORT" -AddressValue "5047"
     Start-GoWatch -Label "PunchDataService"    -ServiceDir "Services\PunchDataService"    -MainPackage "./cmd/server" -Port 5050 -AddressEnv "PUNCHDATA_SERVER_ADDRESS"
 }
 
@@ -163,7 +158,7 @@ Write-Host " WATCH mode is running - save a file to reload"
 Write-Host " web              : http://localhost:3000   (HMR)"
 Write-Host " Platform.Host    : http://127.0.0.1:5000   (dotnet watch)"
 Write-Host "   swagger        : http://127.0.0.1:5000/swagger"
-Write-Host " Notification     : http://127.0.0.1:5047   (go run)"
+Write-Host " Notification     : http://127.0.0.1:5047   (air)"
 Write-Host " PunchDataService : http://127.0.0.1:5050   (air)"
 Write-Host " ImportExport     : http://127.0.0.1:8060   (air)"
 Write-Host "==============================================="

@@ -20,4 +20,6 @@ public sealed record PayrollMonthlyAttendanceSummaryDto(
     int OvertimeHours,
     decimal ApprovedTiffinDays,
     decimal ApprovedNightDutyDays,
-    decimal MissingPunchDays);
+    decimal MissingPunchDays,
+    /// <summary>OT hours summed per day with each day capped at the Compliance limit (2 hours); never written back.</summary>
+    int ComplianceOvertimeHours = 0);

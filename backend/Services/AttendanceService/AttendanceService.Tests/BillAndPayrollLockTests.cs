@@ -107,6 +107,41 @@ public class BillAndPayrollLockTests
         Assert.Equal(expected ? 1 : 0, created);
     }
 
+    [Theory]
+    [InlineData(23, 44, false)]
+    [InlineData(23, 45, true)]
+    [InlineData(26, 0, true)]   // out at 02:00 the next day
+    public async Task Night_bill_uses_the_companys_own_cut_off(int outHour, int outMinute, bool expected)
+    {
+        var name = await SeedAsync(Day(CuttingEmp, Dec1, Dec1.AddHours(outHour).AddMinutes(outMinute)));
+
+        await using var db = NewDb(name);
+        var service = new AttendanceBillService(db, new Employees());
+        // Another company's setting must not apply here, and saving twice updates the same row.
+        await service.UpdateSettingsAsync(new UpdateBillSettingsRequest(Guid.NewGuid(), "12:00"), "Admin");
+        await service.UpdateSettingsAsync(new UpdateBillSettingsRequest(Company, "22:00"), "Admin");
+        await service.UpdateSettingsAsync(new UpdateBillSettingsRequest(Company, "23:45"), "Admin");
+
+        Assert.Equal("23:45", (await service.GetSettingsAsync(Company)).NightBillCutoff);
+        Assert.Equal(expected ? 1 : 0, await service.ProcessAsync("night", new ProcessBillsRequest(Company, Dec1, Dec1)));
+    }
+
+    [Theory]
+    [InlineData("08:00")]
+    [InlineData("24:00")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task Bill_settings_default_to_20_00_and_reject_invalid_cut_offs(string? value)
+    {
+        await using var db = NewDb(Guid.NewGuid().ToString());
+        var service = new AttendanceBillService(db, new Employees());
+        await Assert.ThrowsAsync<BusinessRuleException>(() => service.UpdateSettingsAsync(new UpdateBillSettingsRequest(Company, value!), null));
+
+        var settings = await service.GetSettingsAsync(Company);
+        Assert.Equal("20:00", settings.NightBillCutoff);
+        Assert.Null(settings.UpdatedAt);
+    }
+
     [Fact]
     public async Task Each_month_of_a_range_uses_its_own_rates()
     {

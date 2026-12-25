@@ -125,8 +125,10 @@ export interface TransferRecord {
   toSection: string
   fromLine: string
   toLine: string
-  type: "Transfer" | "Line Change" | "Shift Change"
-  approvedBy: string
+  fromDesignation: string
+  toDesignation: string
+  /** The widest change in the move; Other is a grade or supervisor change only. */
+  type: "Transfer" | "Section Change" | "Line Change" | "Designation Change" | "Other"
   remarks: string
 }
 
@@ -517,7 +519,7 @@ const hrKitSample = {
       list.map((employee, i) => {
         const r = rng(hash(`${employee.entityId}-tr`))
         const to = KIT_DEPARTMENTS[(KIT_DEPARTMENTS.indexOf(employee.department as (typeof KIT_DEPARTMENTS)[number]) + 1) % KIT_DEPARTMENTS.length]
-        const type = (["Transfer", "Line Change", "Shift Change"] as const)[i % 3]
+        const type = (["Transfer", "Line Change", "Designation Change"] as const)[i % 3]
         return {
           id: `tr-${employee.entityId}`,
           employee,
@@ -528,8 +530,9 @@ const hrKitSample = {
           toSection: type === "Transfer" ? SECTIONS[to][0] : employee.section,
           fromLine: employee.line,
           toLine: type === "Line Change" ? `Line-${(i % 6) + 2}` : employee.line,
+          fromDesignation: employee.designation,
+          toDesignation: type === "Designation Change" ? `Senior ${employee.designation}` : employee.designation,
           type,
-          approvedBy: ["HR Manager", "Factory Manager", "GM"][i % 3],
           remarks: ["Production requirement", "Skill matching", "Employee request", ""][i % 4],
         }
       }),

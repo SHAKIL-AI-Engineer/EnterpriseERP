@@ -13,7 +13,10 @@ public sealed record AttendanceEmployeeProfile(
     string? SectionName,
     Guid? DesignationId,
     string? DesignationName,
-    string? LineName);
+    string? LineName,
+    DateTime? JoinDate = null,
+    // The employee's own grade, else the one set on the designation.
+    string? GradeName = null);
 
 public sealed record AttendanceEmployeeFilter(
     Guid CompanyId,
@@ -23,12 +26,30 @@ public sealed record AttendanceEmployeeFilter(
     Guid? GroupId = null,
     string? LineName = null,
     string? SearchTerm = null,
-    string? EmployeeID = null);
+    string? EmployeeID = null,
+    string? EmployeeStatus = null,
+    // Only these employees; null for no limit.
+    IReadOnlyCollection<Guid>? EmployeeIds = null);
 
 /// <summary>HR employment dates: joining date, last working day of an approved/completed separation, status.</summary>
 public sealed record EmployeeEmployment(DateOnly JoinDate, DateOnly? SeparationDate, string Status)
 {
+    /// <summary>Separation statuses that end employment: the rule HR's employee list uses.</summary>
+    public static readonly string[] FinalSeparationStatuses = ["Approved", "Completed"];
+
+    /// <summary>Statuses of people still employed. Anyone else without a separation date has no known last day.</summary>
+    public static readonly string[] EmployedStatuses = ["Active", "On Leave", "Probation"];
+
     public bool IsActive => string.Equals(Status, "Active", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Employed on the day: from the joining date to the last working day, both included. Without a separation the
+    /// employee must still be employed; someone who never joined is never employed.
+    /// </summary>
+    public bool IsEmployedOn(DateOnly day) =>
+        day >= JoinDate
+        && !string.Equals(Status, "DidNotJoin", StringComparison.OrdinalIgnoreCase)
+        && (SeparationDate is { } last ? day <= last : EmployedStatuses.Contains(Status, StringComparer.OrdinalIgnoreCase));
 }
 
 public interface IAttendanceEmployeeQuery

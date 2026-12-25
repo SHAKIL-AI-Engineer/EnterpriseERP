@@ -183,5 +183,44 @@ public sealed class HrEmployeeDirectory(HrReadDbContext db) : IEmployeeDirectory
 
     }
 
+
+    public async Task<IReadOnlyList<EmployedEmployee>> ListEmployedAsync(
+        Guid companyId,
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken = default)
+    {
+        var start = from.Date;
+        var afterEnd = to.Date.AddDays(1);
+        var lastDays = (await db.EmployeeSeparations.AsNoTracking()
+                .Where(s => s.CompanyId == companyId && !s.IsDeleted && EmployeeEmployment.FinalSeparationStatuses.Contains(s.Status))
+                .Select(s => new { s.EmployeeId, s.LastWorkingDate })
+                .ToListAsync(cancellationToken))
+            .ToLookup(s => s.EmployeeId, s => s.LastWorkingDate);
+
+        // Everyone still employed, plus those whose last day is in or after the period. The many who left earlier
+        // are not read at all. One JSON parameter: the list can be longer than SQL Server's parameter limit.
+        var leavers = lastDays.Where(s => s.Any(d => d >= start)).Select(s => s.Key).ToList();
+        var rows = await db.Employees.AsNoTracking()
+            .Where(e => e.CompanyId == companyId && !e.IsDeleted && e.JoinDate < afterEnd)
+            .Where(e => EmployeeEmployment.EmployedStatuses.Contains(e.Status) || EF.Parameter(leavers).Contains(e.Id))
+            .OrderBy(e => e.EmployeeID)
+            .Select(e => new { e.Id, e.PunchNumber, e.EmployeeID, e.IsOtEnabled, e.JoinDate, e.Status })
+            .ToListAsync(cancellationToken);
+
+        // The day-by-day rule decides; the SQL above only narrows the list.
+        var first = DateOnly.FromDateTime(start);
+        return rows
+            .Select(e =>
+            {
+                // The latest separation on or after the (re)joining date, as HR reports it.
+                var last = lastDays[e.Id].Where(d => d >= e.JoinDate).Select(d => (DateTime?)d).Max();
+                return new EmployedEmployee(
+                    new EmployeeDirectoryEntry(e.Id, e.PunchNumber, e.EmployeeID, e.IsOtEnabled),
+                    new EmployeeEmployment(DateOnly.FromDateTime(e.JoinDate), last is { } day ? DateOnly.FromDateTime(day) : null, e.Status));
+            })
+            .Where(e => e.Employment.IsEmployedOn(e.Employment.JoinDate > first ? e.Employment.JoinDate : first))
+            .ToList();
+    }
 }
 

@@ -128,8 +128,8 @@ export default function ManpowerListPage() {
             if (selectedCompanyId !== "all") params.companyId = parseInt(selectedCompanyId)
             if (companyName !== "all") params.companyName = companyName
             if (gender !== "all") params.gender = gender
-            if (dateRange?.from) params.joinDateFrom = dateRange.from.toISOString()
-            if (dateRange?.to) params.joinDateTo = dateRange.to.toISOString()
+            if (dateRange?.from) params.joinDateFrom = format(dateRange.from, "yyyy-MM-dd")
+            if (dateRange?.to) params.joinDateTo = format(dateRange.to, "yyyy-MM-dd")
             if (status !== "all") params.status = status
             if (searchTerm.trim()) params.searchTerm = searchTerm
 
@@ -196,8 +196,8 @@ export default function ManpowerListPage() {
         if (status !== "all") params.status = status
         if (gender !== "all") params.gender = gender
         if (religion !== "all") params.religion = religion
-        if (dateRange?.from) params.joinDateFrom = dateRange.from.toISOString().slice(0, 10)
-        if (dateRange?.to) params.joinDateTo = dateRange.to.toISOString().slice(0, 10)
+        if (dateRange?.from) params.joinDateFrom = format(dateRange.from, "yyyy-MM-dd")
+        if (dateRange?.to) params.joinDateTo = format(dateRange.to, "yyyy-MM-dd")
         if (searchTerm.trim()) params.search = searchTerm.trim()
         return params
     }, [

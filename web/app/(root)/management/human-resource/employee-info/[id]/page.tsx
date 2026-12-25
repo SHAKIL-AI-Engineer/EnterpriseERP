@@ -32,7 +32,6 @@ import { toBanglaBijoy } from "@/lib/bangla"
 import { employeeService, type Employee } from "@/lib/services/employee"
 import { EmployeeHistoryPanel } from "@/components/hr/employee-history-panel"
 import { StatusChangeSheet } from "@/components/hr/status-change-sheet"
-import { TransferSheet } from "@/components/hr/transfer-sheet"
 import { toast } from "sonner"
 import Link from "next/link"
 import { format, intervalToDuration } from "date-fns"
@@ -79,10 +78,6 @@ export default function EmployeeDetailsPage() {
     const [employee, setEmployee] = React.useState<Employee | null>(null)
     const [isLoading, setIsLoading] = React.useState(true)
     const [statusOpen, setStatusOpen] = React.useState(false)
-    const [transferOpen, setTransferOpen] = React.useState(false)
-    const [employeeOptions, setEmployeeOptions] = React.useState<
-        import("@/lib/services/employee").EmployeeSimple[]
-    >([])
     const [activeTab, setActiveTab] = React.useState("personal")
     const [summaryYear, setSummaryYear] = React.useState(() => new Date().getFullYear())
     const [summaryMonth, setSummaryMonth] = React.useState<number | "all">(
@@ -112,19 +107,6 @@ export default function EmployeeDetailsPage() {
             try {
                 const data = await employeeService.getEmployee(id, companyIdInt)
                 setEmployee(data)
-                if (data.entityId) {
-                    setEmployeeOptions([
-                        {
-                            id: data.id,
-                            entityId: data.entityId,
-                            employeeId: data.employeeId,
-                            punchNumber: data.punchNumber,
-                            fullNameEn: data.fullNameEn,
-                            companyId: data.companyId,
-                            companyEntityId: data.companyEntityId,
-                        },
-                    ])
-                }
             } catch (error) {
                 toast.error("Failed to load employee details")
                 router.push("/management/human-resource/employee-info")
@@ -157,8 +139,10 @@ export default function EmployeeDetailsPage() {
                     <Button variant="outline" onClick={() => setStatusOpen(true)}>
                         Change status
                     </Button>
-                    <Button variant="outline" onClick={() => setTransferOpen(true)}>
-                        Transfer
+                    <Button asChild variant="outline">
+                        <Link href={`/management/human-resource/migration-transfer/new?employee=${encodeURIComponent(employee.employeeId)}&companyId=${companyIdInt}`}>
+                            Transfer
+                        </Link>
                     </Button>
                     <Button className="gap-2" onClick={() => router.push(`/management/human-resource/employee-info/edit/${id}?companyId=${companyIdInt}`)}>
                         <IconEdit className="h-4 w-4" />
@@ -381,18 +365,6 @@ export default function EmployeeDetailsPage() {
                         employeeId={employee.entityId}
                         employeeName={employee.fullNameEn}
                         companyId={companyIdInt || undefined}
-                        onSuccess={() => {
-                            employeeService
-                                .getEmployee(id, companyIdInt)
-                                .then(setEmployee)
-                        }}
-                    />
-                    <TransferSheet
-                        open={transferOpen}
-                        onOpenChange={setTransferOpen}
-                        employees={employeeOptions}
-                        companyId={companyIdInt || undefined}
-                        defaultEmployeeEntityId={employee.entityId}
                         onSuccess={() => {
                             employeeService
                                 .getEmployee(id, companyIdInt)

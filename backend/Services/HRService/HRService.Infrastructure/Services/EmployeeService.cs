@@ -300,10 +300,10 @@ public sealed class EmployeeService(HrDbContext db) : IEmployeeService
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task TransferAsync(Guid id, TransferEmployeeDto dto, CancellationToken cancellationToken = default)
+    public async Task<bool> TransferAsync(Guid id, TransferEmployeeDto dto, CancellationToken cancellationToken = default)
     {
         var employee = await db.Employees.Include(e => e.JobInfos).FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
-        if (employee == null) return;
+        if (employee == null) return false;
 
         await EnsureDepartmentAndDesignationExistAsync(dto.DepartmentId, dto.DesignationId, employee.CompanyId, cancellationToken);
 
@@ -318,7 +318,7 @@ public sealed class EmployeeService(HrDbContext db) : IEmployeeService
 
             if (workLocationMatches && groupMatches)
             {
-                return;
+                return false;
             }
 
             await EnsureGroupValidForCompanyAsync(dto.GroupId, employee.CompanyId, cancellationToken);
@@ -336,32 +336,22 @@ public sealed class EmployeeService(HrDbContext db) : IEmployeeService
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            return;
+            return false;
         }
 
         // Business Rule: Current job info only one record
         var existingJobs = await db.EmployeeJobInfos
             .Where(j => j.EmployeeId == id && j.IsCurrent)
             .ToListAsync(cancellationToken);
-        var fromDepartmentId = existingJobs.Select(j => j.DepartmentId).FirstOrDefault();
         foreach (var job in existingJobs)
         {
             job.IsCurrent = false;
-            job.EffectiveTo = dto.EffectiveFrom.Date.AddDays(-1);
+            // A placement can't end before it started (same-day corrections, or an import dated on the joining date).
+            var end = dto.EffectiveFrom.Date.AddDays(-1);
+            job.EffectiveTo = end < job.EffectiveFrom.Date ? job.EffectiveFrom.Date : end;
         }
 
-        db.EmployeeTransfers.Add(new EmployeeTransfer
-        {
-            Id = Guid.NewGuid(),
-            EmployeeId = id,
-            FromDepartmentId = fromDepartmentId,
-            ToDepartmentId = dto.DepartmentId,
-            EffectiveDate = dto.EffectiveFrom,
-            Reason = dto.Reason,
-            CreatedAt = BusinessTime.NowOffset,
-        });
-
-        db.EmployeeJobInfos.Add(new EmployeeJobInfo
+        var next = new EmployeeJobInfo
         {
             Id = Guid.NewGuid(),
             CompanyId = employee.CompanyId,
@@ -375,9 +365,21 @@ public sealed class EmployeeService(HrDbContext db) : IEmployeeService
             WorkLocation = dto.WorkLocation,
             EffectiveFrom = dto.EffectiveFrom,
             IsCurrent = true
-        });
+        };
+        var transfer = new EmployeeTransfer
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = id,
+            EffectiveDate = dto.EffectiveFrom,
+            Reason = dto.Reason,
+            CreatedAt = BusinessTime.NowOffset,
+        };
+        transfer.SetPlacements(currentJob, next);
+        db.EmployeeTransfers.Add(transfer);
+        db.EmployeeJobInfos.Add(next);
 
         await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private static string? NormalizeWorkLocation(string? value) =>

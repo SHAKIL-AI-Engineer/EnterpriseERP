@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlacementChanges } from "@/components/hr/placement-changes";
 import { employeeService } from "@/lib/services/employee";
+import { transferChanges } from "@/lib/services/transfer";
 import type { HrStatusHistoryItem, HrTransferItem } from "@/lib/services/hr-types";
 import { format } from "date-fns";
 import { IconLoader } from "@tabler/icons-react";
@@ -109,9 +111,7 @@ export function EmployeeHistoryPanel({
                 key={row.id}
                 className="border-l-2 border-primary/30 pl-3 text-sm"
               >
-                <p className="font-semibold">
-                  {row.fromDepartmentName ?? "—"} → {row.toDepartmentName ?? "—"}
-                </p>
+                <PlacementChanges changes={transferChanges(row)} empty="Placement updated" />
                 <p className="text-muted-foreground">
                   {format(new Date(row.effectiveDate), "dd MMM yyyy")}
                 </p>

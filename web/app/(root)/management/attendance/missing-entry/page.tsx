@@ -97,6 +97,7 @@ export default function MissingEntryPage() {
   const handleFilterChange = React.useCallback(
     ({ query: q }: AttendanceFilterPayload) => {
       setQuery(q)
+      setView("all")
       setPage(0)
       void loadRows(q)
     },
@@ -255,10 +256,12 @@ export default function MissingEntryPage() {
         </div>
       </div>
 
-      {/* Filters (company, date range, department, section, designation, search) */}
+      {/* Filters (company, date range, department, section, designation, group, missing punch, search) */}
       <AttendanceCompanyFilter
         showDate={false}
         showDateRange
+        showGroup
+        showMissingType
         initialStartDate={format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), "yyyy-MM-dd")}
         initialEndDate={format(new Date(), "yyyy-MM-dd")}
         onFilterChange={handleFilterChange}
@@ -367,7 +370,7 @@ export default function MissingEntryPage() {
                         {!query
                           ? "Missing punches load automatically once a company is selected."
                           : rows.length === 0
-                            ? "Every recorded day in this period has both In and Out."
+                            ? "No recorded day matching these filters is missing a punch."
                             : "Clear the search or pick another view."}
                       </p>
                     </div>

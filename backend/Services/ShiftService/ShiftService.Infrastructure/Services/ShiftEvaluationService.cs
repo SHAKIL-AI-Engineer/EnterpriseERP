@@ -119,17 +119,15 @@ public sealed class ShiftEvaluationService(
                 .Include(a => a.Shift)
                 .ThenInclude(s => s!.Rule)
                 .Where(a => a.CompanyId == companyId
-                    && chunk.Contains(a.EmployeeId)
-                    && a.IsCurrent
-                    && a.EffectiveFrom <= date
-                    && (a.EffectiveTo == null || a.EffectiveTo >= date))
+                    && chunk.Contains(a.EmployeeId))
+                .Covering(date, date)
                 .ToListAsync(cancellationToken);
 
-            foreach (var row in rows)
+            foreach (var employee in rows.GroupBy(a => a.EmployeeId))
             {
-                if (row.Shift is not null)
+                if (employee.PickFor(date)?.Shift is { } shift)
                 {
-                    regularAssignments[row.EmployeeId] = row.Shift;
+                    regularAssignments[employee.Key] = shift;
                 }
             }
         }

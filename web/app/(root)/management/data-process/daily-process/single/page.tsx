@@ -23,6 +23,7 @@ import { differenceInCalendarDays, format } from "date-fns"
 import { attendanceApi } from "@/lib/services/attendance-api"
 import { ScopedCompanySelect } from "@/components/hr/scoped-company-select"
 import { employeeService, EmployeeMini } from "@/lib/services/employee"
+import { getHttpErrorMessage } from "@/lib/api-response"
 import { organogramService, Department, Section, Designation, Line, Shift, Group } from "@/lib/services/organogram"
 import { DateRangePicker } from "@/components/ui/date-range-picker"
 import { useRouter } from "next/navigation"
@@ -37,6 +38,10 @@ function processProgressLabel(progress: number): string {
     if (progress < 70) return "Evaluating shifts and attendance rules..."
     if (progress < 90) return "Saving daily attendance..."
     return "Finalizing result..."
+}
+
+function formatDay(value?: string | null): string {
+    return value ? format(new Date(`${value.slice(0, 10)}T00:00:00`), "dd MMM yyyy") : "—"
 }
 
 export default function DailyProcessSinglePage() {
@@ -74,15 +79,17 @@ export default function DailyProcessSinglePage() {
     const [processingScope, setProcessingScope] = React.useState("")
     const [result, setResult] = React.useState<string | null>(null)
     const [companyId, setCompanyId] = React.useState("")
+    const [legacyCompanyId, setLegacyCompanyId] = React.useState<number | undefined>()
 
     // Load initial dropdown data
     React.useEffect(() => {
+        if (!companyId) return
         const loadInitialData = async () => {
             try {
                 const [depts, shfts, grps] = await Promise.all([
-                    organogramService.getDepartments(),
-                    organogramService.getShifts(),
-                    organogramService.getGroups()
+                    organogramService.getDepartments({ companyId: legacyCompanyId }),
+                    organogramService.getShifts({ companyId: legacyCompanyId }),
+                    organogramService.getGroups({ companyId: legacyCompanyId })
                 ])
                 setDepartments(depts)
                 setShifts(shfts)
@@ -92,7 +99,7 @@ export default function DailyProcessSinglePage() {
             }
         }
         loadInitialData()
-    }, [])
+    }, [companyId, legacyCompanyId])
 
     // Dependent filters
     React.useEffect(() => {
@@ -118,10 +125,23 @@ export default function DailyProcessSinglePage() {
         }
     }, [filters.sectionId])
 
+    /** The list belongs to one company and period: empty it when either changes. */
+    const clearEmployees = () => {
+        setEmployees([])
+        setSelectedEmployees([])
+        setResult(null)
+    }
+
     const fetchEmployees = async () => {
+        if (!companyId) return toast.error("Please select a company")
+        if (!range?.from) return toast.error("Please select a date range")
         setLoading(true)
         try {
             const data = await employeeService.getEmployeesMini({
+                companyId: legacyCompanyId,
+                companyEntityId: companyId,
+                employedFrom: format(range.from, "yyyy-MM-dd"),
+                employedTo: format(range.to ?? range.from, "yyyy-MM-dd"),
                 departmentId: filters.departmentId ? parseInt(filters.departmentId) : undefined,
                 sectionId: filters.sectionId ? parseInt(filters.sectionId) : undefined,
                 designationId: filters.designationId ? parseInt(filters.designationId) : undefined,
@@ -131,8 +151,9 @@ export default function DailyProcessSinglePage() {
                 searchTerm: filters.searchTerm
             })
             setEmployees(data)
+            setSelectedEmployees([])
         } catch (error) {
-            toast.error("Failed to fetch employees")
+            toast.error(getHttpErrorMessage(error, "Failed to fetch employees"))
         } finally {
             setLoading(false)
         }
@@ -214,25 +235,19 @@ export default function DailyProcessSinglePage() {
             header: "Department",
         },
         {
-            accessorKey: "sectionName",
-            header: "Section",
-        },
-        {
             accessorKey: "designationName",
             header: "Designation",
         },
         {
-            accessorKey: "lineName",
-            header: "Line",
+            accessorKey: "joinDate",
+            header: "Joining Date",
+            cell: ({ row }) => formatDay(row.original.joinDate),
         },
         {
-            accessorKey: "shiftName",
-            header: "Shift",
+            accessorKey: "separationDate",
+            header: "Separation Date",
+            cell: ({ row }) => formatDay(row.original.separationDate),
         },
-        {
-            accessorKey: "groupName",
-            header: "Group",
-        }
     ]
 
     return (
@@ -265,7 +280,13 @@ export default function DailyProcessSinglePage() {
                                 <Label className="text-[11px] font-bold uppercase text-muted-foreground">Company</Label>
                                 <ScopedCompanySelect
                                     value={companyId}
-                                    onChange={(entityId) => setCompanyId(entityId)}
+                                    onChange={(entityId, legacyId) => {
+                                        setCompanyId(entityId)
+                                        setLegacyCompanyId(legacyId)
+                                        setFilters({ departmentId: "", sectionId: "", designationId: "", lineId: "", shiftId: "", groupId: "", searchTerm: "" })
+                                        clearEmployees()
+                                    }}
+                                    disabled={processing}
                                     className="h-10"
                                 />
                             </div>
@@ -323,6 +344,16 @@ export default function DailyProcessSinglePage() {
                                 </NativeSelect>
                             </div>
                             <div className="space-y-1.5">
+                                <Label className="text-[11px] font-bold uppercase text-muted-foreground">Group</Label>
+                                <NativeSelect
+                                    value={filters.groupId}
+                                    onChange={e => setFilters({ ...filters, groupId: e.target.value })}
+                                >
+                                    <option value="">All Groups</option>
+                                    {groups.map(g => <option key={g.id} value={g.id}>{g.nameEn}</option>)}
+                                </NativeSelect>
+                            </div>
+                            <div className="space-y-1.5">
                                 <Label className="text-[11px] font-bold uppercase text-muted-foreground">Search</Label>
                                 <Input
                                     placeholder="Employee ID or Name..."
@@ -345,7 +376,13 @@ export default function DailyProcessSinglePage() {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <DateRangePicker date={range} setDate={setRange} />
+                            <DateRangePicker
+                                date={range}
+                                setDate={(next) => {
+                                    setRange(next)
+                                    clearEmployees()
+                                }}
+                            />
                         </CardContent>
                     </Card>
                 </div>
@@ -422,7 +459,7 @@ export default function DailyProcessSinglePage() {
                         <CardFooter className="bg-muted/30 border-t py-4">
                             <div className="flex gap-2 items-start text-xs text-muted-foreground">
                                 <IconInfoCircle className="size-4 shrink-0 text-primary opacity-70" />
-                                <p>Use filters on the left to find employees. You can select individual employees from the table or process the entire filtered list at once.</p>
+                                <p>Choose the dates and filters on the left, then Get Employees. The list has everyone employed during those dates; each employee is processed from the joining date to the separation date. You can select individual employees from the table or process the entire filtered list at once.</p>
                             </div>
                         </CardFooter>
                     </Card>

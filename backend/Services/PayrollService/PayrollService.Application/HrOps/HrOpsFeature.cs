@@ -272,10 +272,10 @@ internal static class HrOps
 // Salary sheet rows (feeds Salary Top Sheet and Salary Process with Early Deduction)
 // =============================================================================
 
-public sealed record GetSalarySheetQuery(Guid CompanyId, int YearNo, int MonthNo, EarlyDeductionRuleDto Rule, string? Department, string? Search)
+public sealed record GetSalarySheetQuery(Guid CompanyId, int YearNo, int MonthNo, EarlyDeductionRuleDto Rule, string? Department, string? Search, bool IsCompliance = false)
     : IRequest<ApiResponse<SalarySheetDto>>;
 
-public sealed record GetTopSheetQuery(Guid CompanyId, int YearNo, int MonthNo) : IRequest<ApiResponse<TopSheetDto>>;
+public sealed record GetTopSheetQuery(Guid CompanyId, int YearNo, int MonthNo, bool IsCompliance = false) : IRequest<ApiResponse<TopSheetDto>>;
 
 public sealed record GetEarlyDeductionPreviewQuery(Guid CompanyId, int YearNo, int MonthNo, EarlyDeductionRuleDto Rule, string? Department, string? Search)
     : IRequest<ApiResponse<EarlyDeductionPreviewDto>>;
@@ -285,7 +285,8 @@ public sealed record ApplyEarlyDeductionCommand(ApplyEarlyDeductionRequest Reque
 public sealed class SalarySheetHandlers(
     IPayrollDbContext db,
     IEmployeeServiceClient employees,
-    IAttendanceEarlyMinutesClient attendance) :
+    IAttendanceEarlyMinutesClient attendance,
+    IAttendanceServiceClient? attendanceServiceClient = null) :
     IRequestHandler<GetSalarySheetQuery, ApiResponse<SalarySheetDto>>,
     IRequestHandler<GetTopSheetQuery, ApiResponse<TopSheetDto>>,
     IRequestHandler<GetEarlyDeductionPreviewQuery, ApiResponse<EarlyDeductionPreviewDto>>,
@@ -300,6 +301,7 @@ public sealed class SalarySheetHandlers(
         var map = await HrOps.LoadEmployeesAsync(employees, q.CompanyId, payrolls.Select(p => p.EmployeeId), ct);
         var early = (await attendance.GetEarlyMinutesAsync(q.CompanyId, q.YearNo, q.MonthNo, ct)).ToDictionary(x => x.EmployeeId);
         var applied = AppliedEarlyEntries(q.CompanyId, q.YearNo, q.MonthNo);
+        var adjustments = await ResolveAdjustmentsAsync(q.IsCompliance, q.CompanyId, q.YearNo, q.MonthNo, payrolls, map, ct);
 
         var rows = payrolls
             .Where(p => HrOps.Matches(map.GetValueOrDefault(p.EmployeeId), q.Department, q.Search))
@@ -311,13 +313,17 @@ public sealed class SalarySheetHandlers(
                 decimal? appliedEarly = applied.TryGetValue(p.EmployeeId, out var a) ? a.Amount : null;
                 var included = appliedEarly is not null && p.CreatedAt >= a.SavedAt ? appliedEarly.Value : 0;
                 var other = Math.Max(0, p.OtherDeduction - included);
-                var stamp = p.NetSalary > 0 ? HrOps.Stamp : 0;
-                var before = Math.Max(0, p.NetSalary + included - stamp);
+                // Compliance sees OT capped at 2 h/day like the Job Card, with net lowered by the OT difference.
+                var adj = adjustments.GetValueOrDefault(p.EmployeeId);
+                var netSalary = adj?.NetSalary ?? p.NetSalary;
+                var stamp = netSalary > 0 ? HrOps.Stamp : 0;
+                var before = Math.Max(0, netSalary + included - stamp);
                 return new SalarySheetRowDto(
                     HrOps.ToDto(p.EmployeeId, map.GetValueOrDefault(p.EmployeeId)),
                     p.GrossSalary, p.BasicSalary, p.HouseRent, p.MedicalAllowance, p.ConveyanceAllowance, p.FoodAllowance,
                     p.WorkingDays, p.PresentDays, p.AbsentDays, p.LeaveDays, p.AbsentDeduction,
-                    p.OvertimeHours, p.OvertimeRate, p.OvertimeAmount, p.AttendanceBonusAmount,
+                    adj?.OvertimeHours ?? p.OvertimeHours, p.OvertimeRate, adj?.OvertimeAmount ?? p.OvertimeAmount,
+                    p.AttendanceBonusAmount,
                     p.AdvanceDeduction, stamp, other + p.LateDeduction + p.LoanDeduction + p.TaxDeduction + p.ProvidentFundDeduction,
                     minutes, earlyAmount, appliedEarly, before, Math.Max(0, before - (appliedEarly ?? 0)), p.Status);
             })
@@ -338,14 +344,21 @@ public sealed class SalarySheetHandlers(
             .Where(x => x.CompanyId == q.CompanyId && x.YearNo == q.YearNo && x.MonthNo == q.MonthNo)
             .ToList();
         var map = await HrOps.LoadEmployeesAsync(employees, q.CompanyId, payrolls.Select(p => p.EmployeeId), ct);
+        var adjustments = await ResolveAdjustmentsAsync(q.IsCompliance, q.CompanyId, q.YearNo, q.MonthNo, payrolls, map, ct);
 
         TopSheetRowDto Sum(string name, IEnumerable<EmployeePayroll> items)
         {
             var list = items.ToList();
+            decimal OtHours(EmployeePayroll x) =>
+                adjustments.TryGetValue(x.EmployeeId, out var a) ? a.OvertimeHours : x.OvertimeHours;
+            decimal OtAmount(EmployeePayroll x) =>
+                adjustments.TryGetValue(x.EmployeeId, out var a) ? a.OvertimeAmount : x.OvertimeAmount;
+            decimal Net(EmployeePayroll x) =>
+                adjustments.TryGetValue(x.EmployeeId, out var a) ? a.NetSalary : x.NetSalary;
             return new TopSheetRowDto(name, list.Count,
-                list.Sum(x => x.GrossSalary), list.Sum(x => x.BasicSalary), list.Sum(x => x.OvertimeHours),
-                list.Sum(x => x.OvertimeAmount), list.Sum(x => x.AttendanceBonusAmount), list.Sum(x => x.TotalDeduction),
-                list.Sum(x => x.NetSalary));
+                list.Sum(x => x.GrossSalary), list.Sum(x => x.BasicSalary), list.Sum(OtHours),
+                list.Sum(OtAmount), list.Sum(x => x.AttendanceBonusAmount), list.Sum(x => x.TotalDeduction),
+                list.Sum(Net));
         }
 
         var rows = payrolls
@@ -427,6 +440,24 @@ public sealed class SalarySheetHandlers(
         return ApiResponse<ApplyEarlyDeductionResultDto>.Ok(
             new ApplyEarlyDeductionResultDto(created, updated, removed, total),
             "Early deduction saved. Re-process salary for the month to include it.");
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, PayrollComplianceAdjustment>> ResolveAdjustmentsAsync(
+        bool isCompliance,
+        Guid companyId,
+        int year,
+        int month,
+        IReadOnlyList<EmployeePayroll> payrolls,
+        IReadOnlyDictionary<Guid, EmployeeSnapshot> map,
+        CancellationToken ct)
+    {
+        if (!isCompliance || attendanceServiceClient is null)
+        {
+            return new Dictionary<Guid, PayrollComplianceAdjustment>();
+        }
+
+        return await ComplianceOvertimeAdjustment.ResolveAsync(
+            attendanceServiceClient, companyId, year, month, payrolls, map, ct);
     }
 
     private Dictionary<Guid, (decimal Amount, DateTime SavedAt)> AppliedEarlyEntries(Guid companyId, int year, int month) =>

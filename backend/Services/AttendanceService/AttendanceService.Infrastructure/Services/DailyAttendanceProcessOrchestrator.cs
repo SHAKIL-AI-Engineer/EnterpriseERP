@@ -18,12 +18,14 @@ public sealed class DailyAttendanceProcessOrchestrator(
     IPayrollLockQuery? payrollLocks = null) : IDailyAttendanceProcessOrchestrator
 {
     private const int SqlParameterChunkSize = 1000;
+    private const int ClaimDays = 3;
 
     public async Task<ProcessDailyAttendanceResult> ProcessDayAsync(
         Guid companyId,
         DateTime date,
         IReadOnlyList<string>? employeeIDs = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DailyProcessRun? run = null)
     {
         var punchCompanyId = punchCompanyIdResolver.Resolve(companyId);
         if (punchCompanyId is null or <= 0)
@@ -35,53 +37,28 @@ public sealed class DailyAttendanceProcessOrchestrator(
 
         var processDate = AttendanceDateRange.ToCalendarDate(date);
 
-        IReadOnlyList<PunchRecordRow> punchRows;
-        try
-        {
-            punchRows = await punchRecordReader.GetForCompanyAndRangeAsync(
-                punchCompanyId.Value,
-                processDate,
-                processDate.AddDays(2),
-                cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException(
-                $"Failed to read punch data for company {punchCompanyId} on {processDate:yyyy-MM-dd}. {ex.Message}",
-                ex);
-        }
+        run ??= new DailyProcessRun(processDate, processDate);
+        run.Employees ??= await LoadEmployeesAsync(companyId, run, employeeIDs, cancellationToken);
 
-        var employees = await employeeDirectory.ListByCompanyAsync(companyId, cancellationToken);
+        // Only from the joining date to the last working day.
+        var workday = DateOnly.FromDateTime(processDate);
+        var employees = run.Employees
+            .Where(e => e.Employment.IsEmployedOn(workday))
+            .Select(e => e.Employee)
+            .ToList();
         if (employees.Count == 0)
         {
-            throw new InvalidOperationException($"No active employees found for company {companyId}.");
+            return new ProcessDailyAttendanceResult(0, 0, 0, 0, 0, 0, 0);
         }
 
-        if (employeeIDs is { Count: > 0 })
-        {
-            var filterTokens = employeeIDs
-                .Select(e => e.Trim())
-                .Where(e => e.Length > 0)
-                .ToList();
-            employees = employees
-                .Where(e => filterTokens.Any(token => EmployeeFilterMatcher.Matches(e, token)))
-                .ToList();
-            if (employees.Count == 0)
-            {
-                throw new InvalidOperationException("No employees matched the provided EmployeeIDs filter.");
-            }
-        }
-
-        var punchesByNumber = punchRows
-            .Where(p => p.PunchNumber > 0)
-            .GroupBy(p => p.PunchNumber)
-            .ToDictionary(g => g.Key, g => g.ToList());
+        var punches = await LoadPunchesAsync(punchCompanyId.Value, processDate, run, cancellationToken);
 
         var employeePlans = await BuildEmployeePlansAsync(
             companyId,
             processDate,
             employees,
-            punchesByNumber,
+            punches,
+            run,
             cancellationToken);
 
         var employeeIds = employeePlans
@@ -97,7 +74,7 @@ public sealed class DailyAttendanceProcessOrchestrator(
         var claimedPunchIdsByEmployee = await GetClaimedPunchIdsByEmployeeAsync(
             companyId,
             processDate,
-            employeePlans,
+            employeePlans.Where(p => p.PunchRows.Count > 0).Select(p => p.Employee.Id).ToHashSet(),
             cancellationToken);
 
         var existingDeviceLogs = await GetExistingDeviceLogsAsync(
@@ -123,13 +100,10 @@ public sealed class DailyAttendanceProcessOrchestrator(
             var evaluation = plan.Evaluation;
             var dayPunchRows = plan.PunchRows;
             claimedPunchIdsByEmployee.TryGetValue(employee.Id, out var claimedPunchIds);
-            claimedPunchIds ??= [];
-
-            dayPunchRows = dayPunchRows
-                .Where(p => ShiftPunchWindow.Contains(ShiftPunchWindow.Start(evaluation), ShiftPunchWindow.End(evaluation), p.PunchTime))
-                .Where(p => !claimedPunchIds.Contains(p.Id))
-                .OrderBy(p => p.PunchTime)
-                .ToList();
+            if (claimedPunchIds is not null)
+            {
+                dayPunchRows = dayPunchRows.Where(p => !claimedPunchIds.Contains(p.Id)).ToList();
+            }
 
             existingAttendances.TryGetValue(employee.Id, out var attendance);
 
@@ -234,11 +208,78 @@ public sealed class DailyAttendanceProcessOrchestrator(
             skippedLockedCount);
     }
 
+    /// <summary>Employees employed during the run, narrowed to the given IDs.</summary>
+    private async Task<IReadOnlyList<EmployedEmployee>> LoadEmployeesAsync(
+        Guid companyId,
+        DailyProcessRun run,
+        IReadOnlyList<string>? employeeIDs,
+        CancellationToken cancellationToken)
+    {
+        var employees = await employeeDirectory.ListEmployedAsync(companyId, run.Start, run.End, cancellationToken);
+        if (employeeIDs is not { Count: > 0 })
+        {
+            return employees;
+        }
+
+        var filter = new EmployeeIdFilter(employeeIDs);
+        var matched = employees.Where(e => filter.Matches(e.Employee)).ToList();
+        if (matched.Count == 0)
+        {
+            // Not employed in this period is an answer (nothing to process); an unknown ID is a mistake.
+            var all = await employeeDirectory.ListByCompanyAsync(companyId, cancellationToken);
+            if (!all.Any(filter.Matches))
+            {
+                throw new InvalidOperationException("No employees matched the provided EmployeeIDs filter.");
+            }
+        }
+
+        return matched;
+    }
+
+    /// <summary>The run's punches, covering the day and the one after it (a night shift ends the next day).</summary>
+    private async Task<PunchIndex> LoadPunchesAsync(
+        int punchCompanyId,
+        DateTime processDate,
+        DailyProcessRun run,
+        CancellationToken cancellationToken)
+    {
+        if (run.Punches is not null && processDate >= run.PunchesFrom && processDate <= run.PunchesTo)
+        {
+            return run.Punches;
+        }
+
+        var last = processDate.AddDays(DailyProcessRun.PunchDays - 1);
+        if (last > run.End)
+        {
+            last = run.End > processDate ? run.End : processDate;
+        }
+
+        try
+        {
+            run.Punches = new PunchIndex(await punchRecordReader.GetForCompanyAndRangeAsync(
+                punchCompanyId,
+                processDate,
+                last.AddDays(2),
+                cancellationToken));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new InvalidOperationException(
+                $"Failed to read punch data for company {punchCompanyId} on {processDate:yyyy-MM-dd}. {ex.Message}",
+                ex);
+        }
+
+        run.PunchesFrom = processDate;
+        run.PunchesTo = last;
+        return run.Punches;
+    }
+
     private async Task<IReadOnlyList<EmployeeProcessPlan>> BuildEmployeePlansAsync(
         Guid companyId,
         DateTime processDate,
         IReadOnlyList<EmployeeDirectoryEntry> employees,
-        IReadOnlyDictionary<int, List<PunchRecordRow>> punchesByNumber,
+        PunchIndex punches,
+        DailyProcessRun run,
         CancellationToken cancellationToken)
     {
         var plans = new EmployeeProcessPlan[employees.Count];
@@ -248,6 +289,7 @@ public sealed class DailyAttendanceProcessOrchestrator(
             companyId,
             processDate,
             employeeIds,
+            run,
             cancellationToken);
 
         var nextDayCandidates = evaluations
@@ -263,18 +305,22 @@ public sealed class DailyAttendanceProcessOrchestrator(
                 companyId,
                 processDate.AddDays(1),
                 nextDayCandidates,
+                run,
                 cancellationToken);
 
         for (var index = 0; index < employees.Count; index++)
         {
             var employee = employees[index];
-            punchesByNumber.TryGetValue(employee.PunchNumber, out var dayPunchRows);
-            dayPunchRows = dayPunchRows is null ? [] : [.. dayPunchRows];
-
             if (!evaluations.TryGetValue(employee.Id, out var evaluation))
             {
                 evaluation = ShiftEvaluationFallback.Create(companyId, employee.Id, processDate);
             }
+
+            var windowStart = ShiftPunchWindow.Start(evaluation);
+            List<PunchRecordRow> dayPunchRows = [.. punches.Between(
+                employee.PunchNumber,
+                windowStart > processDate ? windowStart : processDate,
+                ShiftPunchWindow.End(evaluation))];
 
             nextDayEvaluations.TryGetValue(employee.Id, out var nextEvaluation);
             dayPunchRows = ExcludeNextDayTemporaryPunches(
@@ -293,23 +339,37 @@ public sealed class DailyAttendanceProcessOrchestrator(
         Guid companyId,
         DateTime processDate,
         IReadOnlyCollection<Guid> employeeIds,
+        DailyProcessRun run,
         CancellationToken cancellationToken)
     {
-        var rows = await shiftClient.GetShiftEvaluationsAsync(
-            companyId,
-            employeeIds,
-            processDate,
-            cancellationToken);
-
-        if (rows.Count == 0)
+        // Days before this one are finished.
+        foreach (var past in run.Evaluations.Keys.Where(d => d < processDate.AddDays(-1)).ToList())
         {
-            return [];
+            run.Evaluations.Remove(past);
         }
 
-        return rows
-            .Select(ShiftEvaluationNormalizer.Normalize)
-            .GroupBy(e => e.EmployeeId)
-            .ToDictionary(g => g.Key, g => g.First());
+        if (!run.Evaluations.TryGetValue(processDate, out var known))
+        {
+            run.Evaluations[processDate] = known = [];
+        }
+
+        var missing = employeeIds.Where(id => !known.ContainsKey(id)).ToList();
+        if (missing.Count == 0)
+        {
+            return known;
+        }
+
+        var rows = await shiftClient.GetShiftEvaluationsAsync(
+            companyId,
+            missing,
+            processDate,
+            cancellationToken);
+        foreach (var row in rows)
+        {
+            known.TryAdd(row.EmployeeId, ShiftEvaluationNormalizer.Normalize(row));
+        }
+
+        return known;
     }
 
     private async Task<Dictionary<Guid, DailyAttendance>> GetCurrentAttendancesAsync(
@@ -336,54 +396,61 @@ public sealed class DailyAttendanceProcessOrchestrator(
         return attendances;
     }
 
+    /// <summary>
+    /// Punches already used as In or Out on another day. A shift window is 24 hours, so only the days next to this
+    /// one can share a punch with it; one read of those days replaces looking up every punch ID.
+    /// </summary>
     private async Task<Dictionary<Guid, HashSet<Guid>>> GetClaimedPunchIdsByEmployeeAsync(
         Guid companyId,
         DateTime processDate,
-        IReadOnlyList<EmployeeProcessPlan> employeePlans,
+        IReadOnlySet<Guid> employeesWithPunches,
         CancellationToken cancellationToken)
     {
-        var candidateIds = employeePlans
-            .SelectMany(p => p.PunchRows)
-            .Select(p => p.Id)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
-
-        if (candidateIds.Count == 0)
+        if (employeesWithPunches.Count == 0)
         {
             return [];
         }
 
+        var from = processDate.AddDays(-ClaimDays);
+        var to = processDate.AddDays(ClaimDays);
+        var claims = await db.DailyAttendances
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId
+                && a.AttendanceDate >= from
+                && a.AttendanceDate <= to
+                && a.AttendanceDate != processDate
+                && (a.InPunchId != null || a.OutPunchId != null))
+            .Select(a => new { a.EmployeeId, a.InPunchId, a.OutPunchId })
+            .ToListAsync(cancellationToken);
+
         var claimsByEmployee = new Dictionary<Guid, HashSet<Guid>>();
-        foreach (var chunk in candidateIds.Chunk(SqlParameterChunkSize))
+        foreach (var claim in claims)
         {
-            var existingClaims = await db.DailyAttendances
-                .AsNoTracking()
-                .Where(a => a.CompanyId == companyId
-                    && a.AttendanceDate != processDate
-                    && ((a.InPunchId.HasValue && chunk.Contains(a.InPunchId.Value))
-                        || (a.OutPunchId.HasValue && chunk.Contains(a.OutPunchId.Value))))
-                .Select(a => new { a.EmployeeId, a.InPunchId, a.OutPunchId })
-                .ToListAsync(cancellationToken);
-
-            foreach (var claim in existingClaims)
+            if (!employeesWithPunches.Contains(claim.EmployeeId))
             {
-                if (!claimsByEmployee.TryGetValue(claim.EmployeeId, out var claimedPunchIds))
-                {
-                    claimedPunchIds = [];
-                    claimsByEmployee[claim.EmployeeId] = claimedPunchIds;
-                }
-
-                if (claim.InPunchId.HasValue)
-                {
-                    claimedPunchIds.Add(claim.InPunchId.Value);
-                }
-
-                if (claim.OutPunchId.HasValue)
-                {
-                    claimedPunchIds.Add(claim.OutPunchId.Value);
-                }
+                continue;
             }
+
+            if (!claimsByEmployee.TryGetValue(claim.EmployeeId, out var punchIds))
+            {
+                claimsByEmployee[claim.EmployeeId] = punchIds = [];
+            }
+
+            if (claim.InPunchId is { } inId)
+            {
+                punchIds.Add(inId);
+            }
+
+            if (claim.OutPunchId is { } outId)
+            {
+                punchIds.Add(outId);
+            }
+        }
+
+        // Punches without a usable ID can't be claimed.
+        foreach (var punchIds in claimsByEmployee.Values)
+        {
+            punchIds.Remove(Guid.Empty);
         }
 
         return claimsByEmployee;

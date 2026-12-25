@@ -41,6 +41,10 @@ function toJobCardParams(filters: JobCardFilterState): JobCardParams {
     departmentId: filters.departmentEntityId || undefined,
     sectionId: filters.sectionEntityId || undefined,
     designationId: filters.designationEntityId || undefined,
+    lineName: filters.lineName || undefined,
+    groupId: filters.groupEntityId || undefined,
+    shiftId: filters.shiftEntityId || undefined,
+    employeeStatus: filters.status === "All" ? undefined : filters.status,
     employeeID: filters.employeeID || undefined,
   };
 }
@@ -79,7 +83,11 @@ export default function JobCardPage() {
         if (roster.totalCount === 0 || roster.items.length === 0) {
           setRosterItem(null);
           setJobCardData(null);
-          toast.error("No employees found with the selected filters");
+          toast.error(
+            filters.status === "All"
+              ? "No employees found with the selected filters"
+              : `No employees with status ${filters.status} match the filters. Choose All Statuses to include everyone.`,
+          );
           return;
         }
 

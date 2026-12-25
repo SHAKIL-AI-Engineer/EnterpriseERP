@@ -14,7 +14,7 @@ type PunchLogCollectedPayload struct {
 	EventID      uuid.UUID `json:"eventId"`
 	OccurredOn   time.Time `json:"occurredOn"`
 	CompanyID    int       `json:"companyId"`
-	PunchID      uuid.UUID `json:"punchId"`
+	PunchID      string    `json:"punchId"`
 	LogFileID    uuid.UUID `json:"logFileId"`
 	PunchNumber int       `json:"punchNumber"`
 	DeviceID     string    `json:"deviceId"`

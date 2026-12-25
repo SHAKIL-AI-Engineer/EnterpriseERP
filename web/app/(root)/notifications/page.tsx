@@ -37,7 +37,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from "@/components/ui/sheet"
-import { notificationService, type Notification } from "@/lib/services/notificationService"
+import { NOTIFICATION_PAGE_SIZE, notificationError, notificationService, type Notification } from "@/lib/services/notificationService"
 import { useNotificationStream } from "@/hooks/useNotificationStream"
 import { authService } from "@/lib/services/auth"
 
@@ -48,52 +48,102 @@ export default function NotificationsPage() {
     const [selectedNotification, setSelectedNotification] = React.useState<Notification | null>(null)
     const [detailsOpen, setDetailsOpen] = React.useState(false)
     const [loading, setLoading] = React.useState(true)
+    const [loadingMore, setLoadingMore] = React.useState(false)
+    const [hasMore, setHasMore] = React.useState(false)
+    const [unreadCount, setUnreadCount] = React.useState(0)
+    const [typeFilter, setTypeFilter] = React.useState<Notification["type"] | null>(null)
+    const [sort, setSort] = React.useState<"newest" | "oldest">("newest")
 
     const currentUser = authService.getCurrentUser() as any
     const userId: string | null = currentUser?.id || currentUser?.userId || null
+    const unreadOnly = activeTab === "unread"
 
+    // First page (reloaded when switching between All and Unread, which the server filters).
     React.useEffect(() => {
         if (!userId) { setLoading(false); return }
-        notificationService.fetchByRecipient(userId)
-            .then(list => setNotifications(list))
-            .catch(() => toast.error("Could not load notifications. Is the Notification service running?"))
-            .finally(() => setLoading(false))
-    }, [userId])
+        let cancelled = false
+        setLoading(true)
+        Promise.all([notificationService.fetchMine({ unreadOnly }), notificationService.getUnreadCount()])
+            .then(([list, count]) => {
+                if (cancelled) return
+                setNotifications(list)
+                setHasMore(list.length === NOTIFICATION_PAGE_SIZE)
+                setUnreadCount(count)
+            })
+            .catch((err) => { if (!cancelled) toast.error(notificationError(err, "Couldn't load notifications")) })
+            .finally(() => { if (!cancelled) setLoading(false) })
+        return () => { cancelled = true }
+    }, [userId, unreadOnly])
+
+    const loadMore = async () => {
+        const last = notifications[notifications.length - 1]
+        if (!last) return
+        setLoadingMore(true)
+        try {
+            const page = await notificationService.fetchMine({ unreadOnly, before: last.createdAt })
+            setNotifications(prev => [...prev, ...page.filter(p => !prev.some(x => x.id === p.id))])
+            setHasMore(page.length === NOTIFICATION_PAGE_SIZE)
+        } catch (err) {
+            toast.error(notificationError(err, "Couldn't load more notifications"))
+        } finally {
+            setLoadingMore(false)
+        }
+    }
 
     useNotificationStream({
         recipientId: userId,
         enabled: !!userId,
         onNotification: (n) => {
-            setNotifications(prev => [n, ...prev])
+            setNotifications(prev => (prev.some(x => x.id === n.id) ? prev : [n, ...prev]))
+            setUnreadCount(c => c + 1)
             toast.info(n.subject)
         },
     })
 
-    const filteredNotifications = notifications.filter(n => {
-        const matchesSearch = n.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            n.body.toLowerCase().includes(searchTerm.toLowerCase())
-        if (activeTab === "unread") return matchesSearch && n.status !== "Read"
-        return matchesSearch
-    })
+    const filteredNotifications = React.useMemo(() => {
+        const q = searchTerm.trim().toLowerCase()
+        const list = notifications.filter(n => {
+            if (unreadOnly && n.status === "Read") return false
+            if (typeFilter && n.type !== typeFilter) return false
+            return !q || n.subject.toLowerCase().includes(q) || (n.body ?? "").toLowerCase().includes(q)
+        })
+        return sort === "oldest" ? [...list].reverse() : list
+    }, [notifications, searchTerm, unreadOnly, typeFilter, sort])
 
     const markAsRead = async (id: string, e?: React.MouseEvent) => {
         e?.stopPropagation()
-        await notificationService.markRead(id).catch(() => {})
-        setNotifications(prev => prev.map(n => n.id === id ? { ...n, status: "Read" as const } : n))
+        try {
+            await notificationService.markRead(id)
+            setNotifications(prev => prev.map(n => n.id === id ? { ...n, status: "Read" as const } : n))
+            setUnreadCount(c => Math.max(0, c - 1))
+        } catch (err) {
+            toast.error(notificationError(err, "Couldn't mark it as read"))
+        }
     }
 
     const markAllAsRead = async () => {
-        const unread = notifications.filter(n => n.status !== "Read")
-        await Promise.allSettled(unread.map(n => notificationService.markRead(n.id)))
-        setNotifications(prev => prev.map(n => ({ ...n, status: "Read" as const })))
-        toast.success("All notifications marked as read")
+        try {
+            const n = await notificationService.markAllRead()
+            setNotifications(prev => prev.map(x => ({ ...x, status: "Read" as const })))
+            setUnreadCount(0)
+            toast.success(n > 0 ? `${n} notification(s) marked as read` : "You're all caught up")
+        } catch (err) {
+            toast.error(notificationError(err, "Couldn't mark notifications as read"))
+        }
     }
 
     const deleteNotification = async (id: string, e?: React.MouseEvent) => {
         e?.stopPropagation()
-        await notificationService.remove(id).catch(() => {})
-        setNotifications(prev => prev.filter(n => n.id !== id))
-        toast.success("Notification deleted")
+        try {
+            await notificationService.remove(id)
+            const removed = notifications.find(n => n.id === id)
+            setNotifications(prev => prev.filter(n => n.id !== id))
+            if (removed && removed.status !== "Read") setUnreadCount(c => Math.max(0, c - 1))
+            if (selectedNotification?.id === id) setDetailsOpen(false)
+            toast.success("Notification deleted")
+        } catch (err) {
+            toast.error(notificationError(err, "Couldn't delete the notification"))
+        }
     }
 
     const handleViewDetails = async (notification: Notification) => {
@@ -146,7 +196,7 @@ export default function NotificationsPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={markAllAsRead}>
+                    <Button variant="outline" size="sm" onClick={markAllAsRead} disabled={unreadCount === 0}>
                         <IconCheck className="mr-2 size-4" />
                         Mark all as read
                     </Button>
@@ -175,9 +225,9 @@ export default function NotificationsPage() {
                                 >
                                     <item.icon className="mr-2 size-4" />
                                     {item.label}
-                                    {item.value === "unread" && notifications.filter(n => n.status !== "Read").length > 0 && (
+                                    {item.value === "unread" && unreadCount > 0 && (
                                         <Badge variant="secondary" className="ml-auto text-xs h-5 px-1.5 min-w-5 flex items-center justify-center">
-                                            {notifications.filter(n => n.status !== "Read").length}
+                                            {unreadCount > 99 ? "99+" : unreadCount}
                                         </Badge>
                                     )}
                                 </Button>
@@ -188,8 +238,14 @@ export default function NotificationsPage() {
 
                         <div className="font-semibold text-sm px-2">Types</div>
                         <nav className="space-y-1">
-                            {["InApp", "Email", "SMS"].map((type) => (
-                                <Button key={type} variant="ghost" className="w-full justify-start font-normal text-muted-foreground">
+                            {(["InApp", "Email", "SMS"] as const).map((type) => (
+                                <Button
+                                    key={type}
+                                    variant={typeFilter === type ? "secondary" : "ghost"}
+                                    aria-pressed={typeFilter === type}
+                                    className={cn("w-full justify-start font-normal", typeFilter !== type && "text-muted-foreground")}
+                                    onClick={() => setTypeFilter(t => (t === type ? null : type))}
+                                >
                                     <span className={`mr-2 h-2 w-2 rounded-full ${type === 'InApp' ? 'bg-blue-500' : type === 'Email' ? 'bg-purple-500' : 'bg-green-500'}`} />
                                     {type}
                                 </Button>
@@ -210,7 +266,7 @@ export default function NotificationsPage() {
                             />
                         </div>
                         <div className="ml-auto flex items-center gap-2">
-                            <Select defaultValue="newest">
+                            <Select value={sort} onValueChange={(v) => setSort(v as "newest" | "oldest")}>
                                 <SelectTrigger className="w-[140px] h-9">
                                     <SelectValue placeholder="Sort by" />
                                 </SelectTrigger>
@@ -299,6 +355,13 @@ export default function NotificationsPage() {
                                         </div>
                                     )
                                 })
+                            )}
+                            {!loading && hasMore && (
+                                <div className="flex justify-center p-4">
+                                    <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
+                                        {loadingMore ? "Loading…" : "Load older notifications"}
+                                    </Button>
+                                </div>
                             )}
                         </div>
                     </ScrollArea>

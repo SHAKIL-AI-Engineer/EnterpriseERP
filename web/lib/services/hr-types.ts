@@ -24,6 +24,7 @@ export interface HrEmployeeListItem {
   bloodGroup?: string | null;
   isOtEnabled?: boolean;
   joinDate?: string;
+  separationDate?: string | null;
   phone?: string | null;
   designationName?: string | null;
   departmentName?: string | null;
@@ -182,6 +183,17 @@ export interface HrTransferItem {
   fromDepartmentName?: string | null;
   toDepartmentId?: string | null;
   toDepartmentName?: string | null;
+  // Missing on transfers recorded before these were kept.
+  fromSectionName?: string | null;
+  toSectionName?: string | null;
+  fromDesignationName?: string | null;
+  toDesignationName?: string | null;
+  fromGradeName?: string | null;
+  toGradeName?: string | null;
+  fromWorkLocation?: string | null;
+  toWorkLocation?: string | null;
+  fromSupervisorName?: string | null;
+  toSupervisorName?: string | null;
   effectiveDate: string;
   reason?: string | null;
   createdAt: string;

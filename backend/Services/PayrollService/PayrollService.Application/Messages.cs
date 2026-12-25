@@ -38,7 +38,8 @@ public sealed record GetEmployeePayrollQuery(
     int? DesignationId = null,
     int? LineId = null,
     string? Status = null,
-    string? SearchTerm = null) : IRequest<ApiResponse<IReadOnlyList<EmployeePayrollDto>>>;
+    string? SearchTerm = null,
+    bool IsCompliance = false) : IRequest<ApiResponse<IReadOnlyList<EmployeePayrollDto>>>;
 
 public sealed record GetSalarySheetQuery(
     Guid CompanyId,
@@ -49,10 +50,11 @@ public sealed record GetSalarySheetQuery(
     int? DesignationId = null,
     int? LineId = null,
     string? Status = null,
-    string? SearchTerm = null) : IRequest<ApiResponse<IReadOnlyList<SalarySheetRowDto>>>;
+    string? SearchTerm = null,
+    bool IsCompliance = false) : IRequest<ApiResponse<IReadOnlyList<SalarySheetRowDto>>>;
 
 public sealed record GetPayrollSummaryBreakdownQuery(Guid CompanyId, int YearNo, int MonthNo) : IRequest<ApiResponse<PayrollSummaryBreakdownDto>>;
-public sealed record GetPayslipQuery(Guid CompanyId, int YearNo, int MonthNo, Guid EmployeeId) : IRequest<ApiResponse<PayslipDto>>;
+public sealed record GetPayslipQuery(Guid CompanyId, int YearNo, int MonthNo, Guid EmployeeId, bool IsCompliance = false) : IRequest<ApiResponse<PayslipDto>>;
 public sealed record GetBankSheetQuery(Guid CompanyId, int YearNo, int MonthNo) : IRequest<ApiResponse<IReadOnlyList<BankSheetRowDto>>>;
 public sealed record GetPayrollSummaryQuery(Guid CompanyId, int YearNo, int MonthNo) : IRequest<ApiResponse<PayrollSummaryDto>>;
 public sealed record GetSalaryAdvanceBalanceQuery(Guid CompanyId, Guid EmployeeId) : IRequest<ApiResponse<SalaryAdvanceBalanceDto>>;

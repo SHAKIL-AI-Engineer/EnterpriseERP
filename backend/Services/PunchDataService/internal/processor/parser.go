@@ -213,7 +213,7 @@ func Normalize(ctx context.Context, logID uuid.UUID, batch BatchPayload, def Def
 		}
 
 		out = append(out, models.PunchRecord{
-			ID:          uuid.New(),
+			ID:          uuid.NewString(),
 			LogFileID:   logID,
 			CompanyID:   company,
 			PunchNumber: punchNumber,

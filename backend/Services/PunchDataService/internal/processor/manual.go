@@ -42,7 +42,7 @@ func (s *Service) CreateManualPunch(ctx context.Context, req ManualPunchRequest)
 	}
 
 	rec := models.PunchRecord{
-		ID:          uuid.New(),
+		ID:          uuid.NewString(),
 		LogFileID:   uuid.Nil,
 		CompanyID:   req.CompanyID,
 		PunchNumber: req.PunchNumber,

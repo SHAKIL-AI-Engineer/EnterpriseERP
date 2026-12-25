@@ -13,7 +13,11 @@ public sealed record AttendanceFilterDto(
     string? EmployeeID = null,
     string? SearchTerm = null,
     DateTime? Date = null,
-    bool CapOvertimeAtComplianceLimit = false);
+    bool CapOvertimeAtComplianceLimit = false,
+    // HR status now (Active, Resigned, ...); null for everyone.
+    string? EmployeeStatus = null,
+    // Job card list only: employees with at least one attendance day on this shift in the period.
+    Guid? ShiftId = null);
 
 public sealed record DailyReportRowDto(
     int Id,

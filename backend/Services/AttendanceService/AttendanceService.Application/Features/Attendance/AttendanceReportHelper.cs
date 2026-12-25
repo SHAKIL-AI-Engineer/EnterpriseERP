@@ -19,7 +19,8 @@ public static class AttendanceReportHelper
             filter.GroupId,
             filter.LineName,
             filter.SearchTerm,
-            filter.EmployeeID);
+            filter.EmployeeID,
+            filter.EmployeeStatus);
 
     public static (DateTime Start, DateTime End) ResolveRange(AttendanceFilterDto filter)
     {
@@ -43,7 +44,8 @@ public static class AttendanceReportHelper
             .Where(a => a.CompanyId == filter.CompanyId && a.AttendanceDate >= start && a.AttendanceDate < end);
 
         var employeeFilter = ToEmployeeFilter(filter);
-        var hasEmployeeFilter = filter.DepartmentId.HasValue
+        var hasEmployeeFilter = !string.IsNullOrWhiteSpace(filter.EmployeeStatus)
+            || filter.DepartmentId.HasValue
             || filter.SectionId.HasValue
             || filter.DesignationId.HasValue
             || filter.GroupId.HasValue
@@ -77,6 +79,17 @@ public static class AttendanceReportHelper
 
     public static decimal ResolveOtHours(int otMinutes, bool isOtEnabled, bool capAtComplianceLimit = false) =>
         OvertimeHourRules.ResolveOtHours(otMinutes, isOtEnabled, capAtComplianceLimit);
+
+    public static int ResolveWorkingMinutes(int workingMinutes, bool capAtComplianceLimit = false) =>
+        OvertimeHourRules.ResolveWorkingMinutes(workingMinutes, capAtComplianceLimit);
+
+    public static decimal ResolveTotalHours(int workingMinutes, bool capAtComplianceLimit = false) =>
+        Math.Round(ResolveWorkingMinutes(workingMinutes, capAtComplianceLimit) / 60m, 2);
+
+    public static int ResolveOtMinutes(int otMinutes, bool capAtComplianceLimit = false) =>
+        capAtComplianceLimit && otMinutes > OvertimeHourRules.ComplianceMaximumOvertimeMinutesPerDay
+            ? OvertimeHourRules.ComplianceMaximumOvertimeMinutesPerDay
+            : Math.Max(0, otMinutes);
 
     /// <summary>
     /// Read-time out time for Compliance users. When the computed OT is above two hours the

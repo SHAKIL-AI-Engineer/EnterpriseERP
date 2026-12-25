@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { IconClock, IconPlus } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconClock, IconPlus } from "@tabler/icons-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/data-table";
+import { DataTable, DragHandle } from "@/components/data-table";
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { ScopedCompanySelect } from "@/components/hr/scoped-company-select";
 import { useCompanyFilterScope } from "@/hooks/use-company-filter-scope";
+import { getHttpErrorMessage } from "@/lib/api-response";
 import {
   shiftService,
   Shift,
@@ -99,32 +100,34 @@ export function ShiftManagementHub() {
     }
   }, [companyIdParam, selectedShiftId]);
 
+  // The category only: moving a shift must not reload the policy over unsaved edits.
+  const selectedCategory = shifts.find((s) => s.id === selectedShiftId)?.shiftCategory ?? "GeneralDuty";
+
   const loadPolicyAndBreaks = React.useCallback(async () => {
     if (!selectedShiftId) {
       setPolicy(null);
       setBreaks([]);
       return;
     }
-    const shift = shifts.find((s) => s.id === selectedShiftId);
     try {
       const detail = await shiftService.getShiftDetail(selectedShiftId);
       setPolicy(
         detail.policy ??
           ({
             id: "",
-            ...createDefaultShiftPolicy(selectedShiftId, shift?.shiftCategory ?? "GeneralDuty"),
+            ...createDefaultShiftPolicy(selectedShiftId, selectedCategory),
           } as ShiftPolicy)
       );
       setBreaks(detail.breaks ?? []);
     } catch {
       setPolicy({
         id: "",
-        ...createDefaultShiftPolicy(selectedShiftId, shift?.shiftCategory ?? "GeneralDuty"),
+        ...createDefaultShiftPolicy(selectedShiftId, selectedCategory),
       } as ShiftPolicy);
       setBreaks([]);
       toast.error("Could not load policy from server — showing defaults. Save to create policy.");
     }
-  }, [selectedShiftId, shifts]);
+  }, [selectedShiftId, selectedCategory]);
 
   React.useEffect(() => {
     loadShifts();
@@ -217,7 +220,62 @@ export function ShiftManagementHub() {
     }
   };
 
+  // Saves run one after another, so quick moves cannot finish out of order.
+  const orderSaves = React.useRef<Promise<void>>(Promise.resolve());
+
+  const saveOrder = (rows: Shift[]) => {
+    if (!companyIdParam) return;
+    const companyId = companyIdParam;
+    setShifts(rows);
+    orderSaves.current = orderSaves.current.then(async () => {
+      try {
+        await shiftService.reorderShifts(companyId, rows.map((s) => s.id));
+      } catch (error) {
+        toast.error(getHttpErrorMessage(error, "Could not save the shift order"));
+        await loadShifts();
+      }
+    });
+  };
+
+  const moveShift = (index: number, step: -1 | 1) => {
+    const target = index + step;
+    if (target < 0 || target >= shifts.length) return;
+    const next = [...shifts];
+    [next[index], next[target]] = [next[target], next[index]];
+    saveOrder(next);
+  };
+
   const shiftColumns: ColumnDef<Shift>[] = [
+    { id: "sl", header: "SL", cell: ({ row }) => <span className="tabular-nums">{row.index + 1}</span> },
+    {
+      id: "move",
+      header: "Move",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-0.5">
+          <DragHandle id={row.original.id} />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={row.index === 0}
+            onClick={() => moveShift(row.index, -1)}
+            aria-label={`Move ${row.original.shiftName} up`}
+          >
+            <IconArrowUp className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            disabled={row.index === shifts.length - 1}
+            onClick={() => moveShift(row.index, 1)}
+            aria-label={`Move ${row.original.shiftName} down`}
+          >
+            <IconArrowDown className="size-4" />
+          </Button>
+        </div>
+      ),
+    },
     { accessorKey: "shiftName", header: "Name" },
     {
       accessorKey: "shiftCategory",
@@ -287,6 +345,7 @@ export function ShiftManagementHub() {
           <DataTable
             data={shifts}
             columns={shiftColumns}
+            onReorder={saveOrder}
             onEditClick={openEdit}
             onDelete={(s) => shiftService.deactivateShift(s.id).then(loadShifts)}
             isLoading={loading}

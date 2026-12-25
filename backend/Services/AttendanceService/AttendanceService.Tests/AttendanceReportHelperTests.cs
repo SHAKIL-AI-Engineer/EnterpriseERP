@@ -154,4 +154,46 @@ public class AttendanceReportHelperTests
 
         Assert.Equal(actualOut, result);
     }
+
+    [Theory]
+    [InlineData(720, 10)]
+    [InlineData(840, 10)]
+    [InlineData(600, 10)]
+    [InlineData(540, 9)]
+    [InlineData(360, 6)]
+    public void ResolveTotalHours_WhenComplianceCapped_ShowsStandardPlusTwoHours(int workingMinutes, decimal expectedHours)
+    {
+        var result = AttendanceReportHelper.ResolveTotalHours(workingMinutes, capAtComplianceLimit: true);
+
+        Assert.Equal(expectedHours, result);
+    }
+
+    [Fact]
+    public void ResolveTotalHours_ForNonCompliance_KeepsRawHours()
+    {
+        var result = AttendanceReportHelper.ResolveTotalHours(840, capAtComplianceLimit: false);
+
+        Assert.Equal(14m, result);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(90, 90)]
+    [InlineData(120, 120)]
+    [InlineData(300, 120)]
+    [InlineData(480, 120)]
+    public void ResolveOtMinutes_WhenComplianceCapped_LimitsToTwoHours(int otMinutes, int expectedMinutes)
+    {
+        var result = AttendanceReportHelper.ResolveOtMinutes(otMinutes, capAtComplianceLimit: true);
+
+        Assert.Equal(expectedMinutes, result);
+    }
+
+    [Fact]
+    public void ResolveOtMinutes_ForNonCompliance_KeepsRawMinutes()
+    {
+        var result = AttendanceReportHelper.ResolveOtMinutes(300, capAtComplianceLimit: false);
+
+        Assert.Equal(300, result);
+    }
 }

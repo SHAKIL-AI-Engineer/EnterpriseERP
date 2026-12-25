@@ -68,7 +68,7 @@ func BuildXLSXWorkbookWithOptions(baseLetterhead ReportLetterhead, sheets []Work
 		if headerColor == "" {
 			headerColor = "D9EAF7"
 		}
-		if err := writeWorkbookSheet(f, tab, letterhead, spec, headerColor); err != nil {
+		if err := writeWorkbookSheet(f, tab, letterhead, spec, headerColor, meta); err != nil {
 			return nil, err
 		}
 	}
@@ -80,47 +80,93 @@ func BuildXLSXWorkbookWithOptions(baseLetterhead ReportLetterhead, sheets []Work
 	return buf.Bytes(), nil
 }
 
-func writeWorkbookSheet(f *excelize.File, sheet string, letterhead ReportLetterhead, spec WorkbookSheet, headerColor string) error {
+func writeWorkbookSheet(f *excelize.File, sheet string, letterhead ReportLetterhead, spec WorkbookSheet, headerColor string, meta map[string]string) error {
 	columns := spec.Columns
 	lastCol, _ := excelize.ColumnNumberToName(len(columns))
+	portrait := isPortrait(meta, len(columns))
 
 	allRows := flattenGroupRows(spec.Groups)
-	colWidths := autoColumnWidths(columns, allRows)
-	for i, width := range colWidths {
+	numericCols, decimalCols := columnKinds(len(columns), allRows)
+	keepCodeColumnsAsText(columns, numericCols, decimalCols)
+	totalCols := totalColumns(columns, numericCols, decimalCols, meta)
+	statusCol := statusColumnIndex(columns)
+
+	maxWidth := MaxColWidth
+	if portrait {
+		maxWidth = 30
+	}
+	for i, width := range autoColumnWidths(columns, allRows) {
+		if i == 0 && numericCols[0] {
+			width = 6
+		} else if width > maxWidth {
+			width = maxWidth
+		} else if width < 8 {
+			width = 8
+		}
 		col, _ := excelize.ColumnNumberToName(i + 1)
 		_ = f.SetColWidth(sheet, col, col, width)
 	}
 
-	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "111827"},
+	st := newTableStyles(f)
+	border := []excelize.Border{
+		{Type: "left", Color: tableBorderColor, Style: 1},
+		{Type: "right", Color: tableBorderColor, Style: 1},
+		{Type: "top", Color: tableBorderColor, Style: 1},
+		{Type: "bottom", Color: tableBorderColor, Style: 1},
+	}
+	mk := func(s excelize.Style) int {
+		id, _ := f.NewStyle(&s)
+		return id
+	}
+	groupStyle := mk(excelize.Style{
+		Font:      &excelize.Font{Bold: true, Color: "111827", Size: 10},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{headerColor}, Pattern: 1},
+		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "center", Indent: 1},
+		Border:    border,
+	})
+	summaryStyle := mk(excelize.Style{
+		Font:      &excelize.Font{Bold: true, Color: "1E293B", Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"F1F5F9"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{
-			{Type: "bottom", Color: "9CA3AF", Style: 1},
+			{Type: "top", Color: "CBD5E1", Style: 1},
+			{Type: "bottom", Color: "CBD5E1", Style: 1},
 		},
 	})
-	groupStyle, _ := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "1F2937", Size: 11},
-		Fill:      excelize.Fill{Type: "pattern", Color: []string{"E5E7EB"}, Pattern: 1},
-		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "center"},
-	})
-	zebraStyle, _ := f.NewStyle(&excelize.Style{
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"F9FAFB"}, Pattern: 1},
-	})
+	centered := func(zebra bool) int {
+		s := excelize.Style{Border: border, Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"}}
+		if zebra {
+			s.Fill = excelize.Fill{Type: "pattern", Color: []string{tableZebraFill}, Pattern: 1}
+		}
+		return mk(s)
+	}
+	centerPlain, centerZebra := centered(false), centered(true)
+	statusStyles := map[string][2]int{}
+	for tone, hex := range statusToneHex {
+		plain := excelize.Style{Border: border, Font: &excelize.Font{Bold: true, Color: hex},
+			Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"}}
+		zebra := plain
+		zebra.Fill = excelize.Fill{Type: "pattern", Color: []string{tableZebraFill}, Pattern: 1}
+		statusStyles[tone] = [2]int{mk(plain), mk(zebra)}
+	}
 
 	rowIndex := writeExcelLetterhead(f, sheet, lastCol, letterhead)
+	if summary := metaValue(meta, SummaryMetaKey); summary != "" {
+		writeExcelCenteredMergedRow(f, sheet, rowIndex, letterheadSpanCol(lastCol), summary, summaryStyle, 22)
+		rowIndex++
+	}
+	rowIndex++ // breathing room above the table
 
 	for i, header := range columns {
 		cell, _ := excelize.CoordinatesToCellName(i+1, rowIndex)
 		_ = f.SetCellValue(sheet, cell, header)
 	}
-	_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("%s%d", lastCol, rowIndex), headerStyle)
-	_ = f.SetRowHeight(sheet, rowIndex, 20)
+	_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("%s%d", lastCol, rowIndex), st.header)
+	_ = f.SetRowHeight(sheet, rowIndex, 24)
 	headerRow := rowIndex
 	_ = f.AutoFilter(sheet, fmt.Sprintf("A%d:%s%d", rowIndex, lastCol, rowIndex), nil)
 	rowIndex++
 
-	dataRowIndex := 0
 	for _, group := range spec.Groups {
 		if strings.TrimSpace(group.Label) != "" {
 			topLeft := fmt.Sprintf("A%d", rowIndex)
@@ -128,23 +174,75 @@ func writeWorkbookSheet(f *excelize.File, sheet string, letterhead ReportLetterh
 			_ = f.SetCellValue(sheet, topLeft, group.Label)
 			_ = f.MergeCell(sheet, topLeft, endCell)
 			_ = f.SetCellStyle(sheet, topLeft, endCell, groupStyle)
-			_ = f.SetRowHeight(sheet, rowIndex, 18)
+			_ = f.SetRowHeight(sheet, rowIndex, 20)
 			rowIndex++
 		}
-		for _, row := range group.Rows {
-			for ci, value := range row {
-				if ci >= len(columns) {
-					break
+		for ri, row := range group.Rows {
+			zebra := ri%2 == 1
+			for ci := range columns {
+				value := ""
+				if ci < len(row) {
+					value = row[ci]
 				}
 				cell, _ := excelize.CoordinatesToCellName(ci+1, rowIndex)
-				_ = f.SetCellValue(sheet, cell, value)
+				switch {
+				case ci == statusCol:
+					_ = f.SetCellValue(sheet, cell, value)
+					style := centerPlain
+					if zebra {
+						style = centerZebra
+					}
+					if pair, ok := statusStyles[statusTone(value)]; ok {
+						style = pair[0]
+						if zebra {
+							style = pair[1]
+						}
+					}
+					_ = f.SetCellStyle(sheet, cell, cell, style)
+				case isCenteredColumn(columns[ci]):
+					_ = f.SetCellValue(sheet, cell, value)
+					if zebra {
+						_ = f.SetCellStyle(sheet, cell, cell, centerZebra)
+					} else {
+						_ = f.SetCellStyle(sheet, cell, cell, centerPlain)
+					}
+				case ci == 0 && numericCols[0]:
+					if n, _, ok := parseNumericCell(value); ok {
+						_ = f.SetCellValue(sheet, cell, n)
+					} else {
+						_ = f.SetCellValue(sheet, cell, value)
+					}
+					if zebra {
+						_ = f.SetCellStyle(sheet, cell, cell, centerZebra)
+					} else {
+						_ = f.SetCellStyle(sheet, cell, cell, centerPlain)
+					}
+				default:
+					writeTableCell(f, sheet, cell, value, numericCols[ci], decimalCols[ci], zebra, st)
+				}
 			}
-			if dataRowIndex%2 == 1 {
-				_ = f.SetCellStyle(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("%s%d", lastCol, rowIndex), zebraStyle)
-			}
-			dataRowIndex++
 			rowIndex++
 		}
+	}
+
+	if len(allRows) > 0 {
+		sums := sumColumns(allRows, totalCols)
+		for ci := range columns {
+			cell, _ := excelize.CoordinatesToCellName(ci+1, rowIndex)
+			switch {
+			case totalCols[ci]:
+				_ = f.SetCellValue(sheet, cell, sums[ci])
+				if decimalCols[ci] {
+					_ = f.SetCellStyle(sheet, cell, cell, st.totalAmount)
+				} else {
+					_ = f.SetCellStyle(sheet, cell, cell, st.totalWhole)
+				}
+			default:
+				_ = f.SetCellStyle(sheet, cell, cell, st.totalLabel)
+			}
+		}
+		_ = f.SetCellValue(sheet, fmt.Sprintf("A%d", rowIndex), fmt.Sprintf("Total employees: %d", len(allRows)))
+		_ = f.SetRowHeight(sheet, rowIndex, 20)
 	}
 
 	_ = f.SetPanes(sheet, &excelize.Panes{
@@ -155,15 +253,7 @@ func writeWorkbookSheet(f *excelize.File, sheet string, letterhead ReportLetterh
 		TopLeftCell: fmt.Sprintf("A%d", headerRow+1),
 		ActivePane:  "bottomLeft",
 	})
-	orientation := "landscape"
-	if len(columns) <= 6 {
-		orientation = "portrait"
-	}
-	_ = f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation})
-	leftM, rightM, topM, bottomM, headerM, footerM := 0.3, 0.3, 0.5, 0.5, 0.2, 0.2
-	_ = f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{
-		Left: &leftM, Right: &rightM, Top: &topM, Bottom: &bottomM, Header: &headerM, Footer: &footerM,
-	})
+	applyExcelPageSetup(f, sheet, portrait, headerRow)
 	return nil
 }
 

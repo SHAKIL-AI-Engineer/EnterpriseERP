@@ -48,7 +48,7 @@ Go (Gin) microservice for **collecting raw punch logs** from biometric devices, 
 | GET    | `/api/v1/punch-data/remote/collect/preview` | Count remote rows in a time window (no import) |
 | GET    | `/api/v1/punch-data/remote/collect/histories` | Remote collect run history |
 
-Configure `ConnectionStrings.RemoteZktecoDb` in `Configuration/connectionstrings.json` (local: `SHAKIL\SQLEXPRESS` / database `zkteco`, Windows auth or `sa` with `TrustServerCertificate=True`).
+Configure `ConnectionStrings.RemoteZktecoDb` in `Configuration/connectionstrings.json` (local: `localhost` / database `zkteco`, `sa` with `TrustServerCertificate=True` or Windows auth).
 
 ### Remote collect (2+ months)
 

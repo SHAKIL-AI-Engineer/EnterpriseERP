@@ -190,7 +190,8 @@ export default function DailyProcessPage() {
                         <CardDescription className="space-y-2">
                             <span>
                                 Reads PunchRecords, upserts DailyAttendance (creates or updates), refreshes shift/holiday
-                                flags, and updates device logs. Locked or approved rows are skipped.
+                                flags, and updates device logs. Each employee is processed from the joining date to the separation
+                                date. Locked or approved rows are skipped.
                             </span>
                             <span className="block text-xs">
                                 Company holidays (Eid, special off) come from{" "}

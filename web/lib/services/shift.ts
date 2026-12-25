@@ -158,12 +158,19 @@ function unwrap<T>(response: { data: unknown }): T {
 
 export interface RosterShift { id: string; name: string; startTime: string; endTime: string; isCrossDay: boolean; isDefault: boolean }
 /** source: Temporary, Regular, Default, or null when no shift applies. */
-export interface RosterDay { date: string; shiftId: string | null; shiftName: string | null; source: "Temporary" | "Regular" | "Default" | null; temporaryId: string | null; reason: string | null }
-export interface RosterEmployee { employeeId: string; regularShiftId: string | null; regularShiftName: string | null; days: RosterDay[] }
+export interface RosterDay { date: string; shiftId: string | null; shiftName: string | null; source: "Temporary" | "Regular" | "Default" | null; temporaryId: string | null; reason: string | null;
+  /** On a temporary day: the shift the day goes back to without it. */
+  baseShiftId?: string | null; baseShiftName?: string | null; baseSource?: "Regular" | "Default" | null }
+export interface RosterEmployee { employeeId: string; regularShiftId: string | null; regularShiftName: string | null; days: RosterDay[];
+  /** Start of the regular shift; can be in the future. */
+  regularFrom?: string | null }
 export interface ShiftRoster { fromDate: string; toDate: string; shifts: RosterShift[]; employees: RosterEmployee[] }
 /** shiftId null puts the day back on the regular shift. */
 export interface ShiftRosterChange { employeeId: string; date: string; shiftId: string | null }
 export interface SaveShiftRosterResult { created: number; updated: number; removed: number; unchanged: number }
+
+/** temporaryDays: temporary shift days from the start date on, removed or (when not asked to) still in force. */
+export interface AssignPermanentShiftResult { assigned: number; unchanged: number; temporaryDays: number }
 
 export const shiftService = {
   /** Each employee's shift per day: temporary, else regular, else the company default. */
@@ -176,6 +183,12 @@ export const shiftService = {
   saveShiftRoster: async (body: { companyId: string; changes: ShiftRosterChange[]; reason?: string | null }) => {
     const response = await api.post('shift-roster', body);
     return unwrap<SaveShiftRosterResult>(response);
+  },
+
+  /** Sets the regular shift from a date with no end date. All employees are saved, or none. */
+  assignPermanentShift: async (body: { companyId: string; employeeIds: string[]; shiftId: string; effectiveFrom: string; removeTemporaryShifts: boolean }) => {
+    const response = await api.post('shift-roster/permanent', body);
+    return unwrap<AssignPermanentShiftResult>(response);
   },
 
   getShifts: async (params?: { companyId?: string }) => {
@@ -197,6 +210,12 @@ export const shiftService = {
   createShift: async (shift: CreateShiftDto) => {
     const response = await api.post('shifts', shift);
     return unwrap<string>(response);
+  },
+
+  /** Saves the order of the company's shift list. */
+  reorderShifts: async (companyId: string, shiftIds: string[]) => {
+    const response = await api.put('shifts/order', { companyId, shiftIds });
+    return unwrap<boolean>(response);
   },
 
   updateShift: async (id: string, shift: UpdateShiftDto) => {

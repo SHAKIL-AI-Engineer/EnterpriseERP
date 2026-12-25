@@ -16,7 +16,7 @@ public sealed class EmployeeTransferTests
         var service = new EmployeeService(db);
         var newGroupId = Guid.NewGuid();
 
-        await service.TransferAsync(
+        var moved = await service.TransferAsync(
             employee.Id,
             new TransferEmployeeDto(
                 deptId,
@@ -29,6 +29,8 @@ public sealed class EmployeeTransferTests
                 DateTime.Today,
                 newGroupId),
             CancellationToken.None);
+
+        Assert.False(moved);
 
         var job = await db.EmployeeJobInfos.SingleAsync(j => j.Id == jobId);
         Assert.True(job.IsCurrent);
@@ -45,7 +47,7 @@ public sealed class EmployeeTransferTests
         var (employee, deptId, desigId, jobId) = await SeedEmployeeAsync(db, existingGroupId);
         var service = new EmployeeService(db);
 
-        await service.TransferAsync(
+        var moved = await service.TransferAsync(
             employee.Id,
             new TransferEmployeeDto(
                 deptId,
@@ -58,6 +60,8 @@ public sealed class EmployeeTransferTests
                 DateTime.Today,
                 null),
             CancellationToken.None);
+
+        Assert.False(moved);
 
         var job = await db.EmployeeJobInfos.SingleAsync(j => j.Id == jobId);
         Assert.True(job.IsCurrent);
@@ -82,7 +86,7 @@ public sealed class EmployeeTransferTests
         await db.SaveChangesAsync();
 
         var service = new EmployeeService(db);
-        await service.TransferAsync(
+        var moved = await service.TransferAsync(
             employee.Id,
             new TransferEmployeeDto(
                 newDeptId,
@@ -95,6 +99,8 @@ public sealed class EmployeeTransferTests
                 DateTime.Today,
                 newGroupId),
             CancellationToken.None);
+
+        Assert.True(moved);
 
         Assert.Equal(1, await db.EmployeeTransfers.CountAsync());
         Assert.Equal(2, await db.EmployeeJobInfos.CountAsync(j => j.EmployeeId == employee.Id));

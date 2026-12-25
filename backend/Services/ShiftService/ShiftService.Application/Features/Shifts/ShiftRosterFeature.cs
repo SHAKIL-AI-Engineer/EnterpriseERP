@@ -1,6 +1,7 @@
 using Erp.BuildingBlocks.SharedKernel;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using ShiftService.Application.Common;
 using ShiftService.Application.Common.Interfaces;
 using ShiftService.Domain.Entities;
 
@@ -8,16 +9,22 @@ namespace ShiftService.Application.Features.Shifts;
 
 // =============================================================================
 // Shift roster: who works which shift on which day.
-// A day's shift is a temporary shift if one is set, otherwise the employee's current regular shift, otherwise the
-// company's default shift (the same order attendance processing uses). Changing a day writes a temporary shift.
+// A day's shift is a temporary shift if one is set, otherwise the employee's regular shift on that day, otherwise the
+// company's default shift (the same order attendance processing uses). Changing a day writes a temporary shift;
+// a permanent change writes a new regular shift with a start date and no end date.
 // =============================================================================
 
 public sealed record RosterShiftDto(Guid Id, string Name, string StartTime, string EndTime, bool IsCrossDay, bool IsDefault);
 
-/// <summary>Source: Temporary, Regular, Default, or null when no shift applies.</summary>
-public sealed record RosterDayDto(DateTime Date, Guid? ShiftId, string? ShiftName, string? Source, Guid? TemporaryId, string? Reason);
+/// <summary>
+/// Source: Temporary, Regular, Default, or null when no shift applies.
+/// Base*: on a temporary day, the shift the day goes back to without it.
+/// </summary>
+public sealed record RosterDayDto(DateTime Date, Guid? ShiftId, string? ShiftName, string? Source, Guid? TemporaryId, string? Reason,
+    Guid? BaseShiftId = null, string? BaseShiftName = null, string? BaseSource = null);
 
-public sealed record RosterEmployeeDto(Guid EmployeeId, Guid? RegularShiftId, string? RegularShiftName, IReadOnlyList<RosterDayDto> Days);
+/// <summary>The regular shift is the latest one assigned; RegularFrom can be in the future.</summary>
+public sealed record RosterEmployeeDto(Guid EmployeeId, Guid? RegularShiftId, string? RegularShiftName, IReadOnlyList<RosterDayDto> Days, DateTime? RegularFrom = null);
 
 public sealed record ShiftRosterDto(DateTime FromDate, DateTime ToDate, IReadOnlyList<RosterShiftDto> Shifts, IReadOnlyList<RosterEmployeeDto> Employees);
 
@@ -30,6 +37,15 @@ public sealed record SaveShiftRosterRequest(Guid CompanyId, IReadOnlyList<ShiftR
 
 public sealed record SaveShiftRosterResult(int Created, int Updated, int Removed, int Unchanged);
 
+/// <summary>One regular shift for many employees from a date, with no end date.</summary>
+public sealed record AssignPermanentShiftRequest(
+    Guid CompanyId, IReadOnlyList<Guid> EmployeeIds, Guid ShiftId, DateTime EffectiveFrom, bool RemoveTemporaryShifts = false);
+
+/// <summary>TemporaryDays: temporary shift days on or after the start date, removed or (when not asked to remove them) still in force.</summary>
+public sealed record AssignPermanentShiftResult(int Assigned, int Unchanged, int TemporaryDays);
+
+public sealed record AssignPermanentShiftCommand(AssignPermanentShiftRequest Request, Guid? UserId) : IRequest<AssignPermanentShiftResult>;
+
 public sealed record GetShiftRosterQuery(GetShiftRosterRequest Request) : IRequest<ShiftRosterDto>;
 
 public sealed record SaveShiftRosterCommand(SaveShiftRosterRequest Request, Guid? UserId) : IRequest<SaveShiftRosterResult>;
@@ -38,11 +54,14 @@ public sealed class ShiftRosterValidationException(string message) : Exception(m
 
 public sealed class ShiftRosterHandlers(IShiftDbContext db) :
     IRequestHandler<GetShiftRosterQuery, ShiftRosterDto>,
-    IRequestHandler<SaveShiftRosterCommand, SaveShiftRosterResult>
+    IRequestHandler<SaveShiftRosterCommand, SaveShiftRosterResult>,
+    IRequestHandler<AssignPermanentShiftCommand, AssignPermanentShiftResult>
 {
     public const int MaxDays = 62;
     public const int MaxEmployees = 1000;
     public const int MaxChanges = 20000;
+    public const int MaxPermanentEmployees = 20000;
+    private const int SqlChunk = 1000;
 
     public async Task<ShiftRosterDto> Handle(GetShiftRosterQuery query, CancellationToken ct)
     {
@@ -71,40 +90,35 @@ public sealed class ShiftRosterHandlers(IShiftDbContext db) :
                 .ToListAsync(ct);
             var tempByKey = temps.GroupBy(t => (t.EmployeeId, t.ShiftDate.Date)).ToDictionary(g => g.Key, g => g.First());
 
-            var regulars = await db.EmployeeShiftAssignments.AsNoTracking()
-                .Where(a => a.CompanyId == r.CompanyId && employeeIds.Contains(a.EmployeeId) && a.IsCurrent)
-                .ToListAsync(ct);
-            var regularByEmployee = regulars.GroupBy(a => a.EmployeeId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.EffectiveFrom).First());
+            var assignments = db.EmployeeShiftAssignments.AsNoTracking()
+                .Where(a => a.CompanyId == r.CompanyId && employeeIds.Contains(a.EmployeeId));
+            var currentByEmployee = (await assignments.Where(a => a.IsCurrent).ToListAsync(ct))
+                .GroupBy(a => a.EmployeeId).ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.EffectiveFrom).First());
+            var coveringByEmployee = (await assignments.Covering(from, to).ToListAsync(ct)).ToLookup(a => a.EmployeeId);
 
             foreach (var employeeId in employeeIds)
             {
-                regularByEmployee.TryGetValue(employeeId, out var regular);
+                currentByEmployee.TryGetValue(employeeId, out var current);
+                var covering = coveringByEmployee[employeeId].ToList();
                 var days = new List<RosterDayDto>();
                 for (var d = from; d <= to; d = d.AddDays(1))
                 {
-                    if (tempByKey.TryGetValue((employeeId, d), out var temp))
-                    {
-                        days.Add(new RosterDayDto(d, temp.ShiftId, shiftNames.GetValueOrDefault(temp.ShiftId), "Temporary", temp.Id, temp.Reason));
-                    }
-                    else if (regular is not null && regular.EffectiveFrom.Date <= d && (regular.EffectiveTo == null || regular.EffectiveTo.Value.Date >= d))
-                    {
-                        days.Add(new RosterDayDto(d, regular.ShiftId, shiftNames.GetValueOrDefault(regular.ShiftId), "Regular", null, null));
-                    }
-                    else if (defaultShift is not null)
-                    {
-                        days.Add(new RosterDayDto(d, defaultShift.Id, defaultShift.ShiftName, "Default", null, null));
-                    }
-                    else
-                    {
-                        days.Add(new RosterDayDto(d, null, null, null, null, null));
-                    }
+                    var regular = covering.PickFor(d);
+                    var baseId = regular?.ShiftId ?? defaultShift?.Id;
+                    var baseName = baseId is { } id ? shiftNames.GetValueOrDefault(id) : null;
+                    var baseSource = regular is not null ? "Regular" : defaultShift is not null ? "Default" : null;
+
+                    days.Add(tempByKey.TryGetValue((employeeId, d), out var temp)
+                        ? new RosterDayDto(d, temp.ShiftId, shiftNames.GetValueOrDefault(temp.ShiftId), "Temporary", temp.Id, temp.Reason, baseId, baseName, baseSource)
+                        : new RosterDayDto(d, baseId, baseName, baseSource, null, null));
                 }
 
                 employees.Add(new RosterEmployeeDto(
                     employeeId,
-                    regular?.ShiftId,
-                    regular is null ? null : shiftNames.GetValueOrDefault(regular.ShiftId),
-                    days));
+                    current?.ShiftId,
+                    current is null ? null : shiftNames.GetValueOrDefault(current.ShiftId),
+                    days,
+                    current?.EffectiveFrom.Date));
             }
         }
 
@@ -188,6 +202,77 @@ public sealed class ShiftRosterHandlers(IShiftDbContext db) :
 
         if (created + updated + removed > 0) await db.SaveChangesAsync(ct);
         return new SaveShiftRosterResult(created, updated, removed, unchanged);
+    }
+
+    public async Task<AssignPermanentShiftResult> Handle(AssignPermanentShiftCommand command, CancellationToken ct)
+    {
+        var r = command.Request;
+        var employeeIds = (r.EmployeeIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
+        if (employeeIds.Count == 0) throw new ShiftRosterValidationException("Choose at least one employee.");
+        if (employeeIds.Count > MaxPermanentEmployees) throw new ShiftRosterValidationException($"Choose at most {MaxPermanentEmployees} employees at a time.");
+        if (r.EffectiveFrom == default) throw new ShiftRosterValidationException("Choose the start date.");
+        if (!await db.Shifts.AnyAsync(s => s.Id == r.ShiftId && s.CompanyId == r.CompanyId && s.IsActive, ct))
+            throw new ShiftRosterValidationException("The chosen shift doesn't exist or is inactive in this company. Reload and try again.");
+
+        var start = r.EffectiveFrom.Date;
+        var now = BusinessTime.Now;
+        int assigned = 0, unchanged = 0, temporaryDays = 0;
+
+        foreach (var chunk in employeeIds.Chunk(SqlChunk))
+        {
+            var currentByEmployee = (await db.EmployeeShiftAssignments
+                    .Where(a => a.CompanyId == r.CompanyId && chunk.Contains(a.EmployeeId) && a.IsCurrent)
+                    .ToListAsync(ct))
+                .ToLookup(a => a.EmployeeId);
+
+            foreach (var employeeId in chunk)
+            {
+                var current = currentByEmployee[employeeId].ToList();
+                if (current.Any(a => a.ShiftId == r.ShiftId && a.EffectiveTo is null && a.EffectiveFrom.Date <= start))
+                {
+                    unchanged++;
+                    continue;
+                }
+
+                // The replaced shift ends the day before, and stays as history for the days it covered.
+                foreach (var old in current)
+                {
+                    old.IsCurrent = false;
+                    if (old.EffectiveTo is null || old.EffectiveTo.Value.Date >= start) old.EffectiveTo = start.AddDays(-1);
+                }
+
+                db.EmployeeShiftAssignments.Add(new EmployeeShiftAssignment
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyId = r.CompanyId,
+                    EmployeeId = employeeId,
+                    ShiftId = r.ShiftId,
+                    EffectiveFrom = start,
+                    EffectiveTo = null,
+                    IsCurrent = true,
+                    AssignedBy = command.UserId,
+                    AssignedAt = now,
+                });
+                assigned++;
+            }
+
+            var temporary = db.TemporaryShiftAssignments
+                .Where(t => t.CompanyId == r.CompanyId && chunk.Contains(t.EmployeeId) && t.ShiftDate >= start);
+            if (r.RemoveTemporaryShifts)
+            {
+                var rows = await temporary.ToListAsync(ct);
+                db.TemporaryShiftAssignments.RemoveRange(rows);
+                temporaryDays += rows.Count;
+            }
+            else
+            {
+                temporaryDays += await temporary.CountAsync(ct);
+            }
+        }
+
+        // One save: every employee changes, or none.
+        await db.SaveChangesAsync(ct);
+        return new AssignPermanentShiftResult(assigned, unchanged, temporaryDays);
     }
 
     private static string Hm(TimeSpan t) => $"{(int)t.TotalHours % 24:00}:{t.Minutes:00}";
