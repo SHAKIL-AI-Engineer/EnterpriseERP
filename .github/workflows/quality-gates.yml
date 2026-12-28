@@ -1,0 +1,132 @@
+name: ERP quality gates
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET 10 build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore solution
+        working-directory: backend
+        run: dotnet restore EnterpriseERP.slnx
+
+      - name: Build solution
+        working-directory: backend
+        run: dotnet build EnterpriseERP.slnx --configuration Release --no-restore
+
+      - name: Run solution tests
+        working-directory: backend
+        run: dotnet test EnterpriseERP.slnx --configuration Release --no-build --logger "trx;LogFileName=enterpriseerp-tests.trx"
+
+      - name: Upload .NET test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-test-results
+          path: backend/**/TestResults/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
+
+  go:
+    name: Go tests and vet
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - backend/Services/PunchDataService
+          - backend/Services/ImportExportService
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.service }}/go.mod
+          cache: true
+          cache-dependency-path: ${{ matrix.service }}/go.sum
+
+      - name: Download modules
+        working-directory: ${{ matrix.service }}
+        run: go mod download
+
+      - name: Run tests
+        working-directory: ${{ matrix.service }}
+        run: go test ./...
+
+      - name: Run vet
+        working-directory: ${{ matrix.service }}
+        run: go vet ./...
+
+  web:
+    name: Next.js lint, typecheck and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: web/yarn.lock
+
+      - name: Activate Yarn Classic
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: ESLint
+        run: yarn lint
+
+      - name: TypeScript
+        run: yarn tsc --noEmit
+
+      - name: Next.js production build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:5000/api/v1
+        run: yarn build
+
+  secret-scan:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository and history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
